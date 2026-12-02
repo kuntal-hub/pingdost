@@ -47,6 +47,11 @@ const LEVEL_DETAIL: Partial<Record<TurnGameId, Record<BotLevel, string>>> = {
     medium: 'Calls from its high cards and trumps, and wins tricks only when it needs them.',
     hard: 'Plays out sample deals of the unseen cards to pick each card.',
   },
+  'twenty-nine': {
+    easy: 'Plays any card it may, bids on its points and never doubles.',
+    medium: 'Bids and doubles from sample deals, feeds points to its partner.',
+    hard: 'Also plays out sample deals of the unseen cards to pick each card.',
+  },
   poker: {
     easy: 'Misreads its cards, calls too much and bluffs at random.',
     medium: 'Bets good hands, calls when the price is right, bluffs now and then.',

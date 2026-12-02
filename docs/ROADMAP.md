@@ -53,6 +53,7 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
 | 45 | [Games E: hidden hands (dealing) + Last Card (UNO-style)](phases/phase-45-games-hidden-hands-uno.md) | 42 | 🔄 |
 | 46 | [Games F: Call Bridge](phases/phase-46-games-call-bridge.md) | 45 | 🔄 |
 | 47 | [Games G: Poker (Texas Hold'em, chips only)](phases/phase-47-games-poker.md) | 45 | 🔄 |
+| 48 | [Games H: 29 (Twenty-Nine), partnerships and hidden trumps](phases/phase-48-games-twenty-nine.md) | 45, 46 | 🔄 |
 
 **Order notes**
 - Phases mostly run in number order. Where dependencies allow, some can move:
@@ -63,7 +64,7 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
   - 34, 35, 36 and 40 change only the apps' UI (34 also adds one server endpoint);
   - 37 (Circles) is the largest: server, engine, both apps and every integration suite. It must come before 38 and 39;
   - 36 needs 34's keyboard-library decision.
-- 41–47 are the games module (CHANGES 2026-11-21, ADR 0049): 41 builds the shared rules package, Ludo against the computer and the Games tab with no wire change; 42 adds E2EE game events and play with friends in chats. 43–47 add one group of games each on that base, every one with solo play (computer players only when alone) and play with friends, on phone and web. 46 and 47 need 45's dealing decision.
+- 41–47 are the games module (CHANGES 2026-11-21, ADR 0049): 41 builds the shared rules package, Ludo against the computer and the Games tab with no wire change; 42 adds E2EE game events and play with friends in chats. 43–47 add one group of games each on that base, every one with solo play (computer players only when alone) and play with friends, on phone and web. 46 and 47 need 45's dealing decision. 48 (29, the user's request of 2026-11-23) builds on 46's dealer and card table.
 - REQ §20's Phase 0 spikes are placed just-in-time:
 
   | Spike | Phase |
@@ -107,4 +108,4 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
 | §19 | Acceptance criteria | each phase's "Done when" + 27 (traceability) |
 | §21 | Risks | 02, 08, 20, 21, 27 |
 | §22 | Low-cost providers | 05, 06, 14, 20 |
-| — (not in REQ) | Games (CHANGES 2026-11-21) | 41–47 |
+| — (not in REQ) | Games (CHANGES 2026-11-21) | 41–48 |

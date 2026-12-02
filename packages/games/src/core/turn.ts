@@ -25,7 +25,8 @@ export type TurnGameId =
   | 'chess'
   | 'last-card'
   | 'call-bridge'
-  | 'poker';
+  | 'poker'
+  | 'twenty-nine';
 
 /** What every turn game's state has. States are plain JSON (saved, folded, compared). */
 export interface TurnCore {
@@ -199,6 +200,8 @@ export interface TurnRules<S extends TurnCore, M, Settings> {
   restore(raw: unknown): S | null;
   /** The name of a seat's side: "X", "Red", "White". */
   sideName(state: S, seat: number): string;
+  /** Partnership games (29): the partnership a seat plays in; partners win or lose together. */
+  team?(seat: number): number;
   /** The rules in play, as short lines for a rules sheet. */
   rulesText(settings: Settings): string[];
   /** One more line for the result ("5 boxes to 4", "Checkmate"), or null. */
@@ -233,7 +236,8 @@ export function isTurnGameId(id: string): id is TurnGameId {
     id === 'chess' ||
     id === 'last-card' ||
     id === 'call-bridge' ||
-    id === 'poker'
+    id === 'poker' ||
+    id === 'twenty-nine'
   );
 }
 

@@ -24,6 +24,7 @@ import {
   type PokerState,
   potTotal,
   type SnakesState,
+  type TnState,
 } from '@pingdost/games';
 import { decodeGame, fromBase64, GameType } from '@pingdost/protocol';
 import {
@@ -228,6 +229,42 @@ describe('Quick games with friends through the server (Phase 43)', () => {
       const events = await client.engine.listGameEvents(gameId);
       const deals = events.filter((e) => decodeGame(fromBase64(e.payload)).event.case === 'deal');
       expect(deals.every((e) => e.senderDeviceId !== client.deviceId)).toBe(true);
+    }
+    players[0]!.turnController(gameId)!.end();
+  }, 200_000);
+
+  it('plays 29 in a group of four (Phase 48): deals in two halves, hidden trumps, checked plays', async () => {
+    const alice = await sim();
+    const bob = await sim([alice]);
+    const carol = await sim([alice, bob]);
+    const dave = await sim([alice, bob, carol]);
+    const { conversationId: groupId } = await alice.engine.createGroup({
+      name: '29',
+      memberUserIds: [bob.userId, carol.userId, dave.userId],
+    });
+    const players = [play(alice), play(bob), play(carol), play(dave)];
+    const gameId = await players[0]!.createTurn(groupId, 'twenty-nine', { maxPlayers: 4 });
+    // Two rounds through the server: two dealers deal both halves and show their deals; the
+    // bidders hide their trumps and show them when asked.
+    const a = await players[0]!.untilTurn(
+      gameId,
+      (v) => (v.game.state as TnState | null)?.history.length === 2,
+      150_000,
+    );
+    const state = a.game.state as TnState;
+    expect(a.game.desync).toBe(false);
+    expect(state.badDeal).toBe(false);
+    expect(state.history.every((r) => r.revoked === -1)).toBe(true);
+    expect(state.history.every((r) => r.points[0]! + r.points[1]! === 28)).toBe(true);
+    expect(new Set(state.history.map((r) => r.dealer)).size).toBe(2);
+    for (const client of [alice, bob, carol, dave]) {
+      const events = await client.engine.listGameEvents(gameId);
+      const deals = events.filter((e) => decodeGame(fromBase64(e.payload)).event.case === 'deal');
+      expect(deals.every((e) => e.senderDeviceId !== client.deviceId)).toBe(true);
+      const seed = (await client.engine.getGame(gameId))?.seatSeed;
+      expect(frames.some((f) => Buffer.from(f).includes(Buffer.from(fromBase64(seed!))))).toBe(
+        false,
+      );
     }
     players[0]!.turnController(gameId)!.end();
   }, 200_000);

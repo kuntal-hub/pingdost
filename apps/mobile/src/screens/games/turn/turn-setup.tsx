@@ -26,6 +26,8 @@ import {
   type DotsSettings,
   type PokerSettings,
   type SnakesSettings,
+  TN_TARGETS,
+  type TnSettings,
   type TurnGameId,
   type TurnSoloOptions,
 } from '@pingdost/games';
@@ -57,6 +59,11 @@ const LEVEL_DETAIL: Partial<Record<TurnGameId, Record<BotLevel, string>>> = {
     easy: 'Plays any card it may and calls loosely.',
     medium: 'Calls from its high cards and trumps, and wins tricks only when it needs them.',
     hard: 'Plays out sample deals of the unseen cards to pick each card.',
+  },
+  'twenty-nine': {
+    easy: 'Plays any card it may, bids on its points and never doubles.',
+    medium: 'Bids and doubles from sample deals, feeds points to its partner.',
+    hard: 'Also plays out sample deals of the unseen cards to pick each card.',
   },
   poker: {
     easy: 'Misreads its cards, calls too much and bluffs at random.',
@@ -141,6 +148,25 @@ export function TurnSettingsEditor({
         </ListSection>
         <Text className="px-2 text-sm text-muted">
           Play chips only: no real money, nothing to buy and nothing to win.
+        </Text>
+      </View>
+    );
+  }
+  if (rules.id === 'twenty-nine') {
+    const value = settings as TnSettings;
+    return (
+      <View className="gap-2">
+        <Text accessibilityRole="header" className="px-2 font-bold text-muted">
+          Game to
+        </Text>
+        <Segmented
+          accessibilityLabel="Game points to win"
+          options={TN_TARGETS.map((target) => ({ id: String(target), label: String(target) }))}
+          value={String(value.target)}
+          onChange={(target) => onChange({ ...value, target: Number(target) })}
+        />
+        <Text className="px-2 text-sm text-muted">
+          Game points a side needs to win (a side at minus this loses). 6 is the classic game.
         </Text>
       </View>
     );

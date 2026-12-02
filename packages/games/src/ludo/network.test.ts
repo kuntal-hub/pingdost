@@ -13,7 +13,7 @@ import {
 } from '@pingdost/protocol';
 
 import { FAST_PACE } from './controller';
-import { ludoGameSummary, ludoNetStatus } from './labels';
+import { awayNote, ludoGameSummary, ludoNetStatus } from './labels';
 import {
   applyLudoSkip,
   canonicalLudo,
@@ -30,7 +30,7 @@ import {
 } from './network-controller';
 import { DEFAULT_LUDO_SETTINGS } from './rules';
 import { buildChain, revealAt } from '../core/fair-dice';
-import type { GameEventLike, GamePlayerRef } from '../core/net';
+import { AWAY_MS, type GameEventLike, type GamePlayerRef } from '../core/net';
 import { seededRandom } from '../core/random';
 
 const sha256 = (data: Uint8Array) => new Uint8Array(createHash('sha256').update(data).digest());
@@ -200,7 +200,7 @@ describe('Ludo with friends: the fold and the controller', () => {
     for (const { controller } of table.controllers) controller.dispose();
   }, 60_000);
 
-  it('skips an absent player, and three skips in a row take them out', async () => {
+  it('plays for an absent player, and takes them out once away 15 minutes', async () => {
     const { table } = setUp([alice], 2);
     const [a] = table.controllers.map((c) => c.controller);
     // Bob joins from his app, then never opens the game again.
@@ -215,16 +215,62 @@ describe('Ludo with friends: the fold and the controller', () => {
     table.deliver();
     await vi.advanceTimersByTimeAsync(10);
     expect(a!.getView().game.phase).toBe('playing');
+    const bobSeat = a!.getView().game.seats.findIndex((s) => s.userId === bob.userId);
+
+    // Ten minutes in, Bob is back for a moment (an emote), then away again.
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(a!.getView().game.state!.players[bobSeat]!.left).toBe(false);
+    const back = table.record(bob, {
+      gameId: uuidToBytes(table.gameId),
+      event: { case: 'emote', value: { emoji: '👋' } },
+    });
+    table.deliver();
+
+    // Fourteen minutes after that he is still in; his turns are played for him.
+    await vi.advanceTimersByTimeAsync(14 * 60_000);
+    let game = a!.getView().game;
+    expect(game.state!.players[bobSeat]!.left).toBe(false);
+    expect(game.entries.some((e) => e.seat === bobSeat && e.kind === 'skip')).toBe(true);
 
     await runUntil(() => a!.getView().game.phase === 'over', LUDO_TURN_MS + LUDO_GRACE_MS + 1_000);
-    const game = a!.getView().game;
+    game = a!.getView().game;
     expect(game.phase).toBe('over');
-    const bobSeat = game.seats.findIndex((s) => s.userId === bob.userId);
     expect(game.state!.players[bobSeat]!.left).toBe(true);
-    expect(game.entries.filter((e) => e.kind === 'skip')).toHaveLength(3);
     expect(game.state!.players[1 - bobSeat]!.rank).toBe(1);
+    const out = game.entries.at(-1)!;
+    expect(out).toMatchObject({ kind: 'leave', away: true, seat: bobSeat, by: alice });
+    const outEvent = table.events.find((e) => e.eventId === out.eventId)!;
+    expect(outEvent.sentAt - back.sentAt).toBeGreaterThanOrEqual(AWAY_MS);
+    expect(game.desync).toBe(false);
+
+    // The same skip sent before the 15 minutes were up does not count.
+    const early = table.events.map((e) =>
+      e.eventId === out.eventId ? { ...e, sentAt: back.sentAt + AWAY_MS - 1 } : e,
+    );
+    const refolded = foldLudoGame(table.gameId, early, sha256);
+    expect(refolded.state!.players[bobSeat]!.left).toBe(false);
     a!.dispose();
   }, 60_000);
+
+  it('words the away countdown', () => {
+    const name = (seat: number) => (seat === 1 ? 'Bob' : 'Ann');
+    const at = 1_000_000;
+    // Away (a missed turn): at once. Not known to be away: only in the last five minutes.
+    expect(awayNote({ seat: 1, at, missed: true }, 0, at - 12 * 60_000, name)).toBe(
+      'Bob is away: out in 12:00',
+    );
+    expect(awayNote({ seat: 1, at, missed: false }, 0, at - 6 * 60_000, name)).toBeNull();
+    expect(awayNote({ seat: 1, at, missed: false }, 0, at - 65_000, name)).toBe(
+      'Bob is out in 1:05 unless they play',
+    );
+    expect(awayNote({ seat: 0, at, missed: false }, 0, at - 4_500, name)).toBe(
+      "Play within 0:05 or you're out",
+    );
+    expect(awayNote({ seat: 1, at, missed: true }, 0, at + 10, name)).toBe(
+      'Bob is away and will be out',
+    );
+    expect(awayNote(null, 0, at, name)).toBeNull();
+  });
 
   it('a lower event ID wins a slot; the losing roll still uses up its secret', () => {
     const table = new Table();
@@ -283,7 +329,7 @@ describe('Ludo with friends: the fold and the controller', () => {
     // The other player's skip (lower ID) and the first player's roll race for slot 0:0.
     const skipId = nextId();
     const rollId = nextId();
-    const skipped = ludoStateHash(sha256, applyLudoSkip(started.state!, 0));
+    const skipped = ludoStateHash(sha256, applyLudoSkip(started.state!));
     table.record(
       first,
       {

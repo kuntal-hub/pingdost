@@ -48,6 +48,8 @@ enum GameType {
   GAME_TYPE_CALL_BRIDGE = 8;
   // Phase 47: Texas Hold'em with play chips (no money), 2 to 6 players.
   GAME_TYPE_POKER = 9;
+  // Phase 48: 29, four players in two partnerships, bids on card points, hidden trumps.
+  GAME_TYPE_TWENTY_NINE = 10;
 }
 
 // Opens a game in the chat; it shows as an invitation card. The creator (host) takes the
@@ -67,6 +69,7 @@ message GameCreate {
     LastCardSettings last_card = 12;
     CallBridgeSettings call_bridge = 13;
     PokerSettings poker = 14;
+    TwentyNineSettings twenty_nine = 15;
   }
   // The host's seat: see `GameJoin`.
   bytes anchor = 4;
@@ -163,6 +166,7 @@ message GameMove {
     LastCardMove last_card = 8;
     CallBridgeMove call_bridge = 9;
     PokerMove poker = 10;
+    TwentyNineMove twenty_nine = 11;
   }
 }
 
@@ -198,6 +202,10 @@ message ChessMove {
 message GameSkip {
   bytes salt = 1;
   bytes state_hash = 2;
+  // Instead of a skip: the player the game waits for has been away 15 minutes (nothing from
+  // them in the log for that long; in games without a timer, also that long since their turn
+  // opened), so they are out of the game, as if they had left. Any game, any phase.
+  bool away = 3;
 }
 
 // The sender leaves; it takes effect at their next turn.
@@ -286,4 +294,43 @@ message PokerMove {
   // the next seat deals, during the hand the bets go back, at the end the deal goes unchecked).
   bool muck = 8;
   bool pass = 9;
+}
+
+// Four players, partners opposite, 32 cards (7 up to ace), bids 16 to 28 (ADR 0055).
+message TwentyNineSettings {
+  // Game points a partnership plays to: 2, 4 or 6 (0: 6). A side at minus this loses.
+  uint32 target = 1;
+}
+
+// One step of a round (ADR 0055). Players bid; the high bidder hides the trump suit; the
+// opponents may double and the bidder redouble; players ask for the trumps and play cards with
+// their nonce. The dealer's app deals the first four cards each (`commitments`), the other four
+// (`second_half`) and, once the last trick is taken, shows its secret (`reveal`); the bidder's
+// app shows the trumps when someone asks (`trump`, `trump_nonce`).
+message TwentyNineMove {
+  // A bid: 16 to 28 card points (0: not a bid). `pass` passes in the auction.
+  uint32 bid = 1;
+  bool pass = 2;
+  // The bidder hides its trump suit: a 16-byte commitment to the suit.
+  bytes trump_commitment = 3;
+  // The bidder shows the trumps: the suit plus one (1 to 4: spades, hearts, diamonds, clubs)
+  // and the commitment's 16-byte nonce.
+  uint32 trump = 4;
+  bytes trump_nonce = 5;
+  // 1 double (or redouble, once doubled), 2 no (0: not this step).
+  uint32 doubling = 6;
+  // A player who can't follow suit asks the bidder to show the trumps.
+  bool ask = 7;
+  // Cards shown: positions in the dealt deck (0 to 31), cards plus one (1 to 52, as in Call
+  // Bridge) and a 16-byte nonce each. One card for a play; the king and queen of trumps for a
+  // pair (`pair`).
+  repeated uint32 positions = 8;
+  repeated uint32 cards = 9;
+  bytes nonces = 10;
+  bool pair = 11;
+  // The dealer: a 16-byte commitment per position (512 bytes), the second four cards each, and
+  // the round's secret.
+  bytes commitments = 12;
+  bool second_half = 13;
+  bytes reveal = 14;
 }

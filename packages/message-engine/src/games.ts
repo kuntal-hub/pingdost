@@ -27,6 +27,8 @@ export function gameTypeName(type: GameType): string {
       return 'call-bridge';
     case GameType.POKER:
       return 'poker';
+    case GameType.TWENTY_NINE:
+      return 'twenty-nine';
     default:
       return 'unknown';
   }

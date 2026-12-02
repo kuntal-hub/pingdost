@@ -46,6 +46,8 @@ Copy `0000-template.md` to `NNNN-short-title.md`, using the next free number. St
 | [0051](0051-chess.md) | Chess: own move generator (perft-tested), in-house pieces, slow play, draw offers with a move | 44 | Accepted |
 | [0052](0052-dealing-hidden-hands.md) | Dealing hidden hands: self-dealt draws (Last Card), rotating dealer (Call Bridge, Poker), private game events | 45 | Accepted |
 | [0053](0053-poker.md) | Poker: no-limit Hold'em with play chips, a dealing chain per seat, proved board and showdown, check/fold timers | 47 | Accepted |
+| [0054](0054-card-tables.md) | Card tables in landscape and 3D (shared seats, motion, table art); Call Bridge for 2–4 players with one suit each | 45–47 | Accepted |
+| [0055](0055-twenty-nine.md) | 29: partnership rules, a deal in two halves, a committed trump suit opened when asked | 48 | Accepted |
 
 Supporting document: [crypto-license-matrix.md](crypto-license-matrix.md) (REQ §7.2 license/dependency matrix).
 

@@ -67,6 +67,24 @@ export default defineConfig(
     },
   },
 
+  // Never name a function, class, variable or import after a JavaScript built-in: it hides the
+  // global for the whole file, and compiled code relies on them. The phone's Last Card board
+  // had a `function Symbol` component, and the React Compiler's `Symbol.for(...)` crashed it.
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            ':matches(FunctionDeclaration, ClassDeclaration, VariableDeclarator) > Identifier.id[name=/^(Array|BigInt|Boolean|Date|Error|JSON|Map|Math|Number|Object|Promise|Proxy|Reflect|RegExp|Set|String|Symbol|WeakMap|WeakSet)$/], :matches(ImportSpecifier, ImportDefaultSpecifier, ImportNamespaceSpecifier) > Identifier.local[name=/^(Array|BigInt|Boolean|Date|Error|JSON|Map|Math|Number|Object|Promise|Proxy|Reflect|RegExp|Set|String|Symbol|WeakMap|WeakSet)$/]',
+          message:
+            'This name hides a JavaScript built-in for the whole file (compiled code such as the React Compiler uses them). Pick another name.',
+        },
+      ],
+    },
+  },
+
   // ARCHITECTURE A10: server secrets never reach client bundles.
   {
     files: ['packages/config/src/public.ts', 'packages/config/src/errors.ts'],

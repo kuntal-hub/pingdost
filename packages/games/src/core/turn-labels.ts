@@ -4,7 +4,7 @@ import type { AnyTurnRules, TurnCore } from './turn';
 import type { TurnView } from './turn-controller';
 import type { TurnNetView } from './turn-net-controller';
 import { turnSeatOf, type TurnNetGame } from './turn-network';
-import { ordinal, type GameSummary, type NameOf } from '../ludo/labels';
+import { awayNote, ordinal, type GameSummary, type NameOf } from '../ludo/labels';
 
 /** Everyone still in shares first place. */
 export function isDraw(state: TurnCore): boolean {
@@ -27,16 +27,27 @@ export function turnStandings(state: TurnCore): TurnStanding[] {
     .sort((a, b) => a.rank - b.rank || a.seat - b.seat);
 }
 
-/** "You won!", "It's a draw", "You finished 2nd", from one seat's side. */
+/**
+ * "You won!", "It's a draw", "You finished 2nd", from one seat's side. Partnership games
+ * (`rules.team`) say "Your side won!" or "Your side lost".
+ */
 export function turnResultLine(
   state: TurnCore,
   you: number,
   names: (seat: number) => string,
+  rules?: Pick<AnyTurnRules, 'team'>,
 ): string {
   if (!state.ranks) return '';
   // Before the draw check: when you quit, the players still in may share first place.
   if (you >= 0 && state.left[you]) return 'You left the game';
   if (isDraw(state)) return "It's a draw";
+  if (rules?.team) {
+    if (you >= 0) return state.ranks[you] === 1 ? 'Your side won!' : 'Your side lost';
+    const winners = state.ranks.flatMap((rank, seat) =>
+      rank === 1 && !state.left[seat] ? [names(seat)] : [],
+    );
+    return winners.length > 0 ? `${winners.join(' and ')} won` : 'Game over';
+  }
   if (you >= 0) {
     const place = state.ranks[you]!;
     if (place === 1) return 'You won!';
@@ -47,10 +58,18 @@ export function turnResultLine(
   return winner >= 0 ? `${names(winner)} won` : 'Game over';
 }
 
-/** One line under the board in a solo game. */
-export function turnSoloStatus(rules: AnyTurnRules, view: TurnView<TurnCore, unknown>): string {
+/**
+ * One line under the board in a solo game. `names` (the card tables) names the computer players
+ * as their seats do ("Computer 2"); otherwise each side's name ("East", "Red").
+ */
+export function turnSoloStatus(
+  rules: AnyTurnRules,
+  view: TurnView<TurnCore, unknown>,
+  names?: (seat: number) => string,
+): string {
   const { state, you, waiting } = view;
-  const name = (seat: number) => (seat === you ? 'You' : rules.sideName(state, seat));
+  const name = (seat: number) =>
+    seat === you ? 'You' : (names?.(seat) ?? rules.sideName(state, seat));
   const mine = state.current === you;
   if (waiting !== 'over') {
     const note = rules.note?.(state, you, name);
@@ -58,7 +77,7 @@ export function turnSoloStatus(rules: AnyTurnRules, view: TurnView<TurnCore, unk
   }
   switch (waiting) {
     case 'over':
-      return turnResultLine(state, you, name);
+      return turnResultLine(state, you, name, rules);
     case 'you':
       return rules.dice ? 'Your turn: roll the die' : 'Your turn';
     case 'rolling':
@@ -106,7 +125,7 @@ export function turnNetStatus(
   }
   if (!state) return '';
   const name = (seat: number) => netName(rules, game, state, seat, you, names);
-  if (view.waiting === 'over' || state.ranks) return turnResultLine(state, you, name);
+  if (view.waiting === 'over' || state.ranks) return turnResultLine(state, you, name, rules);
   const note = rules.note?.(state, you, name);
   if (note) return note;
   const mine = state.current === you;
@@ -122,6 +141,18 @@ export function turnNetStatus(
     default:
       return mine ? 'Your turn' : `${name(state.current)}'s turn`;
   }
+}
+
+/** The away rule's countdown for the player the game waits for (see `awayNote`), or null. */
+export function turnAwayNote(
+  rules: AnyTurnRules,
+  view: TurnNetView<TurnCore, unknown, unknown>,
+  now: number,
+  names?: NameOf,
+): string | null {
+  const { game, state, you } = view;
+  if (!state || game.phase !== 'playing' || state.ranks) return null;
+  return awayNote(view.away, you, now, (seat) => netName(rules, game, state, seat, you, names));
 }
 
 /** A turn game with friends in one line, from this device's side (chat card, Games tab). */
@@ -158,7 +189,7 @@ export function turnGameSummary(
     case 'over': {
       const state = game.state!;
       const name = (s: number) => netName(rules, game, state, s, seat, names);
-      const text = turnResultLine(state, seat, name).replace(/!$/, '');
+      const text = turnResultLine(state, seat, name, rules).replace(/!$/, '');
       return { state: 'over', text, live: false, playing: seat >= 0 };
     }
     default: {

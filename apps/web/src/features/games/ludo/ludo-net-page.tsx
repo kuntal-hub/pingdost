@@ -26,6 +26,7 @@ import {
   FAST_PACE,
   LUDO_COLOR_NAMES,
   LUDO_TURN_MS,
+  ludoAwayNote,
   ludoNetStatus,
   ludoRollNote,
   ludoRules,
@@ -33,6 +34,7 @@ import {
   ordinal,
   rotationFor,
   standings,
+  withAwayNote,
   type LudoNetView,
 } from '@pingdost/games';
 
@@ -115,7 +117,7 @@ export function LudoNetPage() {
     );
   }
   const { game } = view;
-  const status = ludoNetStatus(view, (id) => (id === names.selfUserId ? 'You' : names.name(id)));
+  const status = withAwayNote(ludoNetStatus(view, nameOf), ludoAwayNote(view, now, nameOf));
   const chatLink = record ? `/chat/${record.conversationId}` : '/';
   const over = game.phase === 'over' || game.phase === 'ended';
   const left = view.you >= 0 && board?.state.players[view.you]?.left === true;

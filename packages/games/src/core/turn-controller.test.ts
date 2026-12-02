@@ -136,6 +136,18 @@ describe('solo turn games', () => {
         expect(state.ranks![1], id).toBe(4);
         continue;
       }
+      if (id === 'twenty-nine') {
+        // 29 needs four too: the first leave ends it and the leaver's side loses.
+        state = rules.leave(state, 1);
+        expect(state.ranks, id).toEqual([1, 4, 1, 3]);
+        expect(turnResultLine(state, 0, String, rules), id).toBe('Your side won!');
+        expect(turnResultLine(state, 3, String, rules), id).toBe('Your side lost');
+        expect(
+          turnResultLine(state, -1, (s) => `Seat ${s}`, rules),
+          id,
+        ).toBe('Seat 0 and Seat 2 won');
+        continue;
+      }
       for (let seat = 1; seat < seats; seat++) {
         expect(state.ranks, `${id} before seat ${seat} leaves`).toBeNull();
         state = rules.leave(state, seat);

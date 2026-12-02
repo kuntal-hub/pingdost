@@ -17,6 +17,8 @@ import {
   type LastCardState,
   type PokerState,
   type SnakesState,
+  tnSeatLine,
+  type TnState,
   type TurnCore,
   type TurnLast,
   type TurnPace,
@@ -47,6 +49,7 @@ function seatDetail(rules: AnyTurnRules, state: TurnCore, seat: number): string 
     return call > 0 ? `${total} · took ${s.tricks[seat]}/${call}` : `${total} points`;
   }
   if (rules.id === 'poker') return pokerSeatLine(state as PokerState, seat);
+  if (rules.id === 'twenty-nine') return tnSeatLine(state as TnState, seat, -1) || null;
   if (rules.id === 'last-card') {
     const count = (state as LastCardState).hands[seat]?.length ?? 0;
     return `${count} ${count === 1 ? 'card' : 'cards'}`;

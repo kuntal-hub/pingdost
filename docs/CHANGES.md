@@ -4,6 +4,47 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-02 — Games with friends: away 15 minutes and you are out (ADR 0049 amendment)
+The user's request: when a player leaves a game (without quitting) and doesn't come back within 15 minutes, they leave the game automatically: they lose, and the others play on or win. Quitting stays as it was. The user chose "15 minutes in every game" over keeping "three missed turns" in timed games.
+1. **Every game with friends:** a player the game waits for who has been away 15 minutes is out, as if they had left. Before, timed games removed an absent player after three missed turns in a row (about 2–5 minutes), and Chess, Call Bridge and 29 waited for ever.
+   - *Affects:* 42 (Ludo), 43 (quick games), 44 (Chess), 45 (Last Card), 46 (Call Bridge), 47 (Poker), 48 (29).
+2. **Timed games** still play an absent player's turns after 30 s (proxy moves or skips), now for as long as they are away. Coming back within 15 minutes keeps their seat.
+   - *Affects:* 42, 43, 45, 47.
+3. **Games without a timer** remove the player once their turn has waited 15 minutes and nothing came from them in that time.
+   - *Affects:* 44, 46, 48.
+4. **Both apps** show a countdown on the status line: at once for a player who is missing turns, otherwise in the last 5 minutes.
+   - *Affects:* phone and web game screens.
+5. **Additive wire change:** `GameSkip.away`.
+   - *Affects:* 42–48.
+
+### 2026-11-23 — New game: 29 (Twenty-Nine) (Phase 48, ADR 0055)
+The user's request: add the card game 29 to the Games section, with the same table and UI as Call Bridge. The user didn't know the rules, so the usual version (pagat.com) was chosen, with the common variants that online 29 apps use.
+1. **29 on phone and web:** four players in two partnerships (partners opposite), 32 cards (7 up to ace) ranked J 9 A 10 K Q 8 7, card points J 3, 9 2, A 1, 10 1 (28 in all). Four cards each, then bids of 16–28 (the dealer must bid 16 if everyone passes); the high bidder picks a trump suit in secret; four more cards each; the opponents may double and the bidder redouble.
+   - *Affects:* 48.
+2. **Hidden trumps:** a player who can't follow suit may ask to see the trumps, and must then play a trump if they have one; trumps count from that trick on. King and queen of trumps in one hand ("pair") move the bid 4 points the holder's side's way. A round where the trumps are never shown doesn't count.
+   - *Affects:* 48.
+3. **Scoring:** making the bid wins a game point (2 doubled, 4 redoubled), failing loses one. Game to 2, 4 or 6 points (6 is the classic game; a side at minus that loses). Partners win or lose together ("Your side won!").
+   - *Affects:* 48; the result lines of every turn game gained an optional `team` hook.
+4. **Solo** with three computer players (your partner is one of them) at Easy / Medium / Hard. **With friends** in a group of four, no timers. Each hand arrives in two halves from the dealer's app; the trump suit is a commitment opened by the bidder's app when someone asks; every card is proved, and every play is checked when the dealer shows the deal at the round's end.
+   - *Affects:* 48.
+5. **Additive wire change:** `GameType.TWENTY_NINE`, `TwentyNineSettings`, `TwentyNineMove`.
+   - *Affects:* 48.
+6. **Invitations:** the player-count picker is hidden for games with a fixed table size (29 is always four, so it is offered only in groups).
+   - *Affects:* 42 (start-game screens on both apps).
+
+### 2026-11-22 — Card tables: landscape, seats round the table, motion, 3D; Call Bridge for 2–4 (ADR 0054)
+The user's request while testing; done as a follow-up to Phases 45–47, not a new phase.
+1. **Call Bridge for 2, 3 or 4 players, with one suit per player:** two play spades and hearts, three add diamonds, four the whole deck; 13 cards each, spades always trumps. Solo with 1–3 computer players; with friends in a one-to-one chat or a group. Four-player games deal exactly as before.
+   - *Affects:* 46 (rules, bots, dealing, setup, invitations, sim peer `!bridge [2-4]`).
+2. **Card games (Last Card, Call Bridge, Poker) turn the phone to landscape** and fill the screen with the table; every other screen stays portrait. The web fills a wide table, with a full-screen button that asks for landscape where the browser allows it.
+   - *Affects:* 45–47 (phone and web screens).
+3. **Players sit round the table:** the user at the bottom, the others in play order from the left over the top to the right, each with a name plate and their cards face down (only the user's are face up; Poker turns hands up at the showdown). The players' strip is gone from the card games.
+   - *Affects:* 45–47.
+4. **Motion:** dealing, playing, a trick going to its winner, drawing, board cards and showdown hands turning over, bets and pots moving, the player whose turn it is glowing, round results and confetti for a win. Only at the Full motion setting.
+   - *Affects:* 45–47.
+5. **3D look:** cards with thickness, shadow and light; a table in perspective with a wooden rail. New contrast-tested colors in ui-tokens.
+   - *Affects:* 45–47.
+
 ### 2026-11-22 — Rules change: leaving a game (ADR 0049 amendment)
 1. **With friends, when everyone else has left, the last player in wins and the game ends at once.** Every turn game already worked this way. Ludo had a gap: a leave took effect only at the leaver's own turn, so the last player had to finish their turn first. Now it ends at once. In Ludo with "play on for places", a player who already finished keeps their place, so the last one in takes the best place still open. Call Bridge is unchanged: it needs four players, so the first leaver already ends it (placed by the totals so far, the leaver last).
    - *Affects:* 42 (Ludo fold), 43–47 (already so; now tested).

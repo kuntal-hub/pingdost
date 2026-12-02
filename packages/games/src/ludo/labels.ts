@@ -25,6 +25,37 @@ export function ordinal(place: number): string {
   return `${place}${suffix}`;
 }
 
+/** Shown before the end of a wait that is not known to be an absence (no missed turn). */
+export const AWAY_WARNING_MS = 5 * 60_000;
+
+/**
+ * Games with friends: a note on the player the game waits for under the away rule (out after
+ * 15 minutes away), or null. With a missed turn they are away: the countdown shows at once;
+ * otherwise only in its last minutes (`AWAY_WARNING_MS`).
+ */
+export function awayNote(
+  away: { seat: number; at: number; missed: boolean } | null,
+  you: number,
+  now: number,
+  name: (seat: number) => string,
+): string | null {
+  if (!away) return null;
+  const left = away.at - now;
+  if (!away.missed && left > AWAY_WARNING_MS) return null;
+  const seconds = Math.max(0, Math.ceil(left / 1000));
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  if (away.seat === you) return away.missed ? null : `Play within ${clock} or you're out`;
+  if (seconds === 0) return `${name(away.seat)} is away and will be out`;
+  return away.missed
+    ? `${name(away.seat)} is away: out in ${clock}`
+    : `${name(away.seat)} is out in ${clock} unless they play`;
+}
+
+/** Joins a status line and an away note. */
+export function withAwayNote(status: string, note: string | null): string {
+  return note ? `${status} · ${note}` : status;
+}
+
 /** "You", or the color's name for anyone else. */
 export function seatName(kind: SeatKind, color: LudoColor): string {
   return kind === 'you' ? 'You' : LUDO_COLOR_NAMES[color];
@@ -102,6 +133,12 @@ function netSeatName(view: LudoNetView, seat: number, names?: NameOf): string {
   const info = view.game.seats[seat];
   if (!info) return 'Someone';
   return names?.(info.userId) ?? LUDO_COLOR_NAMES[info.color];
+}
+
+/** The away rule's countdown for the seat to play (see `awayNote`), or null. */
+export function ludoAwayNote(view: LudoNetView, now: number, names?: NameOf): string | null {
+  if (view.game.phase !== 'playing') return null;
+  return awayNote(view.away, view.you, now, (seat) => netSeatName(view, seat, names));
 }
 
 /** One line under the board in a game with friends. */

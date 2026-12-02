@@ -58,6 +58,8 @@ export function StartGameDialog({
   const entry = choices.find((e) => e.id === game) ?? choices[0]!;
   const rules = isTurnGameId(game) ? turnRules(game) : null;
   const seats = Math.min(entry.maxPlayers, Math.max(entry.minPlayers, players));
+  // 29 is always four: no choice of table size.
+  const fewest = Math.max(2, entry.minPlayers);
   const ludo = settings as LudoSettings;
   const setRule = (change: Partial<LudoSettings>) => setSettings({ ...ludo, ...change });
   const timed = game === 'ludo' || rules?.turnMs !== null;
@@ -123,14 +125,14 @@ export function StartGameDialog({
         </div>
         <p className="text-sm text-muted">{entry.tagline}</p>
       </section>
-      {isGroup && entry.maxPlayers > 2 && (
+      {isGroup && entry.maxPlayers > fewest && (
         <section className="flex flex-col gap-2">
           <h3 className="font-bold text-muted">Players</h3>
           <Segmented
             label="Players"
-            options={Array.from({ length: entry.maxPlayers - 1 }, (_, i) => ({
-              id: String(i + 2),
-              label: String(i + 2),
+            options={Array.from({ length: entry.maxPlayers - fewest + 1 }, (_, i) => ({
+              id: String(i + fewest),
+              label: String(i + fewest),
             }))}
             value={String(seats)}
             onChange={(id) => setPlayers(Number(id))}

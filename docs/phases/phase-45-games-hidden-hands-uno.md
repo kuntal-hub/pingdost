@@ -23,3 +23,6 @@
 - An absent player's turn (30 s) is played for them as draw one and pass, which needs no secret; three in a row take them out.
 - Scoring: the first to empty their hand wins, the others are placed by cards held; card points show only in solo games.
 - `Game` messages may now be up to 16 KiB (a four-seat start carries everyone's commitments).
+
+## Follow-up (2026-11-22, ADR 0054)
+- [x] The table in landscape and 3D on both apps: players round the table, shared card art, dealing and playing motion, confetti for a win. Device check open: landscape on entry and portrait on leaving.

@@ -22,3 +22,9 @@
 ## As built (2026-11-22)
 - No timers (slow play, like Chess): a player who leaves ends the game for everyone, placed by the totals so far; the host can end it. The dealer's app deals and shows the deal by itself; a closed dealer app delays its round.
 - A revoke found when the deal is shown costs the revoker its call for that round.
+
+## Follow-up (2026-11-22, ADR 0054, CHANGES 2026-11-22 "Card tables")
+- [x] Two to four players with one suit per player (two: spades and hearts; three add diamonds; four: the whole deck). Solo with 1–3 computer players; one-to-one invitations allowed; `!bridge [2-4]`. The four-player deal is unchanged.
+- [x] Computer calls with fewer than four from play-outs of sampled deals (`sampledTricks`).
+- [x] The table in landscape and 3D on both apps (shared seats, deal/play/trick motion, round results, confetti); see ADR 0054 for Last Card and Poker too.
+- [ ] Device check: a two-player game on two phones (or phone + `sim-client peer` with `!bridge`), landscape on entry and portrait on leaving.

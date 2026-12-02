@@ -24,3 +24,6 @@
   - `pnpm --filter @pingdost/games test`: `poker/poker.test.ts` (17 tests: ranking ladder, wheel, kickers, two trips, ties, phrases, equity, side pots, heads-up order, minimum raise and short all-in, solo games against each level, save/restore mid-hand, the user busting ends solo, Medium > Easy and Hard > Medium in duplicate matches, a pinned deal vector, hidden hands and proofs, absent player / dealer / shower, wire round trips, result lines) and `core/turn-network.test.ts` (three devices through `TurnNetController`; an absent player taken out after three proxies).
   - `apps/server/test/games.int.test.ts`: three hands of Poker in a group of three sim clients through the real server (all deals checked, no seat secret in any frame).
 - [ ] Browser and phone runs (above).
+
+## Follow-up (2026-11-22, ADR 0054)
+- [x] The table in landscape and 3D on both apps: players round the table, shared card art, dealing and playing motion, confetti for a win. Device check open: landscape on entry and portrait on leaving.

@@ -20,6 +20,8 @@ import {
   pokerSeatLine,
   type PokerState,
   type SnakesState,
+  tnSeatLine,
+  type TnState,
   type TurnCore,
   type TurnGameId,
   type TurnLast,
@@ -37,6 +39,7 @@ import { LastCardBoard } from './last-card-board';
 import { PokerBoard } from './poker-board';
 import { SnakesBoard } from './snakes-board';
 import { TicTacToeBoard } from './tic-tac-toe-board';
+import { TwentyNineBoard } from './twenty-nine-board';
 import { Dice } from '../ludo/dice';
 import { ShapeGlyph } from '../shape';
 
@@ -50,6 +53,7 @@ const BOARDS = {
   'last-card': LastCardBoard,
   'call-bridge': CallBridgeBoard,
   poker: PokerBoard,
+  'twenty-nine': TwentyNineBoard,
 } as unknown as Record<TurnGameId, ComponentType<TurnBoardProps>>;
 
 export function TurnBoard({ rules, ...props }: TurnBoardProps & { rules: AnyTurnRules }) {
@@ -66,7 +70,7 @@ export function turnBoardWidth(rules: AnyTurnRules, width: number, height: numbe
         ? 0.9
         : rules.id === 'last-card'
           ? 0.75
-          : rules.id === 'call-bridge'
+          : rules.id === 'call-bridge' || rules.id === 'twenty-nine'
             ? 0.95
             : rules.id === 'poker'
               ? 1.05
@@ -87,6 +91,7 @@ function seatDetail(rules: AnyTurnRules, state: TurnCore, seat: number): string 
     return call > 0 ? `${total} · took ${s.tricks[seat]}/${call}` : `${total} points`;
   }
   if (rules.id === 'poker') return pokerSeatLine(state as PokerState, seat);
+  if (rules.id === 'twenty-nine') return tnSeatLine(state as TnState, seat, -1) || null;
   if (rules.id === 'last-card') {
     const count = (state as LastCardState).hands[seat]?.length ?? 0;
     return `${count} ${count === 1 ? 'card' : 'cards'}`;

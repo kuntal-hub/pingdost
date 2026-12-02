@@ -256,6 +256,22 @@ describe('color schemes', () => {
     expect(gameBoardColors(true).felt).toEqual(felt);
   });
 
+  // The 3D card tables (CHANGES 2026-11-22): text reads anywhere on the lit cloth and on name
+  // plates; the glow round the player whose turn it is, card edges and the trick winner's outline
+  // stand out from the cloth.
+  it('keeps the 3D card tables readable', () => {
+    const { felt, cards } = gameBoardColors(false);
+    for (const cloth of [felt.cloth, felt.clothLight, felt.clothDark]) {
+      expect(contrast(felt.ink, cloth)).toBeGreaterThanOrEqual(AA);
+      expect(contrast(felt.glow, cloth)).toBeGreaterThanOrEqual(UI);
+      expect(contrast(cards.edge, cloth)).toBeGreaterThanOrEqual(UI);
+      expect(contrast(cards.win, cloth)).toBeGreaterThanOrEqual(UI);
+    }
+    expect(contrast(felt.ink, felt.seat)).toBeGreaterThanOrEqual(AA);
+    expect(contrast(felt.glow, felt.seat)).toBeGreaterThanOrEqual(UI);
+    expect(contrast(felt.ink, felt.rail)).toBeGreaterThanOrEqual(AA);
+  });
+
   // Chess (Phase 44): every piece's outline reads on both squares, black pieces stand out from
   // the dark squares, the coordinates are readable text, and the two squares differ.
   it('keeps the chess board readable', () => {

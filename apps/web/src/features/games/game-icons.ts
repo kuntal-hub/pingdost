@@ -4,6 +4,7 @@ import {
   CircleDot,
   Club,
   Coins,
+  Diamond,
   Dices,
   Grid3x3,
   Grip,
@@ -24,6 +25,7 @@ export const GAME_ICONS: Record<CatalogEntry['icon'], LucideIcon> = {
   cards: Club,
   spade: Spade,
   chips: Coins,
+  diamond: Diamond,
 };
 
 /** The icon of a game type from the engine (`GameRecord.gameType`); dice for unknown types. */

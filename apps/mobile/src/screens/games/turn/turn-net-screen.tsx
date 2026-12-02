@@ -34,7 +34,9 @@ import {
   FAST_TURN_PACE,
   NORMAL_TURN_PACE,
   chessInCheck,
+  turnAwayNote,
   turnNetStatus,
+  withAwayNote,
   type AnyTurnRules,
   type ChessState,
 } from '@pingdost/games';
@@ -48,6 +50,12 @@ import {
   useTurnFeedback,
 } from './turn-parts';
 import { ResultPanel, RulesSheet } from './turn-solo-screen';
+import {
+  CARD_SCREEN_OPTIONS,
+  CardScreen,
+  isCardTable,
+  useCardTableSize,
+} from '../cards/card-screen';
 import {
   ChatButton,
   DesyncNotice,
@@ -75,6 +83,8 @@ export function TurnNetScreen({
   const { controller, view, record } = useTurnNetGame(gameId, rules, pace);
   const { width, height } = useWindowDimensions();
   const size = turnBoardWidth(rules, width, height - 60);
+  const cards = isCardTable(rules.id);
+  const table = useCardTableSize();
   const [menu, setMenu] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [resultSeen, setResultSeen] = useState(false);
@@ -95,7 +105,10 @@ export function TurnNetScreen({
   useEffect(() => () => releaseGameSounds(), []);
   useEffect(() => dismissTurnNotification(gameId), [gameId, view?.game.turn]);
   const playing = view?.game.phase === 'playing';
-  const now = useNow((playing && rules.turnMs !== null) || (view?.game.emotes.length ?? 0) > 0);
+  // The away countdown (games without a timer too) needs a clock.
+  const now = useNow(
+    (playing && (rules.turnMs !== null || !!view?.away)) || (view?.game.emotes.length ?? 0) > 0,
+  );
   const nameOf = (userId: string) => (userId === names.selfUserId ? 'You' : names.name(userId));
 
   // "Join" on the chat card opens the game and joins it, once.
@@ -127,7 +140,7 @@ export function TurnNetScreen({
   if (!view || !controller) {
     return (
       <View className="flex-1 bg-background">
-        <Stack.Screen options={{ title: entry.name }} />
+        <Stack.Screen options={cards ? CARD_SCREEN_OPTIONS : { title: entry.name }} />
         <EmptyState
           icon={GAME_ICONS[entry.icon]}
           title="Opening the game…"
@@ -137,7 +150,10 @@ export function TurnNetScreen({
     );
   }
   const { game } = view;
-  const status = turnNetStatus(rules, view, nameOf);
+  const status = withAwayNote(
+    turnNetStatus(rules, view, nameOf),
+    turnAwayNote(rules, view, now, nameOf),
+  );
   const over = game.phase === 'over' || game.phase === 'ended';
   const inGame = view.you >= 0 || game.lobby.some((e) => e.userId === names.selfUserId);
   const left = view.you >= 0 && state?.left[view.you] === true;
@@ -191,34 +207,77 @@ export function TurnNetScreen({
         ]
       : [];
 
+  const inLobby =
+    game.phase === 'lobby' || game.phase === 'missing' || game.phase === 'invalid' || !state;
+  const lobby = (
+    <NetLobby
+      view={view}
+      game={rules.id}
+      selfUserId={names.selfUserId}
+      nameOf={nameOf}
+      status={status}
+      onJoin={() => controller.join()}
+      onStart={() => controller.start()}
+    />
+  );
+  const barButtons = (
+    <View className="flex-row">
+      <ChatButton conversationId={record?.conversationId} onPress={openChat} />
+      <IconButton icon={EllipsisVerticalIcon} label="Game menu" onPress={() => setMenu(true)} />
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: entry.name,
-          headerRight: () => (
-            <View className="flex-row">
-              <ChatButton conversationId={record?.conversationId} onPress={openChat} />
-              <IconButton
-                icon={EllipsisVerticalIcon}
-                label="Game menu"
-                onPress={() => setMenu(true)}
+      {cards && (
+        <CardScreen
+          title={entry.name}
+          status={
+            view.you < 0
+              ? `${status} · You are watching`
+              : view.locked
+                ? `${status} · You joined on another device: play there`
+                : status
+          }
+          actions={
+            <>
+              <NetEmotes
+                compact
+                view={view}
+                now={now}
+                nameOf={nameOf}
+                onEmote={(e) => controller.emote(e)}
               />
-            </View>
-          ),
-        }}
-      />
-      <DesyncNotice view={view} />
-      {game.phase === 'lobby' || game.phase === 'missing' || game.phase === 'invalid' || !state ? (
-        <NetLobby
-          view={view}
-          game={rules.id}
-          selfUserId={names.selfUserId}
-          nameOf={nameOf}
-          status={status}
-          onJoin={() => controller.join()}
-          onStart={() => controller.start()}
-        />
+              {barButtons}
+            </>
+          }
+        >
+          <DesyncNotice view={view} />
+          {inLobby ? (
+            <View className="w-full flex-1">{lobby}</View>
+          ) : (
+            <TurnBoard
+              rules={rules}
+              state={state}
+              you={view.you}
+              legal={view.legal}
+              last={view.last}
+              onMove={(move) => controller.move(move)}
+              size={table.width}
+              height={table.height}
+              timeLeft={timeLeft}
+              dark={dark}
+              moves={moves}
+              pace={pace}
+              names={seatName}
+            />
+          )}
+        </CardScreen>
+      )}
+      {!cards && <Stack.Screen options={{ title: entry.name, headerRight: () => barButtons }} />}
+      {!cards && <DesyncNotice view={view} />}
+      {cards ? null : inLobby ? (
+        lobby
       ) : (
         <View className="flex-1 items-center justify-center gap-3 px-3">
           <PlayersStrip
@@ -286,7 +345,9 @@ export function TurnNetScreen({
           </View>
         </View>
       )}
-      <NetEmotes view={view} now={now} nameOf={nameOf} onEmote={(e) => controller.emote(e)} />
+      {!cards && (
+        <NetEmotes view={view} now={now} nameOf={nameOf} onEmote={(e) => controller.emote(e)} />
+      )}
       <MessageToasts conversationId={record?.conversationId} onOpen={openChat} />
 
       {over &&

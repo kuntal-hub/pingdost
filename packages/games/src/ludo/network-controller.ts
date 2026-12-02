@@ -20,6 +20,8 @@ import {
   foldLudoGame,
   LUDO_GRACE_MS,
   LUDO_TURN_MS,
+  ludoAwayAt,
+  ludoAwayOut,
   ludoSeatOf,
   ludoStateHash,
   proxyLudoToken,
@@ -63,6 +65,11 @@ export interface LudoNetView {
   board: LudoView | null;
   /** When the open step's timer runs out (null when nobody is on the clock). */
   deadline: number | null;
+  /**
+   * The seat to play and when it counts as away (then it is out). `missed`: its last turn was
+   * played for it, so it is away now.
+   */
+  away: { seat: number; at: number; missed: boolean } | null;
   isHost: boolean;
   canJoin: boolean;
   canStart: boolean;
@@ -381,11 +388,31 @@ export class LudoNetController {
     const slot = this.#slot();
     if (this.#acted.has(slot)) return;
     this.#acted.add(slot);
-    const next = applyLudoSkip(state, this.#game.strikes[state.current]!);
+    const next = applyLudoSkip(state);
     this.#sendTurn(
       {
         case: 'skip',
         value: { salt: this.#random(16), stateHash: ludoStateHash(this.#port.sha256, next) },
+      },
+      slot,
+    );
+  }
+
+  /** The seat to play has been away too long: it is out (`GameSkip.away`). */
+  #sendAway(): void {
+    const state = this.#game.state!;
+    const slot = this.#slot();
+    if (this.#acted.has(slot)) return;
+    this.#acted.add(slot);
+    const next = ludoAwayOut(state);
+    this.#sendTurn(
+      {
+        case: 'skip',
+        value: {
+          salt: this.#random(16),
+          stateHash: ludoStateHash(this.#port.sha256, next),
+          away: true,
+        },
       },
       slot,
     );
@@ -508,11 +535,27 @@ export class LudoNetController {
       you,
       board,
       deadline: game.phase === 'playing' ? game.since + LUDO_TURN_MS : null,
+      away: this.#away(),
       isHost,
       canJoin: game.phase === 'lobby' && !inLobby && game.lobby.length < game.maxPlayers,
       canStart: game.phase === 'lobby' && isHost && game.lobby.length >= 2,
       locked,
     };
+  }
+
+  #away(): LudoNetView['away'] {
+    const game = this.#game;
+    const at = ludoAwayAt(game);
+    if (at === null || !game.state) return null;
+    const seat = game.state.current;
+    let missed = false;
+    for (let i = game.entries.length - 1; i >= 0; i--) {
+      const entry = game.entries[i]!;
+      if (entry.seat !== seat || entry.kind === 'leave') continue;
+      missed = entry.kind === 'skip' || entry.kind === 'proxy';
+      break;
+    }
+    return { seat, at, missed };
   }
 
   #settledWaiting(state: LudoState, you: number, locked: boolean): LudoWaiting {
@@ -567,6 +610,12 @@ export class LudoNetController {
         this.#clockTimer = null;
         if (this.#slot() !== slot || this.#game.phase !== 'playing') return;
         const now = this.#game.state!;
+        // Away for good: out, instead of another turn played for them.
+        const awayAt = ludoAwayAt(this.#game);
+        if (!mine && awayAt !== null && this.#now() >= awayAt) {
+          this.#sendAway();
+          return;
+        }
         if (mine) {
           if (now.phase === 'roll') this.roll();
           else this.move(proxyLudoToken(this.#port.sha256, now));

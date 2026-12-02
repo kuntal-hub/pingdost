@@ -18,10 +18,13 @@ export function u32(n: number): Uint8Array {
   return out;
 }
 
-/** Fisher–Yates over 52 cards with `next(n)` giving an unbiased integer in [0, n). */
-export function shuffleDeck(next: (n: number) => number): number[] {
-  const deck = Array.from({ length: 52 }, (_, i) => i);
-  for (let i = 51; i > 0; i--) {
+/**
+ * Fisher–Yates over cards 0 … size − 1 (52: the whole deck) with `next(n)` giving an unbiased
+ * integer in [0, n). Call Bridge with fewer than four players uses the first suits only.
+ */
+export function shuffleDeck(next: (n: number) => number, size = 52): number[] {
+  const deck = Array.from({ length: size }, (_, i) => i);
+  for (let i = size - 1; i > 0; i--) {
     const j = next(i + 1);
     [deck[i], deck[j]] = [deck[j]!, deck[i]!];
   }
@@ -50,7 +53,7 @@ export function hashStream(sha256: Sha256, seed: Uint8Array): (n: number) => num
 }
 
 /** Solo games: a shuffled deck from a small xorshift state (the computer players never see it). */
-export function soloDeck(rng: number): { rng: number; deck: number[] } {
+export function soloDeck(rng: number, size = 52): { rng: number; deck: number[] } {
   let r = rng >>> 0 || 1;
   const nextInt = (n: number) => {
     for (;;) {
@@ -62,6 +65,6 @@ export function soloDeck(rng: number): { rng: number; deck: number[] } {
       if (r < limit) return r % n;
     }
   };
-  const deck = shuffleDeck(nextInt);
+  const deck = shuffleDeck(nextInt, size);
   return { rng: r, deck };
 }

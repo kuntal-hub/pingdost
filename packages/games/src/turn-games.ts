@@ -8,6 +8,8 @@ import { LAST_CARD } from './last-card/rules';
 import { POKER } from './poker/rules';
 import { SNAKES_AND_LADDERS, SNAKES_COLORS } from './snakes-and-ladders/rules';
 import { TIC_TAC_TOE, ticTacToeMark, type TicTacToeState } from './tic-tac-toe/rules';
+import { tnTeam } from './twenty-nine/cards';
+import { TWENTY_NINE } from './twenty-nine/rules';
 
 export const TURN_GAMES: Readonly<Record<TurnGameId, AnyTurnRules>> = {
   'tic-tac-toe': TIC_TAC_TOE,
@@ -18,6 +20,7 @@ export const TURN_GAMES: Readonly<Record<TurnGameId, AnyTurnRules>> = {
   'last-card': LAST_CARD,
   'call-bridge': CALL_BRIDGE,
   poker: POKER,
+  'twenty-nine': TWENTY_NINE,
 };
 
 export const TURN_GAME_IDS = Object.keys(TURN_GAMES) as TurnGameId[];
@@ -47,6 +50,9 @@ export function turnSeatColor(id: TurnGameId, state: TurnCore, seat: number): Se
     case 'poker':
       // Up to six seats on four colors: the table also shows each seat's name and chips.
       return DOTS_COLORS[seat % DOTS_COLORS.length] ?? 'red';
+    case 'twenty-nine':
+      // Partners share a color: North and South blue, East and West red.
+      return tnTeam(seat) === 0 ? 'blue' : 'red';
     case 'chess':
       // Chess sides are White and Black; the apps draw a king. Blue and red only tint the strip.
       return seat === (state as ChessState).white ? 'blue' : 'red';

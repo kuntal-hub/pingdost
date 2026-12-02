@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pingdost/v1/games.proto.
  */
 export const file_pingdost_v1_games: GenFile = /*@__PURE__*/
-  fileDesc("ChdwaW5nZG9zdC92MS9nYW1lcy5wcm90bxILcGluZ2Rvc3QudjEiywMKBEdhbWUSDwoHZ2FtZV9pZBgBIAEoDBIMCgR0dXJuGAIgASgNEg0KBWluZGV4GAMgASgNEikKBmNyZWF0ZRgEIAEoCzIXLnBpbmdkb3N0LnYxLkdhbWVDcmVhdGVIABIlCgRqb2luGAUgASgLMhUucGluZ2Rvc3QudjEuR2FtZUpvaW5IABInCgVzdGFydBgGIAEoCzIWLnBpbmdkb3N0LnYxLkdhbWVTdGFydEgAEiUKBHJvbGwYByABKAsyFS5waW5nZG9zdC52MS5HYW1lUm9sbEgAEiUKBG1vdmUYCCABKAsyFS5waW5nZG9zdC52MS5HYW1lTW92ZUgAEiUKBHNraXAYCSABKAsyFS5waW5nZG9zdC52MS5HYW1lU2tpcEgAEicKBWxlYXZlGAogASgLMhYucGluZ2Rvc3QudjEuR2FtZUxlYXZlSAASIwoDZW5kGAsgASgLMhQucGluZ2Rvc3QudjEuR2FtZUVuZEgAEicKBWVtb3RlGAwgASgLMhYucGluZ2Rvc3QudjEuR2FtZUVtb3RlSAASJQoEZGVhbBgNIAEoCzIVLnBpbmdkb3N0LnYxLkdhbWVEZWFsSABCBwoFZXZlbnQivwQKCkdhbWVDcmVhdGUSIwoEdHlwZRgBIAEoDjIVLnBpbmdkb3N0LnYxLkdhbWVUeXBlEhMKC21heF9wbGF5ZXJzGAIgASgNEikKBGx1ZG8YAyABKAsyGS5waW5nZG9zdC52MS5MdWRvU2V0dGluZ3NIABI1Cgt0aWNfdGFjX3RvZRgGIAEoCzIeLnBpbmdkb3N0LnYxLlRpY1RhY1RvZVNldHRpbmdzSAASOAoMY29ubmVjdF9mb3VyGAcgASgLMiAucGluZ2Rvc3QudjEuQ29ubmVjdEZvdXJTZXR0aW5nc0gAEikKBGRvdHMYCCABKAsyGS5waW5nZG9zdC52MS5Eb3RzU2V0dGluZ3NIABItCgZzbmFrZXMYCSABKAsyGy5waW5nZG9zdC52MS5TbmFrZXNTZXR0aW5nc0gAEisKBWNoZXNzGAogASgLMhoucGluZ2Rvc3QudjEuQ2hlc3NTZXR0aW5nc0gAEjIKCWxhc3RfY2FyZBgMIAEoCzIdLnBpbmdkb3N0LnYxLkxhc3RDYXJkU2V0dGluZ3NIABI2CgtjYWxsX2JyaWRnZRgNIAEoCzIfLnBpbmdkb3N0LnYxLkNhbGxCcmlkZ2VTZXR0aW5nc0gAEisKBXBva2VyGA4gASgLMhoucGluZ2Rvc3QudjEuUG9rZXJTZXR0aW5nc0gAEg4KBmFuY2hvchgEIAEoDBIMCgRzYWx0GAUgASgMEhEKCXNlYXRfZGF0YRgLIAEoDEIKCghzZXR0aW5ncyJYCgxMdWRvU2V0dGluZ3MSFwoPYW55X3JvbGxfc3RhcnRzGAEgASgIEhEKCWJsb2NrYWRlcxgCIAEoCBIcChRzdG9wX2F0X2ZpcnN0X3dpbm5lchgDIAEoCCITChFUaWNUYWNUb2VTZXR0aW5ncyIVChNDb25uZWN0Rm91clNldHRpbmdzIhwKDERvdHNTZXR0aW5ncxIMCgRzaXplGAEgASgNIj4KDlNuYWtlc1NldHRpbmdzEhcKD3NpeF9yb2xsc19hZ2FpbhgBIAEoCBITCgtib3VuY2VfYmFjaxgCIAEoCCIiCg1DaGVzc1NldHRpbmdzEhEKCWhvc3Rfc2lkZRgBIAEoDSI7CghHYW1lSm9pbhIOCgZhbmNob3IYASABKAwSDAoEc2FsdBgCIAEoDBIRCglzZWF0X2RhdGEYAyABKAwiPwoJR2FtZVN0YXJ0EiQKBXNlYXRzGAEgAygLMhUucGluZ2Rvc3QudjEuR2FtZVNlYXQSDAoEc2FsdBgCIAEoDCJuCghHYW1lU2VhdBIPCgd1c2VyX2lkGAEgASgMEhEKCWRldmljZV9pZBgCIAEoDBINCgVjb2xvchgDIAEoDRIOCgZhbmNob3IYBCABKAwSDAoEc2FsdBgFIAEoDBIRCglzZWF0X2RhdGEYBiABKAwiPAoIR2FtZVJvbGwSDgoGcmV2ZWFsGAEgASgMEgwKBHNhbHQYAiABKAwSEgoKc3RhdGVfaGFzaBgDIAEoDCKJAwoIR2FtZU1vdmUSDQoFdG9rZW4YASABKA0SDAoEc2FsdBgCIAEoDBISCgpzdGF0ZV9oYXNoGAMgASgMEjEKC3RpY190YWNfdG9lGAQgASgLMhoucGluZ2Rvc3QudjEuVGljVGFjVG9lTW92ZUgAEjQKDGNvbm5lY3RfZm91chgFIAEoCzIcLnBpbmdkb3N0LnYxLkNvbm5lY3RGb3VyTW92ZUgAEiUKBGRvdHMYBiABKAsyFS5waW5nZG9zdC52MS5Eb3RzTW92ZUgAEicKBWNoZXNzGAcgASgLMhYucGluZ2Rvc3QudjEuQ2hlc3NNb3ZlSAASLgoJbGFzdF9jYXJkGAggASgLMhkucGluZ2Rvc3QudjEuTGFzdENhcmRNb3ZlSAASMgoLY2FsbF9icmlkZ2UYCSABKAsyGy5waW5nZG9zdC52MS5DYWxsQnJpZGdlTW92ZUgAEicKBXBva2VyGAogASgLMhYucGluZ2Rvc3QudjEuUG9rZXJNb3ZlSABCBgoEcGxheSIdCg1UaWNUYWNUb2VNb3ZlEgwKBGNlbGwYASABKA0iIQoPQ29ubmVjdEZvdXJNb3ZlEg4KBmNvbHVtbhgBIAEoDSIYCghEb3RzTW92ZRIMCgRsaW5lGAEgASgNImEKCUNoZXNzTW92ZRIMCgRmcm9tGAEgASgNEgoKAnRvGAIgASgNEhEKCXByb21vdGlvbhgDIAEoDRISCgpvZmZlcl9kcmF3GAQgASgIEhMKC2FjY2VwdF9kcmF3GAUgASgIIiwKCEdhbWVTa2lwEgwKBHNhbHQYASABKAwSEgoKc3RhdGVfaGFzaBgCIAEoDCILCglHYW1lTGVhdmUiCQoHR2FtZUVuZCIaCglHYW1lRW1vdGUSDQoFZW1vamkYASABKAkiJwoIR2FtZURlYWwSDQoFcm91bmQYASABKA0SDAoEZGF0YRgCIAEoDCISChBMYXN0Q2FyZFNldHRpbmdzIoMBCgxMYXN0Q2FyZE1vdmUSEgoKZHJhd19pbmRleBgBIAEoDRIMCgRjYXJkGAIgASgNEg4KBnNlY3JldBgDIAEoDBINCgVjb2xvchgEIAEoDRIWCg5sYXN0X2NhcmRfY2FsbBgFIAEoCBIMCgRkcmF3GAYgASgIEgwKBHBhc3MYByABKAgiFAoSQ2FsbEJyaWRnZVNldHRpbmdzInIKDkNhbGxCcmlkZ2VNb3ZlEgwKBGNhbGwYASABKA0SEAoIcG9zaXRpb24YAiABKA0SDAoEY2FyZBgDIAEoDRINCgVub25jZRgEIAEoDBITCgtjb21taXRtZW50cxgFIAEoDBIOCgZyZXZlYWwYBiABKAwiPQoNUG9rZXJTZXR0aW5ncxIWCg5zdGFydGluZ19jaGlwcxgBIAEoDRIUCgxmaXhlZF9ibGluZHMYAiABKAgingEKCVBva2VyTW92ZRIOCgZhY3Rpb24YASABKA0SDgoGYW1vdW50GAIgASgNEhMKC2NvbW1pdG1lbnRzGAMgASgMEhEKCXBvc2l0aW9ucxgEIAMoDRINCgVjYXJkcxgFIAMoDRIOCgZub25jZXMYBiABKAwSDgoGcmV2ZWFsGAcgASgMEgwKBG11Y2sYCCABKAgSDAoEcGFzcxgJIAEoCCqOAgoIR2FtZVR5cGUSGQoVR0FNRV9UWVBFX1VOU1BFQ0lGSUVEEAASEgoOR0FNRV9UWVBFX0xVRE8QARIZChVHQU1FX1RZUEVfVElDX1RBQ19UT0UQAhIaChZHQU1FX1RZUEVfQ09OTkVDVF9GT1VSEAMSHAoYR0FNRV9UWVBFX0RPVFNfQU5EX0JPWEVTEAQSIAocR0FNRV9UWVBFX1NOQUtFU19BTkRfTEFEREVSUxAFEhMKD0dBTUVfVFlQRV9DSEVTUxAGEhcKE0dBTUVfVFlQRV9MQVNUX0NBUkQQBxIZChVHQU1FX1RZUEVfQ0FMTF9CUklER0UQCBITCg9HQU1FX1RZUEVfUE9LRVIQCWIGcHJvdG8z");
+  fileDesc("ChdwaW5nZG9zdC92MS9nYW1lcy5wcm90bxILcGluZ2Rvc3QudjEiywMKBEdhbWUSDwoHZ2FtZV9pZBgBIAEoDBIMCgR0dXJuGAIgASgNEg0KBWluZGV4GAMgASgNEikKBmNyZWF0ZRgEIAEoCzIXLnBpbmdkb3N0LnYxLkdhbWVDcmVhdGVIABIlCgRqb2luGAUgASgLMhUucGluZ2Rvc3QudjEuR2FtZUpvaW5IABInCgVzdGFydBgGIAEoCzIWLnBpbmdkb3N0LnYxLkdhbWVTdGFydEgAEiUKBHJvbGwYByABKAsyFS5waW5nZG9zdC52MS5HYW1lUm9sbEgAEiUKBG1vdmUYCCABKAsyFS5waW5nZG9zdC52MS5HYW1lTW92ZUgAEiUKBHNraXAYCSABKAsyFS5waW5nZG9zdC52MS5HYW1lU2tpcEgAEicKBWxlYXZlGAogASgLMhYucGluZ2Rvc3QudjEuR2FtZUxlYXZlSAASIwoDZW5kGAsgASgLMhQucGluZ2Rvc3QudjEuR2FtZUVuZEgAEicKBWVtb3RlGAwgASgLMhYucGluZ2Rvc3QudjEuR2FtZUVtb3RlSAASJQoEZGVhbBgNIAEoCzIVLnBpbmdkb3N0LnYxLkdhbWVEZWFsSABCBwoFZXZlbnQi9wQKCkdhbWVDcmVhdGUSIwoEdHlwZRgBIAEoDjIVLnBpbmdkb3N0LnYxLkdhbWVUeXBlEhMKC21heF9wbGF5ZXJzGAIgASgNEikKBGx1ZG8YAyABKAsyGS5waW5nZG9zdC52MS5MdWRvU2V0dGluZ3NIABI1Cgt0aWNfdGFjX3RvZRgGIAEoCzIeLnBpbmdkb3N0LnYxLlRpY1RhY1RvZVNldHRpbmdzSAASOAoMY29ubmVjdF9mb3VyGAcgASgLMiAucGluZ2Rvc3QudjEuQ29ubmVjdEZvdXJTZXR0aW5nc0gAEikKBGRvdHMYCCABKAsyGS5waW5nZG9zdC52MS5Eb3RzU2V0dGluZ3NIABItCgZzbmFrZXMYCSABKAsyGy5waW5nZG9zdC52MS5TbmFrZXNTZXR0aW5nc0gAEisKBWNoZXNzGAogASgLMhoucGluZ2Rvc3QudjEuQ2hlc3NTZXR0aW5nc0gAEjIKCWxhc3RfY2FyZBgMIAEoCzIdLnBpbmdkb3N0LnYxLkxhc3RDYXJkU2V0dGluZ3NIABI2CgtjYWxsX2JyaWRnZRgNIAEoCzIfLnBpbmdkb3N0LnYxLkNhbGxCcmlkZ2VTZXR0aW5nc0gAEisKBXBva2VyGA4gASgLMhoucGluZ2Rvc3QudjEuUG9rZXJTZXR0aW5nc0gAEjYKC3R3ZW50eV9uaW5lGA8gASgLMh8ucGluZ2Rvc3QudjEuVHdlbnR5TmluZVNldHRpbmdzSAASDgoGYW5jaG9yGAQgASgMEgwKBHNhbHQYBSABKAwSEQoJc2VhdF9kYXRhGAsgASgMQgoKCHNldHRpbmdzIlgKDEx1ZG9TZXR0aW5ncxIXCg9hbnlfcm9sbF9zdGFydHMYASABKAgSEQoJYmxvY2thZGVzGAIgASgIEhwKFHN0b3BfYXRfZmlyc3Rfd2lubmVyGAMgASgIIhMKEVRpY1RhY1RvZVNldHRpbmdzIhUKE0Nvbm5lY3RGb3VyU2V0dGluZ3MiHAoMRG90c1NldHRpbmdzEgwKBHNpemUYASABKA0iPgoOU25ha2VzU2V0dGluZ3MSFwoPc2l4X3JvbGxzX2FnYWluGAEgASgIEhMKC2JvdW5jZV9iYWNrGAIgASgIIiIKDUNoZXNzU2V0dGluZ3MSEQoJaG9zdF9zaWRlGAEgASgNIjsKCEdhbWVKb2luEg4KBmFuY2hvchgBIAEoDBIMCgRzYWx0GAIgASgMEhEKCXNlYXRfZGF0YRgDIAEoDCI/CglHYW1lU3RhcnQSJAoFc2VhdHMYASADKAsyFS5waW5nZG9zdC52MS5HYW1lU2VhdBIMCgRzYWx0GAIgASgMIm4KCEdhbWVTZWF0Eg8KB3VzZXJfaWQYASABKAwSEQoJZGV2aWNlX2lkGAIgASgMEg0KBWNvbG9yGAMgASgNEg4KBmFuY2hvchgEIAEoDBIMCgRzYWx0GAUgASgMEhEKCXNlYXRfZGF0YRgGIAEoDCI8CghHYW1lUm9sbBIOCgZyZXZlYWwYASABKAwSDAoEc2FsdBgCIAEoDBISCgpzdGF0ZV9oYXNoGAMgASgMIr0DCghHYW1lTW92ZRINCgV0b2tlbhgBIAEoDRIMCgRzYWx0GAIgASgMEhIKCnN0YXRlX2hhc2gYAyABKAwSMQoLdGljX3RhY190b2UYBCABKAsyGi5waW5nZG9zdC52MS5UaWNUYWNUb2VNb3ZlSAASNAoMY29ubmVjdF9mb3VyGAUgASgLMhwucGluZ2Rvc3QudjEuQ29ubmVjdEZvdXJNb3ZlSAASJQoEZG90cxgGIAEoCzIVLnBpbmdkb3N0LnYxLkRvdHNNb3ZlSAASJwoFY2hlc3MYByABKAsyFi5waW5nZG9zdC52MS5DaGVzc01vdmVIABIuCglsYXN0X2NhcmQYCCABKAsyGS5waW5nZG9zdC52MS5MYXN0Q2FyZE1vdmVIABIyCgtjYWxsX2JyaWRnZRgJIAEoCzIbLnBpbmdkb3N0LnYxLkNhbGxCcmlkZ2VNb3ZlSAASJwoFcG9rZXIYCiABKAsyFi5waW5nZG9zdC52MS5Qb2tlck1vdmVIABIyCgt0d2VudHlfbmluZRgLIAEoCzIbLnBpbmdkb3N0LnYxLlR3ZW50eU5pbmVNb3ZlSABCBgoEcGxheSIdCg1UaWNUYWNUb2VNb3ZlEgwKBGNlbGwYASABKA0iIQoPQ29ubmVjdEZvdXJNb3ZlEg4KBmNvbHVtbhgBIAEoDSIYCghEb3RzTW92ZRIMCgRsaW5lGAEgASgNImEKCUNoZXNzTW92ZRIMCgRmcm9tGAEgASgNEgoKAnRvGAIgASgNEhEKCXByb21vdGlvbhgDIAEoDRISCgpvZmZlcl9kcmF3GAQgASgIEhMKC2FjY2VwdF9kcmF3GAUgASgIIjoKCEdhbWVTa2lwEgwKBHNhbHQYASABKAwSEgoKc3RhdGVfaGFzaBgCIAEoDBIMCgRhd2F5GAMgASgIIgsKCUdhbWVMZWF2ZSIJCgdHYW1lRW5kIhoKCUdhbWVFbW90ZRINCgVlbW9qaRgBIAEoCSInCghHYW1lRGVhbBINCgVyb3VuZBgBIAEoDRIMCgRkYXRhGAIgASgMIhIKEExhc3RDYXJkU2V0dGluZ3MigwEKDExhc3RDYXJkTW92ZRISCgpkcmF3X2luZGV4GAEgASgNEgwKBGNhcmQYAiABKA0SDgoGc2VjcmV0GAMgASgMEg0KBWNvbG9yGAQgASgNEhYKDmxhc3RfY2FyZF9jYWxsGAUgASgIEgwKBGRyYXcYBiABKAgSDAoEcGFzcxgHIAEoCCIUChJDYWxsQnJpZGdlU2V0dGluZ3MicgoOQ2FsbEJyaWRnZU1vdmUSDAoEY2FsbBgBIAEoDRIQCghwb3NpdGlvbhgCIAEoDRIMCgRjYXJkGAMgASgNEg0KBW5vbmNlGAQgASgMEhMKC2NvbW1pdG1lbnRzGAUgASgMEg4KBnJldmVhbBgGIAEoDCI9Cg1Qb2tlclNldHRpbmdzEhYKDnN0YXJ0aW5nX2NoaXBzGAEgASgNEhQKDGZpeGVkX2JsaW5kcxgCIAEoCCKeAQoJUG9rZXJNb3ZlEg4KBmFjdGlvbhgBIAEoDRIOCgZhbW91bnQYAiABKA0SEwoLY29tbWl0bWVudHMYAyABKAwSEQoJcG9zaXRpb25zGAQgAygNEg0KBWNhcmRzGAUgAygNEg4KBm5vbmNlcxgGIAEoDBIOCgZyZXZlYWwYByABKAwSDAoEbXVjaxgIIAEoCBIMCgRwYXNzGAkgASgIIiQKElR3ZW50eU5pbmVTZXR0aW5ncxIOCgZ0YXJnZXQYASABKA0iggIKDlR3ZW50eU5pbmVNb3ZlEgsKA2JpZBgBIAEoDRIMCgRwYXNzGAIgASgIEhgKEHRydW1wX2NvbW1pdG1lbnQYAyABKAwSDQoFdHJ1bXAYBCABKA0SEwoLdHJ1bXBfbm9uY2UYBSABKAwSEAoIZG91YmxpbmcYBiABKA0SCwoDYXNrGAcgASgIEhEKCXBvc2l0aW9ucxgIIAMoDRINCgVjYXJkcxgJIAMoDRIOCgZub25jZXMYCiABKAwSDAoEcGFpchgLIAEoCBITCgtjb21taXRtZW50cxgMIAEoDBITCgtzZWNvbmRfaGFsZhgNIAEoCBIOCgZyZXZlYWwYDiABKAwqqQIKCEdhbWVUeXBlEhkKFUdBTUVfVFlQRV9VTlNQRUNJRklFRBAAEhIKDkdBTUVfVFlQRV9MVURPEAESGQoVR0FNRV9UWVBFX1RJQ19UQUNfVE9FEAISGgoWR0FNRV9UWVBFX0NPTk5FQ1RfRk9VUhADEhwKGEdBTUVfVFlQRV9ET1RTX0FORF9CT1hFUxAEEiAKHEdBTUVfVFlQRV9TTkFLRVNfQU5EX0xBRERFUlMQBRITCg9HQU1FX1RZUEVfQ0hFU1MQBhIXChNHQU1FX1RZUEVfTEFTVF9DQVJEEAcSGQoVR0FNRV9UWVBFX0NBTExfQlJJREdFEAgSEwoPR0FNRV9UWVBFX1BPS0VSEAkSGQoVR0FNRV9UWVBFX1RXRU5UWV9OSU5FEApiBnByb3RvMw");
 
 /**
  * @generated from message pingdost.v1.Game
@@ -196,6 +196,12 @@ export type GameCreate = Message<"pingdost.v1.GameCreate"> & {
      */
     value: PokerSettings;
     case: "poker";
+  } | {
+    /**
+     * @generated from field: pingdost.v1.TwentyNineSettings twenty_nine = 15;
+     */
+    value: TwentyNineSettings;
+    case: "twentyNine";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -561,6 +567,12 @@ export type GameMove = Message<"pingdost.v1.GameMove"> & {
      */
     value: PokerMove;
     case: "poker";
+  } | {
+    /**
+     * @generated from field: pingdost.v1.TwentyNineMove twenty_nine = 11;
+     */
+    value: TwentyNineMove;
+    case: "twentyNine";
   } | { case: undefined; value?: undefined };
 };
 
@@ -689,6 +701,15 @@ export type GameSkip = Message<"pingdost.v1.GameSkip"> & {
    * @generated from field: bytes state_hash = 2;
    */
   stateHash: Uint8Array;
+
+  /**
+   * Instead of a skip: the player the game waits for has been away 15 minutes (nothing from
+   * them in the log for that long; in games without a timer, also that long since their turn
+   * opened), so they are out of the game, as if they had left. Any game, any phase.
+   *
+   * @generated from field: bool away = 3;
+   */
+  away: boolean;
 };
 
 /**
@@ -1017,6 +1038,133 @@ export const PokerMoveSchema: GenMessage<PokerMove> = /*@__PURE__*/
   messageDesc(file_pingdost_v1_games, 27);
 
 /**
+ * Four players, partners opposite, 32 cards (7 up to ace), bids 16 to 28 (ADR 0055).
+ *
+ * @generated from message pingdost.v1.TwentyNineSettings
+ */
+export type TwentyNineSettings = Message<"pingdost.v1.TwentyNineSettings"> & {
+  /**
+   * Game points a partnership plays to: 2, 4 or 6 (0: 6). A side at minus this loses.
+   *
+   * @generated from field: uint32 target = 1;
+   */
+  target: number;
+};
+
+/**
+ * Describes the message pingdost.v1.TwentyNineSettings.
+ * Use `create(TwentyNineSettingsSchema)` to create a new message.
+ */
+export const TwentyNineSettingsSchema: GenMessage<TwentyNineSettings> = /*@__PURE__*/
+  messageDesc(file_pingdost_v1_games, 28);
+
+/**
+ * One step of a round (ADR 0055). Players bid; the high bidder hides the trump suit; the
+ * opponents may double and the bidder redouble; players ask for the trumps and play cards with
+ * their nonce. The dealer's app deals the first four cards each (`commitments`), the other four
+ * (`second_half`) and, once the last trick is taken, shows its secret (`reveal`); the bidder's
+ * app shows the trumps when someone asks (`trump`, `trump_nonce`).
+ *
+ * @generated from message pingdost.v1.TwentyNineMove
+ */
+export type TwentyNineMove = Message<"pingdost.v1.TwentyNineMove"> & {
+  /**
+   * A bid: 16 to 28 card points (0: not a bid). `pass` passes in the auction.
+   *
+   * @generated from field: uint32 bid = 1;
+   */
+  bid: number;
+
+  /**
+   * @generated from field: bool pass = 2;
+   */
+  pass: boolean;
+
+  /**
+   * The bidder hides its trump suit: a 16-byte commitment to the suit.
+   *
+   * @generated from field: bytes trump_commitment = 3;
+   */
+  trumpCommitment: Uint8Array;
+
+  /**
+   * The bidder shows the trumps: the suit plus one (1 to 4: spades, hearts, diamonds, clubs)
+   * and the commitment's 16-byte nonce.
+   *
+   * @generated from field: uint32 trump = 4;
+   */
+  trump: number;
+
+  /**
+   * @generated from field: bytes trump_nonce = 5;
+   */
+  trumpNonce: Uint8Array;
+
+  /**
+   * 1 double (or redouble, once doubled), 2 no (0: not this step).
+   *
+   * @generated from field: uint32 doubling = 6;
+   */
+  doubling: number;
+
+  /**
+   * A player who can't follow suit asks the bidder to show the trumps.
+   *
+   * @generated from field: bool ask = 7;
+   */
+  ask: boolean;
+
+  /**
+   * Cards shown: positions in the dealt deck (0 to 31), cards plus one (1 to 52, as in Call
+   * Bridge) and a 16-byte nonce each. One card for a play; the king and queen of trumps for a
+   * pair (`pair`).
+   *
+   * @generated from field: repeated uint32 positions = 8;
+   */
+  positions: number[];
+
+  /**
+   * @generated from field: repeated uint32 cards = 9;
+   */
+  cards: number[];
+
+  /**
+   * @generated from field: bytes nonces = 10;
+   */
+  nonces: Uint8Array;
+
+  /**
+   * @generated from field: bool pair = 11;
+   */
+  pair: boolean;
+
+  /**
+   * The dealer: a 16-byte commitment per position (512 bytes), the second four cards each, and
+   * the round's secret.
+   *
+   * @generated from field: bytes commitments = 12;
+   */
+  commitments: Uint8Array;
+
+  /**
+   * @generated from field: bool second_half = 13;
+   */
+  secondHalf: boolean;
+
+  /**
+   * @generated from field: bytes reveal = 14;
+   */
+  reveal: Uint8Array;
+};
+
+/**
+ * Describes the message pingdost.v1.TwentyNineMove.
+ * Use `create(TwentyNineMoveSchema)` to create a new message.
+ */
+export const TwentyNineMoveSchema: GenMessage<TwentyNineMove> = /*@__PURE__*/
+  messageDesc(file_pingdost_v1_games, 29);
+
+/**
  * @generated from enum pingdost.v1.GameType
  */
 export enum GameType {
@@ -1079,6 +1227,13 @@ export enum GameType {
    * @generated from enum value: GAME_TYPE_POKER = 9;
    */
   POKER = 9,
+
+  /**
+   * Phase 48: 29, four players in two partnerships, bids on card points, hidden trumps.
+   *
+   * @generated from enum value: GAME_TYPE_TWENTY_NINE = 10;
+   */
+  TWENTY_NINE = 10,
 }
 
 /**

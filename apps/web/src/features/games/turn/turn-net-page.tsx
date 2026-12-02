@@ -11,24 +11,28 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { useNames } from '@/chat/hooks';
 import { Button, IconButton } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/controls';
 import { Dialog, Menu } from '@/components/ui/menu';
+import { cn } from '@/lib/cn';
 import { useAppearance } from '@/theme';
 import {
   catalogEntry,
   FAST_TURN_PACE,
   NORMAL_TURN_PACE,
   chessInCheck,
+  turnAwayNote,
   turnNetStatus,
+  withAwayNote,
   type ChessState,
   type AnyTurnRules,
 } from '@pingdost/games';
 
+import { FullscreenButton, isCardTable, RotateHint } from '../cards/card-frame';
 import { GAME_ICONS } from '../game-icons';
 import {
   ChatButton,
@@ -78,7 +82,10 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
   );
   useTurnKeys(rules, controller);
   const playing = view?.game.phase === 'playing';
-  const now = useNow((playing && rules.turnMs !== null) || (view?.game.emotes.length ?? 0) > 0);
+  // The away countdown (games without a timer too) needs a clock.
+  const now = useNow(
+    (playing && (rules.turnMs !== null || !!view?.away)) || (view?.game.emotes.length ?? 0) > 0,
+  );
   const nameOf = (userId: string) => (userId === names.selfUserId ? 'You' : names.name(userId));
   useMarkActiveGame(record ? { gameId, conversationId: record.conversationId } : null);
 
@@ -93,6 +100,8 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
   const openChat = () => {
     if (record) void navigate(`/chat/${record.conversationId}`);
   };
+  const page = useRef<HTMLDivElement | null>(null);
+  const cards = isCardTable(rules.id);
 
   if (!view || !controller) {
     return (
@@ -104,7 +113,10 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
     );
   }
   const { game } = view;
-  const status = turnNetStatus(rules, view, nameOf);
+  const status = withAwayNote(
+    turnNetStatus(rules, view, nameOf),
+    turnAwayNote(rules, view, now, nameOf),
+  );
   const over = game.phase === 'over' || game.phase === 'ended';
   const inGame = view.you >= 0 || game.lobby.some((e) => e.userId === names.selfUserId);
   const left = view.you >= 0 && state?.left[view.you] === true;
@@ -125,10 +137,20 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
         ]
       : [];
 
+  const inLobby =
+    game.phase === 'lobby' || game.phase === 'missing' || game.phase === 'invalid' || !state;
+
   return (
-    <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 p-4 md:p-5">
+    <div
+      ref={page}
+      className={cn(
+        'mx-auto flex flex-col items-center gap-3 p-4 md:p-5',
+        cards && !inLobby ? 'h-full min-h-[480px] max-w-6xl bg-background' : 'max-w-2xl',
+      )}
+    >
       <div className="flex w-full items-center gap-2">
         <h1 className="flex-1 font-display text-2xl font-extrabold">{entry.name}</h1>
+        {cards && !inLobby && <FullscreenButton target={page} />}
         <ChatButton conversationId={record?.conversationId} onOpen={openChat} />
         <Menu
           label="Game menu"
@@ -168,7 +190,7 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
         />
       </div>
       <DesyncNotice view={view} />
-      {game.phase === 'lobby' || game.phase === 'missing' || game.phase === 'invalid' || !state ? (
+      {inLobby ? (
         <NetLobby
           view={view}
           type={rules.id}
@@ -178,6 +200,30 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
           onJoin={() => controller.join()}
           onStart={() => controller.start()}
         />
+      ) : cards ? (
+        <>
+          <p aria-live="polite" className="min-h-6 text-center font-bold">
+            {status}
+            {view.you < 0 ? ' · You are watching' : ''}
+            {view.locked ? ' · You joined on another device: play there' : ''}
+          </p>
+          <RotateHint />
+          <div className="relative min-h-[300px] w-full flex-1">
+            <TurnBoard
+              rules={rules}
+              state={state}
+              you={view.you}
+              legal={view.legal}
+              last={view.last}
+              onMove={(move) => controller.move(move)}
+              dark={dark}
+              animate={motion === 'full'}
+              pace={pace}
+              names={seatName}
+              timeLeft={timeLeft}
+            />
+          </div>
+        </>
       ) : (
         <>
           <PlayersStrip

@@ -2,8 +2,12 @@ import { createHash } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
+import { toBase64 } from '@pingdost/protocol';
+
 import {
+  bridgeDeckSize,
   bridgeSeatData,
+  bridgeSuits,
   CALL_BRIDGE,
   chooseBridgeMove,
   dealerSecret,
@@ -11,6 +15,7 @@ import {
   estimateCall,
   playableCards,
   roundPoints,
+  sampledTricks,
   trickWinner,
   type BridgeMove,
   type BridgeState,
@@ -29,7 +34,8 @@ const play = (seat: number, card: number) => ({ seat, card, p: -1 });
 
 function playOut(levels: BotLevel[], seed: number): BridgeState {
   const random = seededRandom(seed);
-  let state = rules.soloSetup!(rules.setup(4, {}, seed % 4), random);
+  const seats = levels.length;
+  let state = rules.soloSetup!(rules.setup(seats, {}, seed % seats), random);
   for (let i = 0; i < 2_000 && !state.ranks; i++) {
     state = rules.apply(state, chooseBridgeMove(state, levels[state.current]!, random));
   }
@@ -103,6 +109,70 @@ describe('Call Bridge rules', () => {
     }
     expect(hard).toBeGreaterThan(mid - 20);
   }, 120_000);
+
+  it.each([2, 3])('deals one suit per player with %i players', (seats) => {
+    const state = rules.soloSetup!(rules.setup(seats, {}, 0), seededRandom(seats));
+    expect(state.hands).toHaveLength(seats);
+    expect(state.hands.every((h) => h.length === 13)).toBe(true);
+    const cards = state.hands.flat().map((c) => c.card);
+    expect([...cards].sort((a, b) => a - b)).toEqual(
+      bridgeSuits(seats).flatMap((suit) =>
+        Array.from({ length: 13 }, (_, rank) => suit * 13 + rank),
+      ),
+    );
+    expect(bridgeDeckSize(seats)).toBe(seats * 13);
+  });
+
+  it.each([2, 3])('plays a whole solo game of five rounds with %i players', (seats) => {
+    const state = playOut(
+      Array.from({ length: seats }, (_, s) => (s % 2 === 0 ? 'medium' : 'easy')),
+      7 + seats,
+    );
+    expect(state.ranks).toHaveLength(seats);
+    expect(state.history).toHaveLength(5);
+    for (const round of state.history) {
+      expect(round.tricks).toHaveLength(seats);
+      expect(round.tricks.reduce((a, b) => a + b, 0)).toBe(13);
+      expect(round.calls.every((c) => c >= 1 && c <= 13)).toBe(true);
+    }
+    expect(rules.restore(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+
+  it('calls from play-outs with fewer players', () => {
+    const base = rules.setup(2, {}, 1);
+    const withHand = (cards: number[]) => ({
+      ...base,
+      phase: 'call' as const,
+      current: 0,
+      leader: 0,
+      hands: [
+        cards.map((card, i) => ({ p: i, card })),
+        Array.from({ length: 13 }, (_, i) => ({ p: 13 + i, card: -1 })),
+      ],
+    });
+    // All the spades take every trick; all the hearts take none (the other player trumps them).
+    const spades = Array.from({ length: 13 }, (_, r) => S(r));
+    const hearts = Array.from({ length: 13 }, (_, r) => H(r));
+    expect(sampledTricks(withHand(spades), seededRandom(1), 4)).toBe(13);
+    expect(sampledTricks(withHand(hearts), seededRandom(1), 4)).toBe(0);
+    expect(chooseBridgeMove(withHand(spades), 'medium', seededRandom(1))).toEqual({ call: 11 });
+    expect(chooseBridgeMove(withHand(hearts), 'hard', seededRandom(1))).toEqual({ call: 1 });
+  });
+
+  it('Medium beats Easy with three players', () => {
+    let medium = 0;
+    let easy = 0;
+    for (let g = 0; g < 20; g++) {
+      const s = playOut(
+        g % 2 === 0 ? ['medium', 'easy', 'easy'] : ['easy', 'medium', 'easy'],
+        300 + g,
+      );
+      const m = g % 2 === 0 ? 0 : 1;
+      medium += s.scores[m]!;
+      easy += s.scores.reduce((a, b, i) => (i === m ? a : a + b), 0) / 2;
+    }
+    expect(medium).toBeGreaterThan(easy);
+  }, 60_000);
 });
 
 describe('Call Bridge dealing (ADR 0052)', () => {
@@ -120,6 +190,45 @@ describe('Call Bridge dealing (ADR 0052)', () => {
       a.deck,
     );
     expect(bridgeSeatData(seed, sha256)).toHaveLength(80);
+  });
+
+  it('deals 39 cards for three players and 26 for two, with a commitment each', () => {
+    const secret = dealerSecret(sha256, seed, 1);
+    for (const seats of [2, 3]) {
+      const deal = dealFrom(sha256, secret, salt, gameId, 1, seats);
+      expect([...deal.deck].sort((a, b) => a - b)).toEqual(
+        Array.from({ length: seats * 13 }, (_, i) => i),
+      );
+      expect(deal.commitments).toHaveLength(seats * 13 * 16);
+    }
+    // Four players deal exactly as before (games already under way keep checking).
+    expect(dealFrom(sha256, secret, salt, gameId, 1, 4).deck).toEqual(
+      dealFrom(sha256, secret, salt, gameId, 1).deck,
+    );
+  });
+
+  it('runs a two-player round over the dealer hooks', () => {
+    const seatData = [1, 2].map((n) => bridgeSeatData(new Uint8Array(32).fill(n), sha256));
+    const net = { sha256, gameId, seatData, salts: [], startSalt: new Uint8Array(16), host: 0 };
+    let state = rules.hidden!.setupNet(2, {}, 0, net);
+    const knowsDealer = { sha256, gameId, seed: new Uint8Array(32).fill(1), deals: [] };
+    const step = { sha256, gameId, saltFor: () => salt };
+    const { move, hands } = rules.hidden!.deal!(state, 0, knowsDealer, step);
+    expect(hands.map((h) => h.seat)).toEqual([1]);
+    // A four-player commitment list doesn't fit a two-player table.
+    expect(rules.hidden!.isLegalNet(state, { deal: toBase64(new Uint8Array(52 * 16)) }, step)).toBe(
+      false,
+    );
+    state = rules.hidden!.applyNet(state, move, step);
+    expect(state.phase).toBe('call');
+    expect(state.hands.map((h) => h.length)).toEqual([13, 13]);
+    const seat1 = rules.hidden!.personalize(state, 1, {
+      sha256,
+      gameId,
+      seed: null,
+      deals: [{ round: 0, data: hands[0]!.data, from: 0 }],
+    });
+    expect(seat1.hands[1]!.every((c) => c.card >= 0 && c.card < 26)).toBe(true);
   });
 
   it('checks a revealed secret against the commitment made at join, and finds revokes', () => {

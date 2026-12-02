@@ -12,12 +12,13 @@ import {
   uuidToBytes,
 } from '@pingdost/protocol';
 
-import type { GameEventLike, GamePlayerRef } from './net';
+import { AWAY_MS, type GameEventLike, type GamePlayerRef } from './net';
 import { seededRandom } from './random';
 import { ZERO_TURN_PACE, type AnyTurnRules, type TurnCore } from './turn';
-import { turnGameSummary, turnNetStatus } from './turn-labels';
+import { turnAwayNote, turnGameSummary, turnNetStatus } from './turn-labels';
 import { createTurnEvent, TurnNetController } from './turn-net-controller';
 import {
+  awayOut,
   foldTurnGame,
   proxyTurnMove,
   TURN_GRACE_MS,
@@ -33,6 +34,7 @@ import type { GameEventInit, GameSendOptions } from '../ludo/network-controller'
 import { POKER, potTotal, type PokerState } from '../poker/rules';
 import { SNAKES_AND_LADDERS, type SnakesState } from '../snakes-and-ladders/rules';
 import { TIC_TAC_TOE, type TicTacToeState } from '../tic-tac-toe/rules';
+import { TWENTY_NINE, type TnState } from '../twenty-nine/rules';
 
 const sha256 = (data: Uint8Array) => new Uint8Array(createHash('sha256').update(data).digest());
 
@@ -222,12 +224,13 @@ describe('turn games with friends', () => {
     expect(again.entries.map((e) => e.eventId)).toEqual(game.entries.map((e) => e.eventId));
   });
 
-  it('plays for an absent player after the timer, and takes them out after three', async () => {
+  it('plays for an absent player after the timer; away 15 minutes, they are out', async () => {
     const { table, controllers } = await setUp(CONNECT_FOUR, [alice, bob]);
     // Bob's app closes.
     table.remove(controllers[1]!);
+    const bobSeat = table.fold().seats.findIndex((s) => s.userId === bob.userId);
     const random = seededRandom(11);
-    for (let i = 0; i < 200 && table.fold().phase === 'playing'; i++) {
+    for (let i = 0; i < 5 && table.fold().phase === 'playing'; i++) {
       const view = controllers[0]!.getView();
       if (view.waiting === 'you' && view.state) {
         controllers[0]!.move(
@@ -236,15 +239,82 @@ describe('turn games with friends', () => {
       }
       await vi.advanceTimersByTimeAsync(CONNECT_FOUR.turnMs! + TURN_GRACE_MS + 100);
     }
+    // More than three turns played for him, and he is still in.
+    let game = table.fold();
+    const proxies = game.entries.filter((e) => e.kind === 'proxy');
+    expect(proxies.length).toBeGreaterThan(3);
+    for (const e of proxies) expect(e.by.deviceId).toBe(alice.deviceId);
+    expect(game.phase).toBe('playing');
+    expect(game.state!.left).toEqual([false, false]);
+
+    // Bob to play; Alice's app sends the away skip by hand from here.
+    if (game.state!.current !== bobSeat) {
+      const view = controllers[0]!.getView();
+      controllers[0]!.move(await CONNECT_FOUR.bot(view.state as ConnectFourState, 'easy', random));
+      await vi.advanceTimersByTimeAsync(0);
+      game = table.fold();
+    }
+    table.remove(controllers[0]!);
+    expect(game.state!.current).toBe(bobSeat);
+    const state = game.state!;
+    const hash = turnStateHash(CONNECT_FOUR, sha256, awayOut(CONNECT_FOUR, state, bobSeat));
+    const at = game.seen[bobSeat]! + AWAY_MS;
+    const awaySkip = (from: GamePlayerRef, sentAt: number, stateHash = hash) => {
+      vi.setSystemTime(sentAt);
+      const event = table.record(from, {
+        gameId: uuidToBytes(table.gameId),
+        turn: game.turn,
+        event: { case: 'skip', value: { salt: new Uint8Array(16), stateHash, away: true } },
+      });
+      table.events.pop();
+      return event;
+    };
+    const fold = (...extra: GameEventLike[]) =>
+      foldTurnGame(CONNECT_FOUR, table.gameId, [...table.events, ...extra], sha256);
+    // Too early, from Bob himself, or naming another state: ignored.
+    expect(fold(awaySkip(alice, at - 1)).state!.left[bobSeat]).toBe(false);
+    expect(fold(awaySkip(bob, at)).state!.left[bobSeat]).toBe(false);
+    expect(fold(awaySkip(alice, at, new Uint8Array(8))).state!.left[bobSeat]).toBe(false);
+    const out = fold(awaySkip(alice, at));
+    expect(out.state!.left[bobSeat]).toBe(true);
+    expect(out.phase).toBe('over');
+    expect(out.state!.ranks![1 - bobSeat]).toBe(1);
+    expect(out.entries.at(-1)).toMatchObject({ kind: 'leave', away: true, seat: bobSeat });
+    expect(out.desync).toBe(false);
+  });
+
+  it('Chess: a player away 15 minutes is out; playing again restarts the wait', async () => {
+    const { table, controllers } = await setUp(CHESS, [alice, bob], { hostSide: 'white' });
+    // Alice (White) moves; Bob's app is closed.
+    table.remove(controllers[1]!);
+    controllers[0]!.move({ from: 12, to: 28 });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(14 * 60_000);
+    expect(table.fold().state!.left).toEqual([false, false]);
+    expect(turnAwayNote(CHESS, controllers[0]!.getView(), Date.now())).toMatch(
+      / is out in 1:00 unless they play$/,
+    );
+
+    // Bob comes back and plays, then leaves again; Alice answers at once.
+    const b = table.add(bob, 201);
+    b.move({ from: 52, to: 36 });
+    await vi.advanceTimersByTimeAsync(0);
+    table.remove(b);
+    controllers[0]!.move({ from: 6, to: 21 });
+    await vi.advanceTimersByTimeAsync(0);
+    const answered = Date.now();
+
+    await vi.advanceTimersByTimeAsync(AWAY_MS - 1_000);
+    expect(table.fold().state!.left).toEqual([false, false]);
+    await vi.advanceTimersByTimeAsync(2_000);
     const game = table.fold();
     expect(game.phase).toBe('over');
-    const proxies = game.entries.filter((e) => e.kind === 'proxy');
-    expect(proxies.length).toBeGreaterThan(0);
-    for (const e of proxies) expect(e.by.deviceId).toBe(alice.deviceId);
-    // Nobody has four in a row after three discs each, so the third proxy move decides it.
-    expect(proxies).toHaveLength(3);
     expect(game.state!.left).toEqual([false, true]);
     expect(game.state!.ranks).toEqual([1, 2]);
+    const out = game.entries.at(-1)!;
+    expect(out).toMatchObject({ kind: 'leave', away: true, seat: 1, by: alice });
+    expect(table.events.find((e) => e.eventId === out.eventId)!.sentAt - answered).toBe(AWAY_MS);
+    expect(game.desync).toBe(false);
   });
 
   it("plays the user's own move when their timer runs out with the app open", async () => {
@@ -416,7 +486,7 @@ describe('turn games with friends', () => {
     const wire = table.events.map((e) => e.payload).join('');
     for (const seed of table.seeds.values()) expect(wire).not.toContain(seed);
 
-    // Carol's app closes: the others play her turns as draw-and-pass, then she is out.
+    // Carol's app closes: the others play her turns as draw-and-pass.
     table.remove(controllers[2]!);
     const random = seededRandom(13);
     for (let i = 0; i < 3_000 && table.fold().phase === 'playing'; i++) {
@@ -483,6 +553,80 @@ describe('turn games with friends', () => {
     expect(controllers).toHaveLength(4);
   }, 120_000);
 
+  it('29: partnerships, deals in two halves, trumps hidden until asked, every play checked', async () => {
+    const dave = player(4);
+    const { table } = await setUp(TWENTY_NINE, [alice, bob, carol, dave], { target: 2 });
+    const random = seededRandom(23);
+    let hiddenTrump = false;
+    let shownTrump = false;
+    for (let i = 0; i < 6_000 && table.fold().phase === 'playing'; i++) {
+      let acted = false;
+      for (const { controller } of table.controllers) {
+        const view = controller.getView();
+        if (view.waiting !== 'you' || !view.state || view.legal.length === 0) continue;
+        controller.move(await TWENTY_NINE.bot(view.state as TnState, 'medium', random));
+        acted = true;
+      }
+      const shared = table.fold().state as TnState | null;
+      if (shared?.phase === 'play') {
+        // No unplayed card is in the shared state (a shown pair excepted), nor hidden trumps.
+        expect(
+          shared.hands.flat().every((c) => c.card === -1 || shared.pairCards.includes(c.card)),
+        ).toBe(true);
+        if (shared.shown) shownTrump = true;
+        else {
+          expect(shared.trump).toBe(-1);
+          hiddenTrump = true;
+        }
+      }
+      await vi.advanceTimersByTimeAsync(acted ? 1 : 10);
+    }
+    const game = table.fold();
+    expect([hiddenTrump, shownTrump]).toEqual([true, true]);
+    expect(game.phase).toBe('over');
+    expect(game.desync).toBe(false);
+    const state = game.state as TnState;
+    expect(state.badDeal).toBe(false);
+    expect(state.history.every((r) => r.revoked === -1)).toBe(true);
+    expect(state.history.every((r) => r.points[0]! + r.points[1]! === 28)).toBe(true);
+    expect(Math.max(...state.scores.map(Math.abs))).toBeGreaterThanOrEqual(2);
+    // Partners share their place.
+    expect(state.ranks![0]).toBe(state.ranks![2]);
+    expect(state.ranks![1]).toBe(state.ranks![3]);
+    expect(table.events.some((e) => decodeGame(fromBase64(e.payload)).event.case === 'deal')).toBe(
+      false,
+    );
+  }, 120_000);
+
+  it('Call Bridge: two players play spades and hearts only, every deal checked', async () => {
+    const { table } = await setUp(CALL_BRIDGE, [alice, bob]);
+    const random = seededRandom(22);
+    const seen = new Set<number>();
+    for (let i = 0; i < 4_000 && table.fold().phase === 'playing'; i++) {
+      let acted = false;
+      for (const { controller } of table.controllers) {
+        const view = controller.getView();
+        if (view.waiting !== 'you' || !view.state || view.legal.length === 0) continue;
+        const move = await CALL_BRIDGE.bot(view.state as BridgeState, 'medium', random);
+        if ('play' in move) seen.add(move.card);
+        controller.move(move);
+        acted = true;
+      }
+      await vi.advanceTimersByTimeAsync(acted ? 1 : 10);
+    }
+    const game = table.fold();
+    expect(game.phase).toBe('over');
+    expect(game.desync).toBe(false);
+    const state = game.state as BridgeState;
+    expect(state.history).toHaveLength(5);
+    expect(state.badDeal).toBe(false);
+    expect(state.history.every((r) => r.revoked.length === 0)).toBe(true);
+    expect(state.history.every((r) => r.tricks.reduce((a, b) => a + b, 0) === 13)).toBe(true);
+    // Only spades (0–12) and hearts (13–25) were dealt.
+    expect(Math.max(...seen)).toBeLessThan(26);
+    expect(seen.size).toBe(26);
+  }, 120_000);
+
   /** Plays Poker with the Medium computer's bets until `done`; `idle` ms pass when nobody can act. */
   async function playPoker(table: Table, done: (s: PokerState) => boolean, idle: number) {
     const random = seededRandom(31);
@@ -545,7 +689,7 @@ describe('turn games with friends', () => {
     for (const seed of table.seeds.values()) expect(wire).not.toContain(seed);
   }, 120_000);
 
-  it('Poker: an absent player checks or folds, as dealer passes, and three in a row take them out', async () => {
+  it('Poker: an absent player checks or folds, as dealer passes, and is out after 15 minutes', async () => {
     const { table, controllers } = await setUp(POKER, [alice, bob, carol]);
     // Carol's app closes at once.
     table.remove(controllers[2]!);
@@ -558,8 +702,13 @@ describe('turn games with friends', () => {
     expect(game.desync).toBe(false);
     expect(state.left[2]).toBe(true);
     const proxies = game.entries.filter((e) => e.kind === 'proxy');
-    expect(proxies).toHaveLength(3);
+    expect(proxies.length).toBeGreaterThan(3);
     for (const p of proxies) expect(p.seat).toBe(2);
+    // Out once away 15 minutes from the start (her last event).
+    const out = game.entries.find((e) => e.kind === 'leave')!;
+    expect(out).toMatchObject({ seat: 2, away: true });
+    const sent = table.events.find((e) => e.eventId === out.eventId)!.sentAt;
+    expect(sent - game.seen[2]!).toBeGreaterThanOrEqual(AWAY_MS);
     expect(state.badDeal).toBe(false);
   }, 120_000);
 

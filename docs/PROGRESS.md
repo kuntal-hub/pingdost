@@ -17,6 +17,57 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-11-23 — Phase 48: Games H: 29 (Twenty-Nine) — 🔄 code done, browser and phone runs open
+**Done:** ADR 0055, CHANGES 2026-11-23, phase file 48.
+- Rules, scoring and computer players in `packages/games/src/twenty-nine/` (pagat's usual version with the common app variants: bids 16–28, a secret trump suit, ask then trump, pair ±4, double/redouble, game to 2/4/6). `TurnRules.team` for partnership result lines.
+- With friends: two-half deal from the rotating dealer, a trump commitment opened by the bidder's app when asked, proved cards and pairs, every play checked at the round's end. Wire: `GameType.TWENTY_NINE`, `TwentyNineSettings`, `TwentyNineMove` (additive).
+- Boards on both apps at the card table (bid / trump / double pickers, ask and pair buttons, trump and bid pills, score sheet, flashes); setup option "Game to"; catalog entry (diamond icon); the invitation hides the player count for fixed-size games; sim peer `!29 [2|4|6]`.
+
+**Remaining:**
+- [ ] Web: a solo game at each level in the browser, and a friend game with three `sim-client peer`s in a group (`!29 2`). Not run: the Chrome extension wasn't connected this session.
+- [ ] Phone: the same on a device (landscape, swiping cards up, the pickers and buttons).
+- [ ] Everything still open from the card-tables entry below (it isn't committed yet either).
+
+**Deviations / decisions:** ADR 0055 (rule choices, since the user didn't know the rules; the two-half deal and trump commitment).
+
+**Verification results:**
+- `pnpm --filter @pingdost/games test`: 188 pass (new: 16 in `twenty-nine.test.ts`; a four-device 29 game in `turn-network.test.ts`; 29 in the every-game leave test).
+- `apps/server/test/games.int.test.ts`: 10 pass, including two rounds of 29 among four sim clients through the real server (no desync, deals checked, no broken rules, no seat secret in any frame).
+- Protocol 133, message-engine 149, chat-core 61, web 25, mobile 205 unit tests pass. `turbo lint typecheck` over the eight touched packages: 16/16 (includes `buf lint`). Prettier clean on all changed code.
+- Calibration (seeded solo games): Medium beat Easy 20–0; Hard beat Medium 7–3 (10 games to 4); Medium-only games made 57% of bids, doubled 17.5% of rounds (65% of doubles won).
+- `pnpm --filter @pingdost/web build` succeeds. Metro bundles `game/play`, `game/setup`, `game/start` and `game/[gameId]` with the React Compiler (200, new code present).
+- **Not run:** the game in a browser or on a phone.
+
+**Known issues:** a broken rule (not following suit, asking while able to follow, not trumping after asking) is found only when the dealer shows the deal at the round's end; honest apps never allow one. The dealer's app knows every hand it deals (as in Call Bridge and Poker).
+
+**Next:** the browser and phone runs above; then commit (the card-tables work and this phase share files, so they go in together or the user splits them).
+
+## 2026-11-22 — Card tables (follow-up to Phases 45–47, no new phase) — 🔄 code done, phone runs open
+**Done:** ADR 0054, CHANGES 2026-11-22 "Card tables".
+- Call Bridge for 2–4 players with one suit per player (`bridgeDeckSize`; four players unchanged), sampled-play-out calls for fewer than four, 1:1 invitations, `!bridge [2-4]`.
+- Last Card, Call Bridge and Poker at a 3D table on phone and web: shared `core/table.ts` (seats, fan, table art), the user at the bottom and the others round the table with name plates and face-down cards; cards with thickness, shadow and light; new ui-tokens colors (contrast-tested).
+- Motion (Full only): deals, plays, tricks swept to the winner with "+1", draws, board/showdown cards turning over, bets and pots moving, a glow on whoever plays, round results, confetti.
+- Phone: landscape via the native stack's `orientation` (no native change; app stack default `portrait`), header and status bar hidden, compact reactions in the bar, scrollable result panel. Web: wide table, full-screen + landscape button, portrait hint.
+- 2026-11-23: on the phone a card is played by swiping it up (one pan over the hand; a tap hints, an unplayable card shakes; screen readers double-tap). On both apps the played card flies from where it left the hand (checked on the web: the flight starts at the clicked card's centre).
+
+**Remaining:**
+- [ ] Phone: open each card game (solo and with a `sim-client peer`): landscape on entry, portrait on leaving; swiping cards up (short pulls spring back, taps hint); animation smoothness in a release build (`--no-dev --minify`).
+- [ ] The open runs of Phases 43–47.
+
+**Deviations / decisions:** ADR 0054.
+
+**Verification results:**
+- `pnpm --filter @pingdost/games test`: 171 tests pass (new: 2- and 3-player solo games, 26/39-card deals, a two-player dealer round, a two-player friend game over `TurnNetController`, table geometry). ui-tokens 776 pass (3D table contrast). Web 25 and mobile 205 unit tests pass.
+- `games.int.test.ts` (9 tests, four-player Call Bridge through the real server): pass.
+- Typecheck clean (games, mobile, web, sim-client); ESLint clean on every changed file; Prettier applied.
+- Metro bundles `game/play` and `game/[gameId]` with the React Compiler (200, new code present).
+- Web in Chrome: Call Bridge for 2 (deal, call, a full trick won and swept, the next lead), Poker for 6 (deal, folds, betting bar), Last Card for 4 (pile glow, playable cards up); no console errors.
+- **Not run:** any phone game (landscape, touch, motion on device).
+
+**Known issues:** none found. The web hand is clipped at the table's bottom edge on purpose (cards held below the rail).
+
+**Next:** the phone checks above; then the open runs of Phases 43–47.
+
 ## 2026-11-22 — Phase 47: Poker — 🔄 code done, browser and phone runs open
 **Done:** details in the phase file and ADR 0053. Started with Phase 45 still 🔄 (the user said to proceed).
 - No-limit Texas Hold'em, 2–6 players, play chips only: blinds (rising or fixed), minimum raises, short all-ins, side pots, busts and places; hand ranking; computer players (Monte Carlo equity vs pot odds, bluff rates by level).

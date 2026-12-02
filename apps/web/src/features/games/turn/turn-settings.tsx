@@ -11,6 +11,8 @@ import {
   type DotsSettings,
   type PokerSettings,
   type SnakesSettings,
+  TN_TARGETS,
+  type TnSettings,
 } from '@pingdost/games';
 
 export function TurnSettingsEditor({
@@ -77,6 +79,23 @@ export function TurnSettingsEditor({
         </div>
         <p className="text-sm text-muted">
           Play chips only: no real money, nothing to buy and nothing to win.
+        </p>
+      </section>
+    );
+  }
+  if (rules.id === 'twenty-nine') {
+    const value = settings as TnSettings;
+    return (
+      <section className="flex flex-col gap-2">
+        <h3 className="font-bold text-muted">Game to</h3>
+        <Segmented
+          label="Game points to win"
+          options={TN_TARGETS.map((target) => ({ id: String(target), label: String(target) }))}
+          value={String(value.target)}
+          onChange={(target) => onChange({ ...value, target: Number(target) })}
+        />
+        <p className="text-sm text-muted">
+          Game points a side needs to win (a side at minus this loses). 6 is the classic game.
         </p>
       </section>
     );

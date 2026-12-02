@@ -45,6 +45,7 @@ import { CallBridgeBoard } from './call-bridge-board';
 import { ChessBoard } from './chess-board';
 import { LastCardBoard } from './last-card-board';
 import { PokerBoard } from './poker-board';
+import { TwentyNineBoard } from './twenty-nine-board';
 import { ShapeGlyph } from '../shape';
 
 export interface TurnBoardProps<S extends TurnCore = TurnCore, M = unknown> {
@@ -58,6 +59,8 @@ export interface TurnBoardProps<S extends TurnCore = TurnCore, M = unknown> {
   pace: TurnPace;
   /** Each seat's name as the players' strip shows it ("You", a friend, "Computer 2"). */
   names?: (seat: number) => string;
+  /** The open step's time left (0–1) in games with a timer (card tables show it on the seat). */
+  timeLeft?: number | null;
 }
 
 /** Enter or Space on a focusable SVG target. */
@@ -629,6 +632,7 @@ const BOARDS = {
   'last-card': LastCardBoard,
   'call-bridge': CallBridgeBoard,
   poker: PokerBoard,
+  'twenty-nine': TwentyNineBoard,
 } as unknown as Record<AnyTurnRules['id'], (props: TurnBoardProps) => JSX.Element>;
 
 export function TurnBoard({ rules, ...props }: TurnBoardProps & { rules: AnyTurnRules }) {

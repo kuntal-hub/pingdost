@@ -11,6 +11,10 @@ export interface TurnBoardProps<S extends TurnCore = TurnCore, M = unknown> {
   onMove: (move: M) => void;
   /** The board's width; each board picks its own height. */
   size: number;
+  /** Card tables (landscape): the height they fill. */
+  height?: number;
+  /** The open step's time left (0–1) in games with a timer (card tables show it on the seat). */
+  timeLeft?: number | null;
   dark: boolean;
   /** Motion is on (the user's Motion setting). */
   moves: boolean;

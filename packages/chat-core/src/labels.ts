@@ -135,6 +135,7 @@ const GAME_NAMES: Record<string, string> = {
   'last-card': 'Last Card',
   'call-bridge': 'Call Bridge',
   poker: 'Poker',
+  'twenty-nine': '29',
 };
 
 /** A game invitation card (ADR 0049) in one line: "Ludo game". */

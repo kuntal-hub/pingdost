@@ -1,7 +1,9 @@
-// Call Bridge (Phase 46): 4 players, 13 cards each, spades always trumps, 5 rounds. Each round
-// every player calls how many tricks they will take (1–13); you must follow suit, and if you
-// can't you must play a spade if you have one. Making your call scores the call plus a tenth per
-// extra trick; falling short scores minus the call. Highest total after 5 rounds wins.
+// Call Bridge (Phase 46): 2 to 4 players, 13 cards each, spades always trumps, 5 rounds. The deck
+// has one suit per player (CHANGES 2026-11-22): two players play spades and hearts, three add
+// diamonds, four the whole deck. Each round every player calls how many tricks they will take
+// (1–13); you must follow suit, and if you can't you must play a spade if you have one. Making
+// your call scores the call plus a tenth per extra trick; falling short scores minus the call.
+// Highest total after 5 rounds wins.
 //
 // With friends a rotating dealer deals each round (ADR 0052): the deal comes from the dealer's
 // secret for that round (committed at join) and a salt it didn't choose; it publishes a
@@ -21,6 +23,7 @@ import {
   type NetSetup,
   type NetStep,
   type TurnCore,
+  type TurnPace,
   type TurnRules,
 } from '../core/turn';
 import type { BotLevel } from '../core/types';
@@ -32,6 +35,10 @@ const HAND = 13;
 
 /** Card 0–51: suit (0 spades, 1 hearts, 2 diamonds, 3 clubs) × 13 + rank (0 = 2 … 12 = ace). */
 export const suitOf = (card: number) => Math.floor(card / 13);
+/** The cards in play with `seats` players: one suit each, spades first (cards 0 … 13·seats − 1). */
+export const bridgeDeckSize = (seats: number) => seats * HAND;
+/** The suits in play with `seats` players (spades, hearts, diamonds, clubs order). */
+export const bridgeSuits = (seats: number) => Array.from({ length: seats }, (_, suit) => suit);
 export const rankOf = (card: number) => card % 13;
 const RANK_LABELS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
 const RANK_WORDS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'jack', 'queen', 'king', 'ace'];
@@ -133,19 +140,22 @@ interface Deal {
   commitments: Uint8Array;
 }
 
-/** The whole deal of a round from the dealer's secret and the deal salt. */
+/** The whole deal of a round from the dealer's secret and the deal salt (four players: 52 cards). */
 export function dealFrom(
   sha256: Sha256,
   secret: Uint8Array,
   salt: Uint8Array,
   gameId: Uint8Array,
   round: number,
+  seats = 4,
 ): Deal {
+  const size = bridgeDeckSize(seats);
   const deck = shuffle(
     hashStream(sha256, sha256(concat(D_SEED, secret, salt, gameId, u32(round)))),
+    size,
   );
   const nonces = deck.map((_, p) => sha256(concat(D_NONCE, secret, u32(p))).slice(0, COMMIT_BYTES));
-  const commitments = new Uint8Array(52 * COMMIT_BYTES);
+  const commitments = new Uint8Array(size * COMMIT_BYTES);
   deck.forEach((card, p) =>
     commitments.set(cardCommitment(sha256, gameId, round, p, card, nonces[p]!), p * COMMIT_BYTES),
   );
@@ -222,22 +232,24 @@ export function roundPoints(call: number, tricks: number): number {
   return tricks >= call ? 10 * call + (tricks - call) : -10 * call;
 }
 
-const next = (seat: number) => (seat + 1) % 4;
+/** The seat after `seat` round the table. */
+const after = (state: BridgeState, seat: number) => (seat + 1) % state.seats;
+const zeros = (n: number) => Array.from({ length: n }, () => 0);
 
 function newRound(state: BridgeState, deck: number[] | null): BridgeState {
-  const hands = Array.from({ length: 4 }, (_, s) =>
+  const hands = Array.from({ length: state.seats }, (_, s) =>
     Array.from({ length: HAND }, (_, i) => {
       const p = s * HAND + i;
       return { p, card: deck ? deck[p]! : -1 };
     }),
   );
-  const first = next(state.dealer);
+  const first = after(state, state.dealer);
   return {
     ...state,
     phase: 'call',
     hands,
-    calls: [0, 0, 0, 0],
-    tricks: [0, 0, 0, 0],
+    calls: zeros(state.seats),
+    tricks: zeros(state.seats),
     trick: [],
     leader: first,
     current: first,
@@ -260,9 +272,9 @@ function endRound(state: BridgeState, revoked: number[], solo: boolean): BridgeS
   if (done.round >= BRIDGE_ROUNDS) {
     return { ...done, phase: 'done', ranks: placesByScore(done, scores) };
   }
-  const dealer = next(state.dealer);
+  const dealer = after(state, state.dealer);
   if (solo) {
-    const { rng, deck } = soloDeck(state.rng);
+    const { rng, deck } = soloDeck(state.rng, bridgeDeckSize(state.seats));
     return newRound({ ...done, dealer, rng }, deck);
   }
   return {
@@ -270,7 +282,7 @@ function endRound(state: BridgeState, revoked: number[], solo: boolean): BridgeS
     dealer,
     phase: 'deal',
     current: dealer,
-    hands: [[], [], [], []],
+    hands: state.hands.map(() => []),
     commits: '',
     dealSalt: '',
   };
@@ -282,18 +294,18 @@ function setup(seats: number, settings: BridgeSettings, first: number): BridgeSt
     round: 0,
     dealer: first,
     phase: 'deal',
-    hands: [[], [], [], []],
-    calls: [0, 0, 0, 0],
-    tricks: [0, 0, 0, 0],
+    hands: Array.from({ length: seats }, () => []),
+    calls: zeros(seats),
+    tricks: zeros(seats),
     trick: [],
-    leader: next(first),
+    leader: (first + 1) % seats,
     lastTrick: null,
     played: [],
-    scores: [0, 0, 0, 0],
+    scores: zeros(seats),
     history: [],
     commits: '',
     dealSalt: '',
-    dealerCommits: ['', '', '', ''],
+    dealerCommits: Array.from({ length: seats }, () => ''),
     badDeal: false,
     rng: 0,
     settings,
@@ -327,7 +339,7 @@ function playCard(
   const trick = [...state.trick, play];
   const played = [...state.played, play];
   let next_: BridgeState = { ...state, hands, trick, played, turns: state.turns + 1 };
-  if (trick.length < 4) return { ...next_, current: next(seat) };
+  if (trick.length < state.seats) return { ...next_, current: after(state, seat) };
   const winner = trickWinner(trick);
   const tricks = next_.tricks.map((t, s) => (s === winner ? t + 1 : t));
   next_ = {
@@ -349,7 +361,7 @@ function callMade(state: BridgeState, call: number): BridgeState {
   const calls = state.calls.map((c, s) => (s === seat ? call : c));
   const next_: BridgeState = { ...state, calls, turns: state.turns + 1 };
   if (calls.every((c) => c > 0)) return { ...next_, phase: 'play', current: state.leader };
-  return { ...next_, current: next(seat) };
+  return { ...next_, current: after(state, seat) };
 }
 
 function isLegal(state: BridgeState, move: BridgeMove): boolean {
@@ -406,7 +418,7 @@ export function estimateCall(hand: readonly number[]): number {
 
 /** Cards nobody has played yet that this seat doesn't hold. */
 function unseen(state: BridgeState, seat: number): number[] {
-  const out = new Set(Array.from({ length: 52 }, (_, i) => i));
+  const out = new Set(Array.from({ length: bridgeDeckSize(state.seats) }, (_, i) => i));
   for (const c of knownHand(state, seat)) out.delete(c);
   for (const p of state.played) out.delete(p.card);
   for (const p of state.trick) out.delete(p.card);
@@ -429,6 +441,7 @@ function mediumCard(
   trick: readonly BridgePlay[],
   out: readonly number[],
   need: number,
+  seats: number,
 ): number {
   const options = playableCards(hand, trick);
   // The lowest card, keeping spades (trumps) for later.
@@ -447,7 +460,8 @@ function mediumCard(
   }
   const winners = options.filter((c) => beats(c, trick));
   if (need > 0 && winners.length > 0) {
-    if (trick.length === 3) return low(winners);
+    // Last to play: the cheapest winner is a sure one.
+    if (trick.length === seats - 1) return low(winners);
     const sure = winners.filter((c) => isBoss(c, out) || suitOf(c) === SPADES);
     return sure.length > 0 ? low(sure) : low(winners);
   }
@@ -463,7 +477,7 @@ function chooseCard(state: BridgeState, level: BotLevel, random: Random): Bridge
   const out = unseen(state, seat);
   const need = state.calls[seat]! - state.tricks[seat]!;
   const byCard = (card: number) => moves.find((m) => m.card === card)!;
-  if (level === 'medium') return byCard(mediumCard(hand, state.trick, out, need));
+  if (level === 'medium') return byCard(mediumCard(hand, state.trick, out, need, state.seats));
 
   // Hard: sampled hands. Deal the unseen cards to the others at random (respecting suits they
   // showed out of), play the round out with the Medium player for everyone, and keep the card
@@ -488,9 +502,10 @@ function chooseCard(state: BridgeState, level: BotLevel, random: Random): Bridge
 
 /** Suits each seat is known to lack (it didn't follow, or didn't trump when void). */
 function voidsOf(state: BridgeState): boolean[][] {
-  const voids = Array.from({ length: 4 }, () => [false, false, false, false]);
+  const n = state.seats;
+  const voids = Array.from({ length: n }, () => [false, false, false, false]);
   const tricks: BridgePlay[][] = [];
-  for (let i = 0; i < state.played.length; i += 4) tricks.push(state.played.slice(i, i + 4));
+  for (let i = 0; i < state.played.length; i += n) tricks.push(state.played.slice(i, i + n));
   if (state.trick.length > 0) tricks.push(state.trick);
   for (const trick of tricks) {
     const led = suitOf(trick[0]!.card);
@@ -513,20 +528,19 @@ function sampleHands(
   random: Random,
 ): number[][] {
   const sizes = state.hands.map((h) => h.length);
+  const others = state.hands.map((_, s) => s).filter((s) => s !== seat);
   for (let attempt = 0; attempt < 20; attempt++) {
     const pool = [...out];
     for (let i = pool.length - 1; i > 0; i--) {
       const j = random.int(i + 1);
       [pool[i], pool[j]] = [pool[j]!, pool[i]!];
     }
-    const hands: number[][] = [[], [], [], []];
+    const hands: number[][] = state.hands.map(() => []);
     hands[seat] = knownHand(state, seat);
     let ok = true;
     for (const card of pool) {
-      const takers = [0, 1, 2, 3].filter(
-        (s) => s !== seat && hands[s]!.length < sizes[s]! && !voids[s]![suitOf(card)],
-      );
-      const fallback = [0, 1, 2, 3].filter((s) => s !== seat && hands[s]!.length < sizes[s]!);
+      const takers = others.filter((s) => hands[s]!.length < sizes[s]! && !voids[s]![suitOf(card)]);
+      const fallback = others.filter((s) => hands[s]!.length < sizes[s]!);
       const choices = takers.length > 0 ? takers : fallback;
       if (choices.length === 0) {
         ok = false;
@@ -536,11 +550,12 @@ function sampleHands(
     }
     if (ok) return hands;
   }
-  return [knownHand(state, seat), [], [], []];
+  return state.hands.map((_, s) => (s === seat ? knownHand(state, seat) : []));
 }
 
 /** This seat's round points after playing `card` and the Medium player for the rest. */
 function simulate(state: BridgeState, seat: number, card: number, hands: number[][]): number {
+  const n = state.seats;
   const h = hands.map((x) => [...x]);
   const tricks = [...state.tricks];
   const played: number[] = [...state.played.map((p) => p.card), ...state.trick.map((p) => p.card)];
@@ -551,33 +566,94 @@ function simulate(state: BridgeState, seat: number, card: number, hands: number[
     if (h.every((x) => x.length === 0) && trick.length === 0) break;
     const hand = h[current]!;
     if (hand.length === 0) break;
-    const out = Array.from({ length: 52 }, (_, i) => i).filter(
+    const out = Array.from({ length: bridgeDeckSize(n) }, (_, i) => i).filter(
       (c) => !played.includes(c) && !hand.includes(c),
     );
     const choice = first
       ? card
-      : mediumCard(hand, trick, out, state.calls[current]! - tricks[current]!);
+      : mediumCard(hand, trick, out, state.calls[current]! - tricks[current]!, n);
     first = false;
     h[current] = hand.filter((c) => c !== choice);
     played.push(choice);
     trick.push({ seat: current, card: choice, p: -1 });
-    if (trick.length === 4) {
+    if (trick.length === n) {
       const winner = trickWinner(trick);
       tricks[winner]! += 1;
       trick = [];
       current = winner;
     } else {
-      current = next(current);
+      current = (current + 1) % n;
     }
   }
   return roundPoints(state.calls[seat]!, tricks[seat]!);
 }
 
+/**
+ * Fewer than four players: the tricks this seat's hand takes on average when deals of the other
+ * cards are played out with everyone trying to win (the Medium player). With two players the
+ * other hand is known exactly (it is the rest of the deck), so one play-out is enough.
+ */
+export function sampledTricks(state: BridgeState, random: Random, samples: number): number {
+  const seat = state.current;
+  const n = state.seats;
+  const hand = knownHand(state, seat);
+  const mine = new Set(hand);
+  const rest = Array.from({ length: bridgeDeckSize(n) }, (_, i) => i).filter((c) => !mine.has(c));
+  const runs = n === 2 ? 1 : samples;
+  let total = 0;
+  for (let run = 0; run < runs; run++) {
+    const pool = [...rest];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = random.int(i + 1);
+      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    }
+    const hands = state.hands.map(() => [] as number[]);
+    hands[seat] = [...hand];
+    let at = 0;
+    for (let s = 0; s < n; s++) {
+      if (s === seat) continue;
+      hands[s] = pool.slice(at, at + HAND);
+      at += HAND;
+    }
+    let current = state.leader;
+    let trick: BridgePlay[] = [];
+    const played = new Set<number>();
+    let won = 0;
+    for (let guard = 0; guard < n * HAND; guard++) {
+      const held = hands[current]!;
+      if (held.length === 0) break;
+      const out = Array.from({ length: bridgeDeckSize(n) }, (_, i) => i).filter(
+        (c) => !played.has(c) && !held.includes(c),
+      );
+      const card = mediumCard(held, trick, out, 1, n);
+      hands[current] = held.filter((c) => c !== card);
+      played.add(card);
+      trick.push({ seat: current, card, p: -1 });
+      if (trick.length === n) {
+        current = trickWinner(trick);
+        if (current === seat) won++;
+        trick = [];
+      } else {
+        current = (current + 1) % n;
+      }
+    }
+    total += won;
+  }
+  return total / runs;
+}
+
 export function chooseBridgeMove(state: BridgeState, level: BotLevel, random: Random): BridgeMove {
   if (state.phase === 'call') {
-    const estimate = estimateCall(knownHand(state, state.current));
+    let base: number;
+    if (state.seats === 4) {
+      const estimate = estimateCall(knownHand(state, state.current));
+      base = level === 'hard' ? Math.floor(estimate + 0.35) : Math.round(estimate);
+    } else {
+      // Everyone trying to win overstates a hand a little: call a bit under the play-outs.
+      const estimate = sampledTricks(state, random, level === 'hard' ? 24 : 12);
+      base = level === 'hard' ? Math.floor(estimate * 0.92 + 0.4) : Math.round(estimate * 0.88);
+    }
     const wobble = level === 'easy' ? random.int(3) - 1 : 0;
-    const base = level === 'hard' ? Math.floor(estimate + 0.35) : Math.round(estimate);
     return { call: Math.min(13, Math.max(1, base + wobble)) };
   }
   return chooseCard(state, level, random);
@@ -593,6 +669,7 @@ function dealerKnows(state: BridgeState, knows: Knowledge): Deal | null {
     fromBase64(state.dealSalt),
     knows.gameId,
     state.round,
+    state.seats,
   );
 }
 
@@ -619,18 +696,22 @@ function myCards(
 function commitmentAt(state: BridgeState, p: number): Uint8Array | null {
   if (!state.commits) return null;
   const all = fromBase64(state.commits);
-  return all.length === 52 * COMMIT_BYTES
+  return all.length === bridgeDeckSize(state.seats) * COMMIT_BYTES
     ? all.slice(p * COMMIT_BYTES, (p + 1) * COMMIT_BYTES)
     : null;
 }
 
 /** Revokes: replays the round with every hand known and finds plays that broke the rules. */
-function findRevokes(deck: readonly number[], played: readonly BridgePlay[]): number[] {
-  const hands = Array.from({ length: 4 }, (_, s) => deck.slice(s * HAND, (s + 1) * HAND));
+function findRevokes(
+  deck: readonly number[],
+  played: readonly BridgePlay[],
+  seats: number,
+): number[] {
+  const hands = Array.from({ length: seats }, (_, s) => deck.slice(s * HAND, (s + 1) * HAND));
   const revoked = new Set<number>();
-  for (let i = 0; i < played.length; i += 4) {
+  for (let i = 0; i < played.length; i += seats) {
     const trick: BridgePlay[] = [];
-    for (const play of played.slice(i, i + 4)) {
+    for (const play of played.slice(i, i + seats)) {
       if (!playableCards(hands[play.seat]!, trick).includes(play.card)) revoked.add(play.seat);
       hands[play.seat] = hands[play.seat]!.filter((c) => c !== play.card);
       trick.push(play);
@@ -642,7 +723,10 @@ function findRevokes(deck: readonly number[], played: readonly BridgePlay[]): nu
 function isLegalNet(state: BridgeState, move: BridgeMove, step: NetStep): boolean {
   if (state.ranks) return false;
   if ('deal' in move) {
-    return state.phase === 'deal' && fromBase64(move.deal).length === 52 * COMMIT_BYTES;
+    return (
+      state.phase === 'deal' &&
+      fromBase64(move.deal).length === bridgeDeckSize(state.seats) * COMMIT_BYTES
+    );
   }
   if ('reveal' in move) {
     if (state.phase !== 'reveal') return false;
@@ -659,7 +743,8 @@ function isLegalNet(state: BridgeState, move: BridgeMove, step: NetStep): boolea
   }
   if ('call' in move) return isLegal(state, move);
   if (state.phase !== 'play' || !move.nonce) return false;
-  if (!Number.isInteger(move.card) || move.card < 0 || move.card > 51) return false;
+  if (!Number.isInteger(move.card) || move.card < 0 || move.card >= bridgeDeckSize(state.seats))
+    return false;
   if (seatOfPosition(move.play) !== state.current) return false;
   if (!state.hands[state.current]!.some((c) => c.p === move.play)) return false;
   const commitment = commitmentAt(state, move.play);
@@ -698,9 +783,10 @@ function applyNet(state: BridgeState, move: BridgeMove, step: NetStep): BridgeSt
     fromBase64(state.dealSalt),
     step.gameId,
     state.round,
+    state.seats,
   );
   const honest = toBase64(deal.commitments) === state.commits;
-  const revoked = honest ? findRevokes(deal.deck, state.played) : [];
+  const revoked = honest ? findRevokes(deal.deck, state.played, state.seats) : [];
   return endRound(
     { ...state, turns: state.turns + 1, badDeal: state.badDeal || !honest },
     revoked,
@@ -709,11 +795,24 @@ function applyNet(state: BridgeState, move: BridgeMove, step: NetStep): BridgeSt
 }
 
 const SEAT_NAMES = ['North', 'East', 'South', 'West'];
+/** Four players sit at the compass points; fewer are numbered. */
+const seatName = (state: BridgeState, seat: number) =>
+  state.seats === 4 ? (SEAT_NAMES[seat] ?? `Seat ${seat + 1}`) : `Seat ${seat + 1}`;
+
+/** A completed trick shows a moment, then goes to its winner (both apps animate it in this time). */
+export function bridgeTrickMs(pace: TurnPace): number {
+  return pace.step + pace.read * 2.5;
+}
+
+/** A new deal going round the table (both apps animate it in this time). */
+export function bridgeDealMs(pace: TurnPace): number {
+  return pace.step * 3;
+}
 
 export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
   id: 'call-bridge',
   wireType: GameType.CALL_BRIDGE,
-  minPlayers: 4,
+  minPlayers: 2,
   maxPlayers: 4,
   dice: false,
   levels: true,
@@ -724,7 +823,7 @@ export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
   settingsFromWire: () => ({}),
   setup,
   soloSetup(state, random) {
-    const { rng, deck } = soloDeck(random.int(0x7fffffff) + 1);
+    const { rng, deck } = soloDeck(random.int(0x7fffffff) + 1, bridgeDeckSize(state.seats));
     return newRound({ ...state, rng }, deck);
   },
   legal,
@@ -740,7 +839,7 @@ export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
       leftOrder: [...state.leftOrder, seat],
       phase: 'done',
     };
-    // Call Bridge needs four: the game ends, placed by the totals so far.
+    // Call Bridge needs everyone at the table: the game ends, placed by the totals so far.
     return { ...next_, ranks: placesByScore(next_, state.scores) };
   },
   bot: chooseBridgeMove,
@@ -795,18 +894,24 @@ export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
       s.ranks?.join(',') ?? '-',
     ].join('|'),
   restore(raw) {
-    const core = restoreCore(raw, 4, 4);
+    const core = restoreCore(raw, 2, 4);
     if (!core) return null;
     const s = raw as Partial<BridgeState>;
     const phases: BridgePhase[] = ['deal', 'call', 'play', 'reveal', 'done'];
-    if (!phases.includes(s.phase as BridgePhase) || !Array.isArray(s.hands) || s.hands.length !== 4)
+    if (
+      !phases.includes(s.phase as BridgePhase) ||
+      !Array.isArray(s.hands) ||
+      s.hands.length !== core.seats
+    )
       return null;
     if (!Number.isInteger(s.round) || !Number.isInteger(s.dealer)) return null;
-    const four = (v: unknown) =>
-      Array.isArray(v) && v.length === 4 && v.every(Number.isInteger) ? (v as number[]) : null;
-    const calls = four(s.calls);
-    const tricks = four(s.tricks);
-    const scores = four(s.scores);
+    const perSeat = (v: unknown) =>
+      Array.isArray(v) && v.length === core.seats && v.every(Number.isInteger)
+        ? (v as number[])
+        : null;
+    const calls = perSeat(s.calls);
+    const tricks = perSeat(s.tricks);
+    const scores = perSeat(s.scores);
     if (!calls || !tricks || !scores) return null;
     return {
       ...core,
@@ -828,15 +933,15 @@ export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
       dealSalt: typeof s.dealSalt === 'string' ? s.dealSalt : '',
       dealerCommits: Array.isArray(s.dealerCommits)
         ? s.dealerCommits.map(String)
-        : ['', '', '', ''],
+        : Array.from({ length: core.seats }, () => ''),
       badDeal: s.badDeal === true,
       rng: Number.isInteger(s.rng) ? s.rng! : 1,
       settings: {},
     };
   },
-  sideName: (_state, seat) => SEAT_NAMES[seat] ?? `Seat ${seat + 1}`,
+  sideName: seatName,
   rulesText: () => [
-    'Four players, 13 cards each. Spades are always trumps.',
+    'Two to four players, 13 cards each, with one suit per player: two players play spades and hearts, three add diamonds, four play the whole deck. Spades are always trumps.',
     'Each round, everyone calls how many tricks they will take (1 to 13), starting left of the dealer.',
     'Follow the suit led if you can; if you can’t, you must play a spade if you have one. The highest spade wins the trick, else the highest card of the suit led.',
     'Make your call: you score the call, plus a tenth for each extra trick. Fall short: you lose the call.',
@@ -844,12 +949,16 @@ export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
     'No clock: games with friends are played at your own pace.',
   ],
   resultDetail: (state) =>
-    state.scores.map((v, s) => `${SEAT_NAMES[s]} ${(v / 10).toFixed(1)}`).join(' · '),
+    state.scores.map((v, s) => `${seatName(state, s)} ${(v / 10).toFixed(1)}`).join(' · '),
   stepMs: (step, pace) => {
     if (step.kind === 'leave') return pace.read;
-    // A completed trick stays on the table a moment.
-    const before = step.before;
-    return before.trick.length === 3 ? pace.step + pace.read * 2.5 : pace.step * 1.25;
+    const { before, state } = step;
+    // A completed trick stays on the table a moment, then goes to its winner; a new deal goes
+    // round the table (solo deals the next round on the last trick's step).
+    const closes = before.phase === 'play' && before.trick.length === before.seats - 1;
+    const dealt =
+      state.phase === 'call' && (before.phase === 'deal' || before.round !== state.round);
+    return (closes ? bridgeTrickMs(pace) : pace.step * 1.25) + (dealt ? bridgeDealMs(pace) : 0);
   },
   hidden: {
     seatData: bridgeSeatData,
@@ -884,10 +993,18 @@ export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
     deal(state, seat, knows, step) {
       const secret = dealerSecret(step.sha256, knows.seed!, state.round);
       if (state.phase === 'reveal') return { move: { reveal: toBase64(secret) }, hands: [] };
-      const deal = dealFrom(step.sha256, secret, step.saltFor(seat), step.gameId, state.round);
+      const deal = dealFrom(
+        step.sha256,
+        secret,
+        step.saltFor(seat),
+        step.gameId,
+        state.round,
+        state.seats,
+      );
       return {
         move: { deal: toBase64(deal.commitments) },
-        hands: [0, 1, 2, 3]
+        hands: state.hands
+          .map((_, s) => s)
           .filter((s) => s !== seat && !state.left[s])
           .map((s) => ({ seat: s, round: state.round, data: handData(deal, s) })),
       };

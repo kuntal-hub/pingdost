@@ -20,13 +20,16 @@ import type { TurnLast, TurnWaiting } from './turn-controller';
 import { stepDuration } from './turn-controller';
 import {
   applyTurnMove,
+  awayOut,
   foldTurnGame,
   missedTurn,
   proxyTurnMove,
   saltFromOthers,
   TURN_GRACE_MS,
+  turnAwayAt,
   turnSeatOf,
   turnStateHash,
+  waitingSeat,
   type TurnNetGame,
 } from './turn-network';
 import type { GameEventInit, GameSendOptions } from '../ludo/network-controller';
@@ -51,6 +54,11 @@ export interface TurnNetView<S, M, Settings> {
   last: TurnLast<S, M> | null;
   /** When the open step's timer runs out (null: no timer, or nobody on the clock). */
   deadline: number | null;
+  /**
+   * The seat the game waits for and when it counts as away (then it is out). `missed`: timed
+   * games already played its last turn for it, so it is away now.
+   */
+  away: { seat: number; at: number; missed: boolean } | null;
   isHost: boolean;
   canJoin: boolean;
   canStart: boolean;
@@ -410,7 +418,7 @@ export class TurnNetController<S extends TurnCore, M, Settings> {
     const salt = this.#random(16);
     const netStep = this.#netStep(salt);
     const next = forOther
-      ? missedTurn(this.rules, state, this.#game.strikes[state.current]!, move, netStep)
+      ? missedTurn(this.rules, state, move, netStep)
       : applyTurnMove(this.rules, state, move, netStep);
     if (this.#caughtUp && !forOther) {
       this.#waitingOverride = 'moving';
@@ -435,17 +443,31 @@ export class TurnNetController<S extends TurnCore, M, Settings> {
     if (this.#acted.has(step)) return;
     this.#acted.add(step);
     const salt = this.#random(16);
-    const next = missedTurn(
-      this.rules,
-      state,
-      this.#game.strikes[state.current]!,
-      null,
-      this.#netStep(salt),
-    );
+    const next = missedTurn(this.rules, state, null, this.#netStep(salt));
     this.#sendStep(
       {
         case: 'skip',
         value: { salt, stateHash: turnStateHash(this.rules, this.#port.sha256, next) },
+      },
+      step,
+    );
+  }
+
+  /** The seat the game waits for has been away too long: it is out (`GameSkip.away`). */
+  #sendAway(): void {
+    const state = this.#game.state!;
+    const step = state.turns;
+    if (this.#acted.has(step)) return;
+    this.#acted.add(step);
+    const next = awayOut(this.rules, state, waitingSeat(this.rules, state));
+    this.#sendStep(
+      {
+        case: 'skip',
+        value: {
+          salt: this.#random(16),
+          stateHash: turnStateHash(this.rules, this.#port.sha256, next),
+          away: true,
+        },
       },
       step,
     );
@@ -593,6 +615,7 @@ export class TurnNetController<S extends TurnCore, M, Settings> {
       ? (waiting ?? this.#waitingOverride ?? this.#settledWaiting(state, you, locked))
       : 'them';
     const turnMs = this.rules.turnMs;
+    const away = turnAwayAt(this.rules, game);
     return {
       game,
       you,
@@ -601,6 +624,10 @@ export class TurnNetController<S extends TurnCore, M, Settings> {
       legal: now === 'you' && state && !this.rules.dice ? this.rules.legal(state) : [],
       last: this.#last,
       deadline: game.phase === 'playing' && turnMs !== null ? game.since + turnMs : null,
+      away: away && {
+        ...away,
+        missed: turnMs !== null && (game.strikes[away.seat] ?? 0) > 0,
+      },
       isHost,
       canJoin: game.phase === 'lobby' && !inLobby && game.lobby.length < game.maxPlayers,
       canStart: game.phase === 'lobby' && isHost && game.lobby.length >= this.rules.minPlayers,
@@ -625,20 +652,41 @@ export class TurnNetController<S extends TurnCore, M, Settings> {
     const state = game.state;
     const you = this.#you;
     const turnMs = this.rules.turnMs;
-    if (this.#disposed || turnMs === null || game.phase !== 'playing' || !state || you < 0) return;
+    if (this.#disposed || game.phase !== 'playing' || !state || you < 0) return;
     if (state.left[you]) return;
     const count = game.seats.length;
+    const away = turnAwayAt(this.rules, game);
+    const step = state.turns;
+    if (turnMs === null) {
+      // No timer: only the away rule. Seats after the waited one take turns to send it.
+      if (!away || away.seat === you) return;
+      const after = (you - away.seat + count) % count;
+      this.#clockTimer = setTimeout(
+        () => {
+          this.#clockTimer = null;
+          const now = this.#game.state;
+          if (!now || now.turns !== step || this.#game.phase !== 'playing') return;
+          this.#sendAway();
+        },
+        Math.max(0, away.at + Math.max(0, after - 1) * 3_000 - this.#now()),
+      );
+      return;
+    }
     const mine = state.current === you;
     const distance = (you - state.current + count) % count;
     const at = mine
       ? game.since + turnMs
       : game.since + turnMs + TURN_GRACE_MS + Math.max(0, distance - 1) * 3_000;
-    const step = state.turns;
     this.#clockTimer = setTimeout(
       () => {
         this.#clockTimer = null;
         const now = this.#game.state;
         if (!now || now.turns !== step || this.#game.phase !== 'playing') return;
+        // Away for good: out, instead of another turn played for them.
+        if (away && away.seat !== you && this.#now() >= away.at) {
+          this.#sendAway();
+          return;
+        }
         if (this.rules.dice) {
           if (mine) this.roll();
           else this.#sendSkip();

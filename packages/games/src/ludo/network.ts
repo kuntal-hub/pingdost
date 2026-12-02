@@ -8,7 +8,9 @@
 //   or a move; after its timer anyone else seated may fill a roll slot with a skip or a move slot
 //   with the move the computer would make (a proxy move). If a slot has several candidates, the
 //   lowest event ID wins (receivers cannot check anyone's clock).
-// - Three skips in a row and the player is out. A leave takes effect at the leaver's next slot,
+// - A player away 15 minutes (`AWAY_MS`) is out: at their slot another seat sends
+//   `GameSkip.away`; until then their turns are played for them (2026-12-02).
+// - A leave takes effect at the leaver's next slot,
 //   or at once when the leaves in hand would leave one player in: that player wins (2026-11-22).
 //   The host's `end` stops the game for everyone; later events are ignored.
 // - Dice: `fair-dice.ts`. Moves and skips carry the resulting state's hash, so a desync shows.
@@ -39,9 +41,11 @@ import {
   type Sha256,
 } from '../core/fair-dice';
 import {
+  AWAY_MS,
   decodeGameEvents,
   foldLobby,
   gameEmotes,
+  lastSeen,
   samePlayer as same,
   type DecodedGameEvent as Decoded,
   type NetEmote,
@@ -72,6 +76,8 @@ export interface LudoNetEntry {
   state: LudoState;
   roll?: RollResult;
   move?: MoveResult;
+  /** A leave because the player was away too long (sent by someone else). */
+  away?: boolean;
 }
 
 export type LudoEmote = NetEmote;
@@ -104,6 +110,8 @@ export interface LudoNetGame {
   index: number;
   /** Skips in a row, per seat. */
   strikes: number[];
+  /** Per seat: the latest `sentAt` of its events (or the start's), for the away rule. */
+  seen: number[];
   /** Roll events per seat whose secrets chain, applied or not: the next uses secret `rolls + 1`. */
   rolls: number[];
   /** A move or skip's state hash differed from ours. */
@@ -116,8 +124,6 @@ export interface LudoNetGame {
 export const LUDO_TURN_MS = 30_000;
 /** Others wait this much longer before they skip or move for an absent player. */
 export const LUDO_GRACE_MS = 10_000;
-/** Skips in a row that take a player out. */
-export const LUDO_MAX_STRIKES = 3;
 
 /** The state as one string for its hash: every field that matters, in a fixed order. */
 export function canonicalLudo(state: LudoState): string {
@@ -138,11 +144,22 @@ export function proxyLudoToken(sha256: Sha256, state: LudoState): number {
   return chooseLudoToken(state, 'medium', seededRandom(seed));
 }
 
-/** A skip of the current seat: its turn ends, and the third in a row takes it out. */
-export function applyLudoSkip(state: LudoState, strikes: number): LudoState {
-  const seat = state.current;
-  const skipped = skipTurn(state);
-  return strikes + 1 >= LUDO_MAX_STRIKES ? leave(skipped, seat) : skipped;
+/** A skip of the current seat: its turn ends. */
+export function applyLudoSkip(state: LudoState): LudoState {
+  return skipTurn(state);
+}
+
+/** The current seat is out for being away (`GameSkip.away`). */
+export function ludoAwayOut(state: LudoState): LudoState {
+  return leave(state, state.current);
+}
+
+/** When the current seat counts as away (its last event's `sentAt` + `AWAY_MS`), or null. */
+export function ludoAwayAt(game: Pick<LudoNetGame, 'phase' | 'state' | 'seen'>): number | null {
+  const state = game.state;
+  if (game.phase !== 'playing' || !state || state.phase === 'over') return null;
+  const seen = game.seen[state.current];
+  return seen === undefined ? null : seen + AWAY_MS;
 }
 
 export function ludoSettingsFromWire(game: Game): LudoSettings {
@@ -174,6 +191,7 @@ function emptyGame(gameId: string): LudoNetGame {
     turn: 0,
     index: 0,
     strikes: [],
+    seen: [],
     rolls: [],
     desync: false,
     invalid: null,
@@ -276,6 +294,8 @@ export function foldLudoGame(
     return new Uint8Array(0);
   };
   const strikes = seats.map(() => 0);
+  const seenBefore = (seat: number, beforeId: string | null) =>
+    lastSeen(live, seats[seat]!, beforeId, start.sentAt);
   const used = new Set<string>();
   let index = 0;
 
@@ -349,8 +369,14 @@ export function foldLudoGame(
         return mine;
       case 'roll':
         return mine && state.phase === 'roll' && chained.has(e.eventId);
-      case 'skip':
-        return !mine && state.phase === 'roll';
+      case 'skip': {
+        if (mine) return false;
+        if (!e.game.event.value.away) return state.phase === 'roll';
+        // Away: from another seat, `AWAY_MS` after the current seat's last event (sender's
+        // clock), naming the state it leads to.
+        if (e.sentAt - seenBefore(state.current, e.eventId) < AWAY_MS) return false;
+        return sameBytes(e.game.event.value.stateHash, ludoStateHash(sha256, ludoAwayOut(state)));
+      }
       case 'move': {
         if (state.phase !== 'move') return false;
         const { token } = e.game.event.value;
@@ -387,9 +413,10 @@ export function foldLudoGame(
         return { kind, state: result.state, move: result };
       }
       case 'skip': {
-        const next = applyLudoSkip(state, strikes[seat]!);
-        strikes[seat]! += 1;
         salts.push({ deviceId: e.deviceId, salt: event.value.salt });
+        if (event.value.away) return { kind: 'leave', state: ludoAwayOut(state), away: true };
+        const next = applyLudoSkip(state);
+        strikes[seat]! += 1;
         checkHash(event.value.stateHash, next);
         return { kind: 'skip', state: next };
       }
@@ -406,6 +433,7 @@ export function foldLudoGame(
   game.turn = state.turns;
   game.index = index;
   game.strikes = strikes;
+  game.seen = seats.map((_, seat) => seenBefore(seat, null));
   game.phase = state.phase === 'over' ? 'over' : end ? 'ended' : 'playing';
   return game;
 }

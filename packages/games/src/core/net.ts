@@ -44,6 +44,33 @@ export interface NetEmote extends GamePlayerRef {
 export const samePlayer = (a: GamePlayerRef, b: GamePlayerRef): boolean =>
   a.userId === b.userId && a.deviceId === b.deviceId;
 
+/**
+ * A player the game waits for who has been away this long is out, as if they had left (the
+ * user's rule, 2026-12-02): another player sends `GameSkip.away`. Away = nothing from them in
+ * the log for this long and, in games without a timer, also this long since their turn opened.
+ */
+export const AWAY_MS = 15 * 60_000;
+
+/**
+ * The latest `sentAt` of anything `player` put in the shared log before event `beforeId` (all
+ * of it when null), or `floor` if that is later. Private deals do not count: only their
+ * receiver stores them, so folds would differ.
+ */
+export function lastSeen(
+  events: readonly DecodedGameEvent[],
+  player: GamePlayerRef,
+  beforeId: string | null,
+  floor: number,
+): number {
+  let seen = floor;
+  for (const e of events) {
+    if (beforeId !== null && e.eventId >= beforeId) break;
+    if (e.game.event.case === 'deal' || !samePlayer(e, player)) continue;
+    seen = Math.max(seen, e.sentAt);
+  }
+  return seen;
+}
+
 /** Decodes a game's events, drops duplicates and malformed ones, and orders them by event ID. */
 export function decodeGameEvents(events: readonly GameEventLike[]): DecodedGameEvent[] {
   const seen = new Set<string>();

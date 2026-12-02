@@ -11,7 +11,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { ActionSheet } from '@/components/action-sheet';
 import { Button } from '@/components/button';
@@ -55,6 +55,12 @@ import {
   type TurnView,
 } from '@pingdost/games';
 
+import {
+  CARD_SCREEN_OPTIONS,
+  CardScreen,
+  isCardTable,
+  useCardTableSize,
+} from '../cards/card-screen';
 import { confirmQuit } from '../confirm-quit';
 import {
   ChessMoves,
@@ -179,68 +185,93 @@ function TurnSoloGameView({
 
   const view = useTurnView(controller);
   useTurnFeedback(rules, view, pace, moves);
-  if (!view || !controller) return <View className="flex-1 bg-background" />;
+  const cards = isCardTable(rules.id);
+  const table = useCardTableSize();
+  if (!view || !controller) {
+    return (
+      <View className="flex-1 bg-background">
+        {cards && <Stack.Screen options={CARD_SCREEN_OPTIONS} />}
+      </View>
+    );
+  }
   const seatName = (seat: number) =>
     seat === view.you ? 'You' : game.seats.length === 2 ? 'Computer' : `Computer ${seat}`;
   const over = view.waiting === 'over';
   const chess = rules.id === 'chess';
   const playWithFriends = () =>
     router.push({ pathname: '/game/pick-chat', params: { game: rules.id } });
+  const menuButton = (
+    <IconButton icon={EllipsisVerticalIcon} label="Game menu" onPress={() => setMenu(true)} />
+  );
 
   return (
     <View className="flex-1 bg-background">
-      <Stack.Screen
-        options={{
-          title: name,
-          headerRight: () => (
-            <IconButton
-              icon={EllipsisVerticalIcon}
-              label="Game menu"
-              onPress={() => setMenu(true)}
-            />
-          ),
-        }}
-      />
-      <View className="flex-1 items-center justify-center gap-3 px-3 pb-4">
-        <PlayersStrip
-          rules={rules}
-          state={view.state}
-          names={seatName}
-          over={over}
-          timeLeft={null}
-        />
-        <TurnBoard
-          rules={rules}
-          state={view.state}
-          you={view.you}
-          legal={view.legal}
-          last={view.last}
-          onMove={(move) => controller.move(move)}
-          size={size}
-          dark={dark}
-          moves={moves}
-          pace={pace}
-          names={seatName}
-        />
-        <TurnDie
-          rules={rules}
-          state={view.state}
-          waiting={view.waiting}
-          last={view.last}
-          you={view.you}
-          moves={moves}
-          pace={pace}
-          onRoll={() => controller.roll()}
-        />
-        <Text
-          accessibilityLiveRegion="polite"
-          className="min-h-[24px] text-center text-base font-bold text-foreground"
+      {cards ? (
+        <CardScreen
+          title={name}
+          status={turnSoloStatus(rules, view, seatName)}
+          actions={menuButton}
         >
-          {turnSoloStatus(rules, view)}
-          {rules.id === 'chess' && chessInCheck(view.state as ChessState) ? ' · Check' : ''}
-        </Text>
-        {rules.id === 'chess' && <ChessMoves state={view.state as ChessState} />}
-      </View>
+          <TurnBoard
+            rules={rules}
+            state={view.state}
+            you={view.you}
+            legal={view.legal}
+            last={view.last}
+            onMove={(move) => controller.move(move)}
+            size={table.width}
+            height={table.height}
+            dark={dark}
+            moves={moves}
+            pace={pace}
+            names={seatName}
+          />
+        </CardScreen>
+      ) : (
+        <Stack.Screen options={{ title: name, headerRight: () => menuButton }} />
+      )}
+      {!cards && (
+        <View className="flex-1 items-center justify-center gap-3 px-3 pb-4">
+          <PlayersStrip
+            rules={rules}
+            state={view.state}
+            names={seatName}
+            over={over}
+            timeLeft={null}
+          />
+          <TurnBoard
+            rules={rules}
+            state={view.state}
+            you={view.you}
+            legal={view.legal}
+            last={view.last}
+            onMove={(move) => controller.move(move)}
+            size={size}
+            dark={dark}
+            moves={moves}
+            pace={pace}
+            names={seatName}
+          />
+          <TurnDie
+            rules={rules}
+            state={view.state}
+            waiting={view.waiting}
+            last={view.last}
+            you={view.you}
+            moves={moves}
+            pace={pace}
+            onRoll={() => controller.roll()}
+          />
+          <Text
+            accessibilityLiveRegion="polite"
+            className="min-h-[24px] text-center text-base font-bold text-foreground"
+          >
+            {turnSoloStatus(rules, view)}
+            {rules.id === 'chess' && chessInCheck(view.state as ChessState) ? ' · Check' : ''}
+          </Text>
+          {rules.id === 'chess' && <ChessMoves state={view.state as ChessState} />}
+        </View>
+      )}
 
       {over && !resultSeen && (
         <SoloResult
@@ -356,6 +387,7 @@ export function ResultPanel({
   children: ReactNode;
 }) {
   const { card } = useTheme();
+  const { height } = useWindowDimensions();
   const won = you >= 0 && state.ranks?.[you] === 1 && !isDraw(state) && !state.left[you];
   const detail = rules.resultDetail?.(state) ?? null;
   return (
@@ -364,15 +396,17 @@ export function ResultPanel({
       className="absolute inset-0 items-center justify-center px-6"
       style={{ backgroundColor: 'rgba(5, 5, 15, 0.55)', zIndex: 100 }}
     >
-      <View
+      {/* Scrolls when the phone is in landscape (the card tables). */}
+      <ScrollView
         accessibilityViewIsModal
-        className="w-full max-w-[360px] gap-4 rounded-2xl bg-surface p-6"
-        style={card}
+        className="w-full max-w-[360px] rounded-2xl bg-surface"
+        style={[card, { maxHeight: height - 32, flexGrow: 0 }]}
+        contentContainerStyle={{ gap: 16, padding: 24 }}
       >
         <View className="items-center gap-2">
           <Icon icon={won ? TrophyIcon : MedalIcon} size={44} color="accent" />
           <Text className="text-center font-display text-2xl text-foreground">
-            {turnResultLine(state, you, names)}
+            {turnResultLine(state, you, names, rules)}
           </Text>
           {detail && <Text className="text-center text-sm text-muted">{detail}</Text>}
         </View>
@@ -387,7 +421,7 @@ export function ResultPanel({
           </View>
         )}
         {children}
-      </View>
+      </ScrollView>
     </View>
   );
 }

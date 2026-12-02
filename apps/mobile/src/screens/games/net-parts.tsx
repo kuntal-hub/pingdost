@@ -156,14 +156,52 @@ export function NetEmotes({
   now,
   nameOf,
   onEmote,
+  compact = false,
 }: {
   view: NetViewLike;
   now: number;
   nameOf: (userId: string) => string;
   onEmote: (emoji: string) => void;
+  /** In the card tables' top bar: a row of small buttons, reactions shown under the bar. */
+  compact?: boolean;
 }) {
   const recent = view.game.emotes.filter((e) => now - e.receivedAt < EMOTE_MS).slice(-3);
   const canSend = view.game.phase === 'lobby' || view.game.phase === 'playing';
+  if (compact) {
+    return (
+      <View className="flex-row items-center">
+        {canSend &&
+          quickReactions.map((emoji) => (
+            <Tap
+              key={emoji}
+              accessibilityRole="button"
+              accessibilityLabel={`Send ${emoji}`}
+              feedback="light"
+              onPress={() => onEmote(emoji)}
+              className="h-10 w-9 items-center justify-center rounded-full"
+            >
+              <Text className="text-lg">{emoji}</Text>
+            </Tap>
+          ))}
+        {recent.length > 0 && (
+          <View
+            pointerEvents="none"
+            accessibilityLiveRegion="polite"
+            className="absolute right-0 top-12 flex-row gap-2"
+            style={{ zIndex: 50 }}
+          >
+            {recent.map((e) => (
+              <View key={e.eventId} className="rounded-full bg-surface px-3 py-1">
+                <Text className="text-sm text-foreground">
+                  <Text className="font-bold">{nameOf(e.userId)}</Text> {e.emoji}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+    );
+  }
   return (
     <View className="items-center gap-2 px-3 pb-4">
       {recent.length > 0 && (

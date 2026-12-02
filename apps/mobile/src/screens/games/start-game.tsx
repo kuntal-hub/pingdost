@@ -64,6 +64,8 @@ export function StartGameScreen({
   const entry = choices.find((e) => e.id === game) ?? choices[0]!;
   const rules = isTurnGameId(game) ? turnRules(game) : null;
   const seats = Math.min(entry.maxPlayers, Math.max(entry.minPlayers, players));
+  // 29 is always four: no choice of table size.
+  const fewest = Math.max(2, entry.minPlayers);
   const pick = (next: Playable) => {
     setGame(next);
     setSettings(settingsFor(next));
@@ -134,16 +136,16 @@ export function StartGameScreen({
             ? 'Everyone in the group gets the invitation; the first to join take the seats.'
             : 'Your friend gets the invitation in this chat.'}
         </Text>
-        {isGroup && entry.maxPlayers > 2 && (
+        {isGroup && entry.maxPlayers > fewest && (
           <View className="gap-2">
             <Text accessibilityRole="header" className="px-2 font-bold text-muted">
               Players
             </Text>
             <Segmented
               accessibilityLabel="Players"
-              options={Array.from({ length: entry.maxPlayers - 1 }, (_, i) => ({
-                id: String(i + 2),
-                label: String(i + 2),
+              options={Array.from({ length: entry.maxPlayers - fewest + 1 }, (_, i) => ({
+                id: String(i + fewest),
+                label: String(i + fewest),
               }))}
               value={String(seats)}
               onChange={(id) => setPlayers(Number(id))}

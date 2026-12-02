@@ -10,7 +10,17 @@ export interface CatalogEntry {
   minPlayers: number;
   maxPlayers: number;
   /** An icon key the apps map to a Lucide icon. */
-  icon: 'dice' | 'grid' | 'circles' | 'dots' | 'ladder' | 'chess' | 'cards' | 'spade' | 'chips';
+  icon:
+    | 'dice'
+    | 'grid'
+    | 'circles'
+    | 'dots'
+    | 'ladder'
+    | 'chess'
+    | 'cards'
+    | 'spade'
+    | 'chips'
+    | 'diamond';
   available: boolean;
 }
 
@@ -82,7 +92,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     id: 'call-bridge',
     name: 'Call Bridge',
     tagline: 'Call your tricks, spades are trumps.',
-    minPlayers: 4,
+    minPlayers: 2,
     maxPlayers: 4,
     icon: 'spade',
     available: true,
@@ -94,6 +104,15 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 6,
     icon: 'chips',
+    available: true,
+  },
+  {
+    id: 'twenty-nine',
+    name: '29',
+    tagline: 'Bid for points with a partner, trumps hidden.',
+    minPlayers: 4,
+    maxPlayers: 4,
+    icon: 'diamond',
     available: true,
   },
 ];

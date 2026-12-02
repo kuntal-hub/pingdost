@@ -75,6 +75,20 @@ export interface FeltColors {
   chip: string;
   /** An empty spot for a shared card not dealt yet. */
   slot: string;
+  /**
+   * The card tables in 3D (CHANGES 2026-11-22): the cloth lit in the middle and darker at the
+   * edges, a wooden rail (light to dark, and its front edge), the fine line round the cloth, the
+   * shadow under the table, a seat's name plate, and the glow round whoever plays now.
+   */
+  clothLight: string;
+  clothDark: string;
+  rail: string;
+  railLight: string;
+  railDark: string;
+  line: string;
+  shadow: string;
+  seat: string;
+  glow: string;
 }
 
 const FELT: FeltColors = {
@@ -83,6 +97,15 @@ const FELT: FeltColors = {
   ink: '#F2F7F4',
   chip: '#F5C542',
   slot: 'rgba(255, 255, 255, 0.28)',
+  clothLight: '#1C7A4E',
+  clothDark: '#0D4A2E',
+  rail: '#6B3F1F',
+  railLight: '#9A6236',
+  railDark: '#3A200C',
+  line: 'rgba(255, 255, 255, 0.16)',
+  shadow: 'rgba(0, 0, 0, 0.35)',
+  seat: '#0B2A1B',
+  glow: '#F5C542',
 };
 
 export interface CardColors {
@@ -99,6 +122,16 @@ export interface CardColors {
   face: string;
   red: string;
   black: string;
+  /**
+   * Cards in 3D (CHANGES 2026-11-22): the card's side showing under it (thickness), the light
+   * across its top, its shadow on the table, the back's lighter diamonds, and the outline of a
+   * card that takes the trick.
+   */
+  side: string;
+  gloss: string;
+  shadow: string;
+  backLight: string;
+  win: string;
 }
 
 const CARDS: CardColors = {
@@ -110,6 +143,11 @@ const CARDS: CardColors = {
   face: '#FFFFFF',
   red: '#C8141C',
   black: '#16191F',
+  side: '#B9C1CE',
+  gloss: 'rgba(255, 255, 255, 0.55)',
+  shadow: 'rgba(0, 0, 0, 0.38)',
+  backLight: '#34405A',
+  win: '#F5C542',
 };
 
 export interface ChessPieceLook {

@@ -7,17 +7,20 @@
 //   play fills it; in games with a timer, once it ran out, anyone else seated may fill it with
 //   the move the rules choose for the absent player (a proxy move) or, when a roll needs their
 //   secret, a skip. Several candidates: the lowest event ID wins.
-// - Three proxy moves or skips in a row and the player is out. A leave takes effect at the
-//   first step after the leaver had seen (`Game.turn`), ordered against that step's moves by
+// - A player the game waits for who has been away 15 minutes (`AWAY_MS`) is out: another seat
+//   fills the step with `GameSkip.away`, which counts as a step. Before that, timed games play
+//   their turns for them. A leave takes effect at the first step after the leaver had seen (`Game.turn`), ordered against that step's moves by
 //   event ID. The host's `end` stops the game; later events are ignored.
 // - Moves, skips and dice rolls carry the resulting state's hash, so a desync shows.
 import { bytesToUuid } from '@pingdost/protocol';
 
 import { firstSeat, isNextReveal, rollDie, sameBytes, stateHash, type Sha256 } from './fair-dice';
 import {
+  AWAY_MS,
   decodeGameEvents,
   foldLobby,
   gameEmotes,
+  lastSeen,
   samePlayer,
   type DecodedGameEvent,
   type GameEventLike,
@@ -42,6 +45,8 @@ export interface TurnNetEntry<S, M> extends TurnStep<S, M> {
   eventId: string;
   by: GamePlayerRef;
   receivedAt: number;
+  /** A leave because the player was away too long (sent by someone else). */
+  away?: boolean;
 }
 
 /** As Ludo's: `missing` before the `create`, `invalid` for a bad start, `ended` by the host. */
@@ -67,6 +72,10 @@ export interface TurnNetGame<S, M, Settings> {
   turn: number;
   /** Proxy moves and skips in a row, per seat. */
   strikes: number[];
+  /** Per seat: the latest `sentAt` of its events (or the start's), for the away rule. */
+  seen: number[];
+  /** The `sentAt` of the event that opened the open step (or the start's). */
+  opened: number;
   /** Dice games: roll events per seat whose secrets chain (the next uses secret `rolls + 1`). */
   rolls: number[];
   /** Dice games: the salts in play order (the seats' own, then each applied step's). */
@@ -78,8 +87,6 @@ export interface TurnNetGame<S, M, Settings> {
 
 /** Others wait this much longer than the timer before they play for an absent player. */
 export const TURN_GRACE_MS = 10_000;
-/** Proxy moves and skips in a row that take a player out. */
-export const TURN_MAX_STRIKES = 3;
 
 export function turnStateHash<S extends TurnCore>(
   rules: TurnRules<S, unknown, unknown>,
@@ -111,17 +118,48 @@ export function applyTurnMove<S extends TurnCore, M>(
   return rules.hidden && step ? rules.hidden.applyNet(state, move, step) : rules.apply(state, move);
 }
 
-/** A missed step played for the current seat; the third in a row takes it out. */
+/** A missed step played for the current seat (a proxy move, or a skip). */
 export function missedTurn<S extends TurnCore, M>(
   rules: TurnRules<S, M, unknown>,
   state: S,
-  strikes: number,
   move: M | null,
   step?: NetStep,
 ): S {
-  const seat = state.current;
-  const next = move === null ? rules.skip(state) : applyTurnMove(rules, state, move, step);
-  return strikes + 1 >= TURN_MAX_STRIKES ? rules.leave(next, seat) : next;
+  return move === null ? rules.skip(state) : applyTurnMove(rules, state, move, step);
+}
+
+/** The seat the game waits for: the dealer while one must deal or show, else the current. */
+export function waitingSeat<S extends TurnCore>(
+  rules: TurnRules<S, unknown, unknown>,
+  state: S,
+): number {
+  return rules.hidden?.dealer?.(state) ?? state.current;
+}
+
+/** The waited-for seat is out for being away (`GameSkip.away`); it counts as a step. */
+export function awayOut<S extends TurnCore>(
+  rules: TurnRules<S, unknown, unknown>,
+  state: S,
+  seat: number,
+): S {
+  return { ...rules.leave(state, seat), turns: state.turns + 1 };
+}
+
+/**
+ * When the seat the game waits for counts as away (sender's clock): `AWAY_MS` after its last
+ * event and, without a timer, after its turn opened. Null when nobody is waited for.
+ */
+export function turnAwayAt<S extends TurnCore>(
+  rules: TurnRules<S, unknown, unknown>,
+  game: Pick<TurnNetGame<S, unknown, unknown>, 'phase' | 'state' | 'seen' | 'opened'>,
+): { seat: number; at: number } | null {
+  const state = game.state;
+  if (game.phase !== 'playing' || !state || state.ranks) return null;
+  const seat = waitingSeat(rules, state);
+  const seen = game.seen[seat];
+  if (seen === undefined || state.left[seat]) return null;
+  const since = rules.turnMs === null ? Math.max(seen, game.opened) : seen;
+  return { seat, at: since + AWAY_MS };
 }
 
 function emptyGame<S extends TurnCore, M, Settings>(
@@ -144,6 +182,8 @@ function emptyGame<S extends TurnCore, M, Settings>(
     since: 0,
     turn: 0,
     strikes: [],
+    seen: [],
+    opened: 0,
     rolls: [],
     salts: [],
     desync: false,
@@ -279,6 +319,10 @@ export function foldTurnGame<S extends TurnCore, M, Settings>(
     return proxyCache.move;
   };
 
+  let opened = start.sentAt;
+  const seenBefore = (seat: number, beforeId: string | null) =>
+    lastSeen(live, seats[seat]!, beforeId, start.sentAt);
+
   while (!state.ranks) {
     const step = state.turns;
     const candidates = [
@@ -300,7 +344,25 @@ export function foldTurnGame<S extends TurnCore, M, Settings>(
       before,
     });
     game.since = Math.max(game.since, chosen.receivedAt);
+    opened = Math.max(opened, chosen.sentAt);
     state = entry.state;
+  }
+
+  /**
+   * `GameSkip.away`: from another seat, once the waited-for seat has been away `AWAY_MS` by the
+   * sender's clock, naming the state it leads to (so it can only take out the seat it meant).
+   */
+  function awayAcceptable(e: DecodedGameEvent): boolean {
+    if (e.game.event.case !== 'skip') return false;
+    const waited = waitingSeat(rules, state);
+    if (seatOf(e) === waited || state.left[waited]) return false;
+    const seen = seenBefore(waited, e.eventId);
+    const since = rules.turnMs === null ? Math.max(seen, opened) : seen;
+    if (e.sentAt - since < AWAY_MS) return false;
+    return sameBytes(
+      e.game.event.value.stateHash,
+      turnStateHash(rules, sha256, awayOut(rules, state, waited)),
+    );
   }
 
   function acceptable(e: DecodedGameEvent): boolean {
@@ -311,6 +373,7 @@ export function foldTurnGame<S extends TurnCore, M, Settings>(
       case 'roll':
         return rules.dice && mine && chained.has(e.eventId);
       case 'skip':
+        if (e.game.event.value.away) return awayAcceptable(e);
         return rules.dice && rules.turnMs !== null && !mine;
       case 'move': {
         if (rules.dice) return false;
@@ -358,15 +421,19 @@ export function foldTurnGame<S extends TurnCore, M, Settings>(
           checkHash(event.value.stateHash, next);
           return { kind: 'move', seat, state: next, move };
         }
-        const next = missedTurn(rules, state, strikes[seat]!, move, stepNow());
+        const next = missedTurn(rules, state, move, stepNow());
         strikes[seat]! += 1;
         checkHash(event.value.stateHash, next);
         return { kind: 'proxy', seat, state: next, move };
       }
       case 'skip': {
-        const next = missedTurn(rules, state, strikes[seat]!, null, stepNow());
-        strikes[seat]! += 1;
         salts.push({ deviceId: e.deviceId, salt: event.value.salt });
+        if (event.value.away) {
+          const waited = waitingSeat(rules, state);
+          return { kind: 'leave', seat: waited, state: awayOut(rules, state, waited), away: true };
+        }
+        const next = missedTurn(rules, state, null, stepNow());
+        strikes[seat]! += 1;
         checkHash(event.value.stateHash, next);
         return { kind: 'skip', seat, state: next };
       }
@@ -384,6 +451,8 @@ export function foldTurnGame<S extends TurnCore, M, Settings>(
   game.state = state;
   game.turn = state.turns;
   game.strikes = strikes;
+  game.seen = seats.map((_, seat) => seenBefore(seat, null));
+  game.opened = opened;
   game.salts = salts;
   game.phase = state.ranks ? 'over' : end ? 'ended' : 'playing';
   return game;

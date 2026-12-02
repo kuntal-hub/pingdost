@@ -39,6 +39,7 @@ import CopyIcon from 'lucide-react-native/icons/copy';
 import CrownIcon from 'lucide-react-native/icons/crown';
 import DatabaseIcon from 'lucide-react-native/icons/database';
 import DeleteIcon from 'lucide-react-native/icons/delete';
+import DiamondIcon from 'lucide-react-native/icons/diamond';
 import DicesIcon from 'lucide-react-native/icons/dices';
 import DogIcon from 'lucide-react-native/icons/dog';
 import DoorOpenIcon from 'lucide-react-native/icons/door-open';
@@ -176,6 +177,7 @@ export const GAME_ICONS: Record<CatalogEntry['icon'], LucideIcon> = {
   cards: ClubIcon,
   spade: SpadeIcon,
   chips: CoinsIcon,
+  diamond: DiamondIcon,
 };
 
 /** The icon of each camera effect (`@pingdost/call-engine` names Lucide icons). */

@@ -10,7 +10,8 @@ export type GameId =
   | 'chess'
   | 'last-card'
   | 'call-bridge'
-  | 'poker';
+  | 'poker'
+  | 'twenty-nine';
 
 /** Computer players' strength. They exist only in solo games. */
 export type BotLevel = 'easy' | 'medium' | 'hard';

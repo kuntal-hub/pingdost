@@ -99,6 +99,10 @@ function Screens() {
       screenOptions={{
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
+        // The app is portrait. The card games turn to landscape (`CardScreen`); every screen
+        // says portrait so leaving one turns the phone back (react-native-screens otherwise
+        // unlocks the orientation when no screen sets one).
+        orientation: 'portrait',
         ...PUSH,
       }}
     >
