@@ -34,6 +34,7 @@ import {
   FAST_TURN_PACE,
   NORMAL_TURN_PACE,
   chessInCheck,
+  TIMED_TURNS_TEXT,
   turnAwayNote,
   turnNetStatus,
   withAwayNote,
@@ -200,12 +201,7 @@ export function TurnNetScreen({
       onPress: () => controller.end(),
     });
   }
-  const timerLine =
-    rules.turnMs !== null
-      ? [
-          'Each turn has 30 seconds. If you are away, your app plays for you while the game is open; otherwise the others play for you, and three missed turns in a row take you out.',
-        ]
-      : [];
+  const timerLine = rules.turnMs !== null ? [TIMED_TURNS_TEXT] : [];
 
   const inLobby =
     game.phase === 'lobby' || game.phase === 'missing' || game.phase === 'invalid' || !state;

@@ -18,7 +18,9 @@ import { turnSetupOf, useGames } from '@/games/store';
 import {
   GAME_CATALOG,
   isTurnGameId,
+  TIMED_TURNS_TEXT,
   turnRules,
+  UNTIMED_TURNS_TEXT,
   type LudoSettings,
   type TurnGameId,
 } from '@pingdost/games';
@@ -177,9 +179,7 @@ export function StartGameScreen({
           rules && <TurnSettingsEditor rules={rules} settings={settings} onChange={setSettings} />
         )}
         <Text className="px-2 text-xs text-muted">
-          {timed
-            ? 'Each turn has 30 seconds. If you are away, your app plays for you while the game is open; otherwise the others play or skip your turn, and three missed turns in a row take you out.'
-            : 'No timer: play at your own pace.'}
+          {timed ? TIMED_TURNS_TEXT : UNTIMED_TURNS_TEXT}
         </Text>
         {error && (
           <Text accessibilityLiveRegion="polite" className="px-2 text-sm text-danger">

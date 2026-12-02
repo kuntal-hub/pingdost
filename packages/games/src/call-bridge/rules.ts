@@ -946,7 +946,7 @@ export const CALL_BRIDGE: TurnRules<BridgeState, BridgeMove, BridgeSettings> = {
     'Follow the suit led if you can; if you can’t, you must play a spade if you have one. The highest spade wins the trick, else the highest card of the suit led.',
     'Make your call: you score the call, plus a tenth for each extra trick. Fall short: you lose the call.',
     'Five rounds; the dealer moves round the table. Highest total wins.',
-    'No clock: games with friends are played at your own pace.',
+    'No clock: games with friends are played at your own pace. If a game waits 15 minutes for someone who is away, they are out.',
   ],
   resultDetail: (state) =>
     state.scores.map((v, s) => `${seatName(state, s)} ${(v / 10).toFixed(1)}`).join(' · '),

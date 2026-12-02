@@ -17,6 +17,26 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-02 — Phase 48: Games H: 29 (Twenty-Nine) — 🔄 browser run done, phone run open
+**Done:**
+- Away rule (the user's, before this session's phase work; CHANGES 2026-12-02, ADR 0049 amendment): with friends, a player the game waits for who has been away 15 minutes is out (`GameSkip.away`); replaces "three missed turns". Committed with the card tables and 29 code in `fa38d62`.
+- Browser run of 29 (web dev server, dev API, local infra): solo to 2 at Easy (won), Medium and Hard (lost; Hard ended at −2) with no page errors; bids, the secret trump pick, doubles (×2 shown), trumps shown mid-round, pair, round flashes, score sheet sums and the result dialog all checked. A friend game in a group with three `sim-client peer`s, started from the web's invitation: all three joined, two rounds, the browser dealt once, every device reached `over` with no desync.
+- Fixes found on the way: web `Dialog` (`components/ui/menu.tsx`) now scrolls inside the window (`max-h-full overflow-y-auto`); on a 639 px window the start-game dialog spilled off both edges and a click on its half-hidden Send button closed it without sending. The timer texts on both apps still said "three missed turns in a row take you out": now the shared `TIMED_TURNS_TEXT` / `LUDO_TURNS_TEXT` / `UNTIMED_TURNS_TEXT` (`ludo/labels.ts`), and the no-clock rule lines of Chess, Call Bridge and 29 mention the 15 minutes.
+
+**Remaining:**
+- [ ] Phone: 29 solo and with friends on a device (landscape, swiping cards up, the pickers and buttons). No device was attached this session.
+- [ ] Everything still open from the card-tables entry below.
+
+**Deviations / decisions:** none new for 29.
+
+**Verification results:**
+- Games, web, mobile: `turbo typecheck lint` 6/6; web tests 25 pass; games tests for 29, Chess and Call Bridge 48 pass (full games suite 190 pass earlier today with the away rule); Prettier clean on changed files.
+- Not run: anything on a phone.
+
+**Known issues:** seat names in 29 and Call Bridge are compass points by seat number, so the result list says "You (North)" while the user sits at the bottom of the table. Cosmetic; left as is. Three sim peers plus the web on one PC hit the API's per-IP limit on circle polling (429s in the peers' logs); harmless for the test.
+
+**Next:** the phone run of Phase 48; then close phases 45–48.
+
 ## 2026-11-23 — Phase 48: Games H: 29 (Twenty-Nine) — 🔄 code done, browser and phone runs open
 **Done:** ADR 0055, CHANGES 2026-11-23, phase file 48.
 - Rules, scoring and computer players in `packages/games/src/twenty-nine/` (pagat's usual version with the common app variants: bids 16–28, a secret trump suit, ask then trump, pair ±4, double/redouble, game to 2/4/6). `TurnRules.team` for partnership result lines.

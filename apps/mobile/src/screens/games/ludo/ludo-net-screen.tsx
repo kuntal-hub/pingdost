@@ -35,6 +35,7 @@ import {
   LUDO_COLOR_NAMES,
   LUDO_TURN_MS,
   ludoAwayNote,
+  LUDO_TURNS_TEXT,
   ludoNetStatus,
   ludoRollNote,
   ludoRules,
@@ -224,10 +225,7 @@ export function LudoNetScreen({ gameId, join }: { gameId: string; join: boolean 
         title="Ludo rules"
         header={
           <View className="gap-2 px-5 pb-2">
-            {[
-              ...ludoRules(game.settings),
-              'Each step of a turn has 30 seconds. Three skipped turns in a row and you are out.',
-            ].map((line) => (
+            {[...ludoRules(game.settings), LUDO_TURNS_TEXT].map((line) => (
               <Text key={line} className="text-sm text-foreground">
                 • {line}
               </Text>

@@ -25,6 +25,14 @@ export function ordinal(place: number): string {
   return `${place}${suffix}`;
 }
 
+/** Games with friends: how timers and the away rule work, for invitations and game info. */
+export const TIMED_TURNS_TEXT =
+  'Each turn has 30 seconds. If you are away, your app plays for you while the game is open; otherwise the others play or skip your turn. Away 15 minutes and you are out.';
+export const LUDO_TURNS_TEXT =
+  'Each step of a turn has 30 seconds; the others play or skip the turns of someone who is away. Away 15 minutes and you are out.';
+export const UNTIMED_TURNS_TEXT =
+  'No timer: play at your own pace. If the game waits 15 minutes for someone who is away, they are out.';
+
 /** Shown before the end of a wait that is not known to be an absence (no missed turn). */
 export const AWAY_WARNING_MS = 5 * 60_000;
 

@@ -77,7 +77,9 @@ export function Dialog({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="pd-overlay fixed inset-0 z-40 bg-black/55" />
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
-          <DialogPrimitive.Content className="pd-dialog pd-floating pointer-events-auto flex w-[min(92vw,28rem)] flex-col gap-4 rounded-2xl p-6 text-foreground">
+          {/* A dialog taller than the window scrolls inside it (the start-game dialog on a short
+              laptop screen hid its Send button below the edge). */}
+          <DialogPrimitive.Content className="pd-dialog pd-floating pointer-events-auto flex max-h-full w-[min(92vw,28rem)] flex-col gap-4 overflow-y-auto rounded-2xl p-6 text-foreground">
             <DialogPrimitive.Title className="font-display text-xl font-extrabold">
               {title}
             </DialogPrimitive.Title>

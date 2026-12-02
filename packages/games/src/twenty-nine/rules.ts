@@ -1199,7 +1199,7 @@ export const TWENTY_NINE: TurnRules<TnState, TnMove, TnSettings> = {
     'Follow the suit led if you can. If you can’t, you may ask to see the trumps; then you must play a trump if you have one. Trumps count from that trick on; before that the highest card of the suit led wins.',
     'Pair: once the trumps are shown, the king and queen of trumps in one hand, shown after your side takes a trick, lower your side’s bid by 4 (not below 16) or raise the other side’s by 4 (up to 28).',
     `Make the bid: your side wins a game point (doubled 2, redoubled 4); fall short: it loses one. A round where the trumps are never shown doesn’t count. First side to +${settings.target} wins; a side at −${settings.target} loses.`,
-    'No clock: games with friends are played at your own pace.',
+    'No clock: games with friends are played at your own pace. If a game waits 15 minutes for someone who is away, they are out.',
   ],
   team: tnTeam,
   resultDetail: (state) => {

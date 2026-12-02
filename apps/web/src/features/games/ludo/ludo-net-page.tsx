@@ -27,6 +27,7 @@ import {
   LUDO_COLOR_NAMES,
   LUDO_TURN_MS,
   ludoAwayNote,
+  LUDO_TURNS_TEXT,
   ludoNetStatus,
   ludoRollNote,
   ludoRules,
@@ -270,7 +271,7 @@ export function LudoNetPage() {
           {ludoRules(game.settings).map((line) => (
             <li key={line}>{line}</li>
           ))}
-          <li>Each step of a turn has 30 seconds. Three skipped turns in a row and you are out.</li>
+          <li>{LUDO_TURNS_TEXT}</li>
         </ul>
         <Button variant="secondary" onClick={() => setRules(false)}>
           Close

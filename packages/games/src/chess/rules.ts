@@ -352,7 +352,7 @@ export const CHESS: TurnRules<ChessState, ChessMove, ChessSettings> = {
     settings.hostSide === 'random'
       ? 'Who plays White is drawn at the start. White moves first.'
       : `The host plays ${settings.hostSide === 'white' ? 'White' : 'Black'}. White moves first.`,
-    'No clock: games with friends are played at your own pace.',
+    'No clock: games with friends are played at your own pace. If a game waits 15 minutes for someone who is away, they are out.',
   ],
   resultDetail: (state) => (state.end ? END_TEXT[state.end] : null),
   stepMs: (step, pace) => (step.kind === 'leave' ? pace.read : pace.step * 1.15),

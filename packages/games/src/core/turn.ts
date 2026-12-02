@@ -161,7 +161,7 @@ export interface TurnRules<S extends TurnCore, M, Settings> {
   /**
    * Each step's timer in games with friends, or null for slow play (no timers, no skips).
    * With a timer, an absent player's turn is played for them (a proxy move, or a skip when
-   * the dice need their secret), and three in a row take them out.
+   * the dice need their secret) until they have been away 15 minutes (`AWAY_MS`): then they are out.
    */
   turnMs: number | null;
   defaultSettings: Settings;
