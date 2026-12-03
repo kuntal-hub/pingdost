@@ -22,6 +22,8 @@ The user's request: on the phone, card games felt stuck. A swipe played a card, 
    - *Affects:* 41, 43, 45 (both apps).
 6. **Saves no longer stall play:** a solo game is saved after a quiet 0.9 s (at most every 4 s) instead of after every step. The save is flushed when the app goes to the background or the game screen closes.
    - *Affects:* 41, 43 (phone `games/store.ts`).
+7. **Reanimated's `ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS`** (the user approved the EAS dev build): animated transforms, opacity and colours are applied to Android views straight from the UI thread instead of through a ShadowTree commit each frame. Reanimated's performance guide recommends it for the New Architecture; the cost is that such a style can lag a React commit by one frame. Set in `apps/mobile/package.json` (`reanimated.staticFeatureFlags`); it takes a native build.
+   - *Affects:* every animated screen on Android.
 
 ### 2026-12-02 — Chess: a 3D set, a wooden board and motion (ADR 0051 amendment)
 The user's request: the chess UI/UX looked poor next to the other games ("a simple 2d game with no animation"). Make it premium, with a beautiful board, 3D pieces, movement animations and other chess UI/UX improvements, without a game engine, and keep it smooth and easy to play. Done as a follow-up to Phase 44, not a new phase. No REQ deviation; no wire change.
