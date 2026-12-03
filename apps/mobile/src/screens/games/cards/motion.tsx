@@ -1,13 +1,26 @@
 // Card motion on the phone (CHANGES 2026-11-22): a card flies from where it came from (a seat,
 // the deck) to where it lands, a finished trick slides to its winner, a card turns over, the
-// player whose turn it is glows, a short note pops up, and a winner gets confetti. Reanimated CSS
-// animations on transform and opacity only (ADR 0035); with Motion below Full nothing moves and
-// every card is simply where it belongs.
-import { useMemo, type ReactNode } from 'react';
+// player whose turn it is glows, a short note pops up, and a winner gets confetti. Transform and
+// opacity only (ADR 0035); with Motion below Full nothing moves and every card is simply where it
+// belongs.
+//
+// Flights, sweeps and turns run on shared values started from an effect (CHANGES 2026-12-03), not
+// CSS keyframes. A CSS animation's clock starts when React hands it over, during the render; on a
+// phone that render and its commit can take a few hundred ms (and Reanimated holds its frames
+// while React commits), so a 400 ms flight was mostly over before its first frame and cards
+// seemed to jump. A shared-value animation starts on the UI thread's next frame, so it is always
+// seen whole. The view mounts at the start of its path (the shared value's first value).
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { CSS_EASE_IN_OUT, CSS_EASE_OUT } from '@/theme/motion';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, EASE_IN_OUT, useProgress } from '@/theme/motion';
 
 export interface FlyFrom {
   /** Where the card starts, relative to where it lands (px). */
@@ -18,9 +31,13 @@ export interface FlyFrom {
   scale?: number;
 }
 
+/** The in-out curve as a function, for easing each part of a path separately in a worklet. */
+const easeInOut = Easing.bezierFn(0.77, 0, 0.175, 1);
+
 /**
  * Lands its children: they start at `from` and arrive where the style puts them. Keep any turn of
- * the card on an inner view: the animation owns this view's transform.
+ * the card on an inner view: the animation owns this view's transform. Remount it (a new `key`)
+ * for each new flight.
  */
 export function Fly({
   from,
@@ -37,42 +54,24 @@ export function Fly({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const keyframes = useMemo(
-    () => ({
-      from: {
-        opacity: 0.6,
-        transform: [
-          { translateX: from.x },
-          { translateY: from.y },
-          { rotate: `${from.rotate ?? 0}deg` },
-          { scale: from.scale ?? 0.75 },
-        ],
-      },
-      to: {
-        opacity: 1,
-        transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scale: 1 }],
-      },
-    }),
-    [from.x, from.y, from.rotate, from.scale],
-  );
-  return (
-    <Animated.View
-      style={[
-        style,
-        run && duration > 0
-          ? {
-              animationName: keyframes,
-              animationDuration: duration,
-              animationDelay: delay,
-              animationFillMode: 'backwards',
-              animationTimingFunction: CSS_EASE_OUT,
-            }
-          : null,
-      ]}
-    >
-      {children}
-    </Animated.View>
-  );
+  const progress = useProgress(run, duration, delay);
+  const { x, y } = from;
+  const rotate = from.rotate ?? 0;
+  const scale = from.scale ?? 0.75;
+  const flight = useAnimatedStyle(() => {
+    const k = progress.get();
+    const rest = 1 - k;
+    return {
+      opacity: 0.6 + 0.4 * k,
+      transform: [
+        { translateX: x * rest },
+        { translateY: y * rest },
+        { rotate: `${rotate * rest}deg` },
+        { scale: scale + (1 - scale) * k },
+      ],
+    };
+  });
+  return <Animated.View style={[style, flight]}>{children}</Animated.View>;
 }
 
 /** Holds its children for `delay`, then slides them `to` (px) and fades them out (a trick taken). */
@@ -91,55 +90,34 @@ export function Sweep({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const keyframes = useMemo(
-    () => ({
-      from: {
-        opacity: 1,
-        transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
-      },
-      '75%': {
-        opacity: 1,
-        transform: [{ translateX: to.x * 0.85 }, { translateY: to.y * 0.85 }, { scale: 0.62 }],
-      },
-      to: {
-        opacity: 0,
-        transform: [{ translateX: to.x }, { translateY: to.y }, { scale: 0.5 }],
-      },
-    }),
-    [to.x, to.y],
-  );
-  return (
-    <Animated.View
-      style={[
-        style,
-        run && duration > 0
-          ? {
-              animationName: keyframes,
-              animationDuration: duration,
-              animationDelay: delay,
-              animationFillMode: 'forwards',
-              animationTimingFunction: CSS_EASE_IN_OUT,
-            }
-          : null,
-      ]}
-    >
-      {children}
-    </Animated.View>
-  );
+  // Held at the start until it runs; once run it stays gone.
+  const going = run && duration > 0;
+  const progress = useSharedValue(0);
+  useEffect(() => {
+    if (!going) {
+      progress.set(0);
+      return;
+    }
+    progress.set(withDelay(delay, withTiming(1, { duration, easing: Easing.linear })));
+  }, [going, duration, delay, progress]);
+  const { x, y } = to;
+  const sweep = useAnimatedStyle(() => {
+    const k = progress.get();
+    // Two legs, each eased: most of the way while shrinking, then the rest while fading.
+    const first = easeInOut(Math.min(1, k / 0.75));
+    const second = easeInOut(Math.max(0, (k - 0.75) / 0.25));
+    const along = 0.85 * first + 0.15 * second;
+    return {
+      opacity: 1 - second,
+      transform: [
+        { translateX: x * along },
+        { translateY: y * along },
+        { scale: 1 - 0.38 * first - 0.12 * second },
+      ],
+    };
+  });
+  return <Animated.View style={[style, sweep]}>{children}</Animated.View>;
 }
-
-const BACK_TURN = {
-  '0%': { opacity: 1, transform: [{ perspective: 700 }, { rotateY: '0deg' }] },
-  '50%': { opacity: 1, transform: [{ perspective: 700 }, { rotateY: '90deg' }] },
-  '51%': { opacity: 0, transform: [{ perspective: 700 }, { rotateY: '90deg' }] },
-  '100%': { opacity: 0, transform: [{ perspective: 700 }, { rotateY: '90deg' }] },
-};
-const FACE_TURN = {
-  '0%': { opacity: 0, transform: [{ perspective: 700 }, { rotateY: '-90deg' }] },
-  '50%': { opacity: 0, transform: [{ perspective: 700 }, { rotateY: '-90deg' }] },
-  '51%': { opacity: 1, transform: [{ perspective: 700 }, { rotateY: '-88deg' }] },
-  '100%': { opacity: 1, transform: [{ perspective: 700 }, { rotateY: '0deg' }] },
-};
 
 /** Turns a card over: `back` shows first and turns away, then the face (children) turns in. */
 export function TurnOver({
@@ -155,29 +133,29 @@ export function TurnOver({
   back: ReactNode;
   children: ReactNode;
 }) {
-  if (!run || duration <= 0) return <>{children}</>;
-  const timing = {
-    animationDuration: duration,
-    animationDelay: delay,
-    animationTimingFunction: CSS_EASE_IN_OUT,
-  };
+  const going = run && duration > 0;
+  const progress = useProgress(run, duration, delay, EASE_IN_OUT);
+  const face = useAnimatedStyle(() => {
+    const k = progress.get();
+    return {
+      opacity: k < 0.5 ? 0 : 1,
+      transform: [{ perspective: 700 }, { rotateY: `${k < 0.5 ? -90 : (k - 1) * 180}deg` }],
+    };
+  });
+  const backSide = useAnimatedStyle(() => {
+    const k = progress.get();
+    return {
+      opacity: k < 0.5 ? 1 : 0,
+      transform: [{ perspective: 700 }, { rotateY: `${Math.min(90, k * 180)}deg` }],
+    };
+  });
+  if (!going) return <>{children}</>;
   return (
     <View>
-      <Animated.View
-        style={{ ...timing, animationName: FACE_TURN, animationFillMode: 'backwards' }}
-      >
-        {children}
-      </Animated.View>
+      <Animated.View style={face}>{children}</Animated.View>
       <Animated.View
         pointerEvents="none"
-        style={{
-          ...timing,
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          animationName: BACK_TURN,
-          animationFillMode: 'both',
-        }}
+        style={[{ position: 'absolute', left: 0, top: 0 }, backSide]}
       >
         {back}
       </Animated.View>
@@ -190,7 +168,11 @@ const GLOW = {
   to: { opacity: 0.95, transform: [{ scale: 1.05 }] },
 };
 
-/** A soft ring that breathes behind whoever plays now (still when Motion is not Full). */
+/**
+ * A soft ring that breathes behind whoever plays now (still when Motion is not Full). It breathes
+ * a few times and then holds (CHANGES 2026-12-03): breathing for ever redrew the whole table every
+ * frame, which left no headroom for the cards' motion on mid-range phones.
+ */
 export function Glow({
   run,
   color,
@@ -223,8 +205,9 @@ export function Glow({
           ? {
               animationName: GLOW,
               animationDuration: 900,
-              animationIterationCount: 'infinite',
+              animationIterationCount: 5,
               animationDirection: 'alternate',
+              animationFillMode: 'forwards',
               animationTimingFunction: CSS_EASE_IN_OUT,
             }
           : null,

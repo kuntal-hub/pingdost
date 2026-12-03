@@ -150,8 +150,15 @@ const CARDS: CardColors = {
   win: '#F5C542',
 };
 
+/** One side's pieces, turned wood lit from the upper left (the 3D set, CHANGES 2026-12-02). */
 export interface ChessPieceLook {
+  /** The body's middle tone (black's stands out from the dark squares). */
   fill: string;
+  /** The lit and the shaded side of a turned body. */
+  light: string;
+  dark: string;
+  /** The lit top of a disc. */
+  top: string;
   /** The outline: readable (3:1) on both square colors. */
   edge: string;
   /** Inner lines and the eye. */
@@ -161,16 +168,68 @@ export interface ChessPieceLook {
 export interface ChessColors {
   light: string;
   dark: string;
-  /** File and rank letters on the board's edge (4.5:1 on both square colors). */
+  /** Wood grain over the squares, and the lacquer's sheen across the board (with alpha). */
+  grain: string;
+  sheen: string;
+  /** The wooden frame (lit at the top, shaded at the bottom), its front edge, and the fine line round the squares. */
+  frame: string;
+  frameLight: string;
+  frameDark: string;
+  frameEdge: string;
+  inlay: string;
+  /** File and rank letters on the frame (4.5:1 on all three frame colors). */
   coord: string;
   /** Tints over a square (with alpha): the last move, the picked piece, a legal target, check. */
   lastMove: string;
   selected: string;
   hint: string;
   check: string;
+  /** The outline of the square under a dragged piece. */
+  target: string;
+  /** A piece's shadow on its square, and the ring where a piece is taken. */
+  shadow: string;
+  burst: string;
   white: ChessPieceLook;
   black: ChessPieceLook;
 }
+
+// A walnut and maple board with boxwood and ebony pieces: the same in light and dark mode, like
+// a real set (and like the cards and the felt).
+const CHESS: ChessColors = {
+  light: '#EBD2A8',
+  dark: '#A97A50',
+  grain: 'rgba(96, 56, 22, 0.13)',
+  sheen: 'rgba(255, 255, 255, 0.18)',
+  frame: '#5A3820',
+  frameLight: '#7B5130',
+  frameDark: '#3A2213',
+  frameEdge: '#26150A',
+  inlay: 'rgba(255, 224, 170, 0.45)',
+  coord: '#F6E7C8',
+  lastMove: 'rgba(255, 206, 64, 0.45)',
+  selected: 'rgba(255, 240, 150, 0.6)',
+  hint: 'rgba(48, 28, 10, 0.34)',
+  check: 'rgba(235, 30, 30, 0.95)',
+  target: 'rgba(255, 255, 255, 0.9)',
+  shadow: 'rgba(24, 12, 4, 0.5)',
+  burst: '#FFD34D',
+  white: {
+    fill: '#EADBC0',
+    light: '#FFF9EE',
+    dark: '#B4946A',
+    top: '#FFFBF4',
+    edge: '#3A2614',
+    detail: '#5A3F24',
+  },
+  black: {
+    fill: '#2B211C',
+    light: '#6E5D52',
+    dark: '#0E0A08',
+    top: '#4D403A',
+    edge: '#0C0806',
+    detail: '#D9C6B0',
+  },
+};
 
 // Vivid, Ludo-style colors (the user's list, ADR 0050).
 const LIGHT: GameBoardColors = {
@@ -219,17 +278,7 @@ const LIGHT: GameBoardColors = {
   goal: '#FFD54A',
   goalInk: '#5A3E00',
   dot: '#334155',
-  chess: {
-    light: '#E8EDF5',
-    dark: '#8FA4C4',
-    coord: '#1D2A40',
-    lastMove: 'rgba(246, 205, 70, 0.55)',
-    selected: 'rgba(52, 120, 246, 0.42)',
-    hint: 'rgba(15, 23, 42, 0.32)',
-    check: 'rgba(239, 43, 45, 0.7)',
-    white: { fill: '#FFFFFF', edge: '#1F2329', detail: '#1F2329' },
-    black: { fill: '#2A2F37', edge: '#0E1013', detail: '#E8EDF5' },
-  },
+  chess: CHESS,
   cards: CARDS,
   felt: FELT,
 };
@@ -280,17 +329,7 @@ const DARK: GameBoardColors = {
   goal: '#4A3A0E',
   goalInk: '#FFD54A',
   dot: '#CBD5E1',
-  chess: {
-    light: '#C3CDDC',
-    dark: '#7A90B2',
-    coord: '#121926',
-    lastMove: 'rgba(246, 205, 70, 0.5)',
-    selected: 'rgba(80, 145, 255, 0.45)',
-    hint: 'rgba(8, 12, 20, 0.36)',
-    check: 'rgba(255, 69, 69, 0.75)',
-    white: { fill: '#FFFFFF', edge: '#1F2329', detail: '#1F2329' },
-    black: { fill: '#2A2F37', edge: '#0E1013', detail: '#E8EDF5' },
-  },
+  chess: CHESS,
   cards: CARDS,
   felt: FELT,
 };

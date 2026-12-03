@@ -5,6 +5,7 @@ export * from './call-bridge/drawing';
 export * from './call-bridge/rules';
 export * from './chess/bot';
 export * from './chess/drawing';
+export * from './chess/motion';
 export * from './chess/position';
 export * from './chess/rules';
 export * from './core/catalog';

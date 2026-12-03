@@ -3,8 +3,17 @@
 // file (the phone). Deterministic: the same sound every time.
 import { seededRandom } from './random';
 
-export type GameSound = 'roll' | 'hop' | 'capture' | 'home' | 'win';
-export const GAME_SOUNDS: readonly GameSound[] = ['roll', 'hop', 'capture', 'home', 'win'];
+export type GameSound = 'roll' | 'hop' | 'capture' | 'home' | 'win' | 'place' | 'take' | 'check';
+export const GAME_SOUNDS: readonly GameSound[] = [
+  'roll',
+  'hop',
+  'capture',
+  'home',
+  'win',
+  'place',
+  'take',
+  'check',
+];
 export const GAME_SOUND_RATE = 22_050;
 
 /** One sound as samples in [-1, 1]. */
@@ -34,6 +43,22 @@ export function synthesizeGameSound(
     case 'win':
       [523, 659, 784].forEach((hz, i) => tone(out, rate, i * 0.11, 0.13, hz, hz, 0.45));
       tone(out, rate, 0.33, 0.38, 1047, 1047, 0.5);
+      break;
+    // Chess (CHANGES 2026-12-02): a wooden piece set down on the board, a piece knocked off it,
+    // and a soft bell for check.
+    case 'place':
+      knock(out, rate, 0, 1, seededRandom(11));
+      tone(out, rate, 0, 0.07, 210, 150, 0.45);
+      break;
+    case 'take':
+      knock(out, rate, 0, 1, seededRandom(12));
+      knock(out, rate, 0.045, 0.75, seededRandom(13));
+      tone(out, rate, 0, 0.09, 240, 130, 0.5);
+      break;
+    case 'check':
+      knock(out, rate, 0, 0.8, seededRandom(14));
+      tone(out, rate, 0.05, 0.26, 880, 880, 0.32);
+      tone(out, rate, 0.05, 0.2, 1320, 1320, 0.16);
       break;
   }
   return normalize(out, 0.8);
@@ -72,6 +97,9 @@ const DURATION: Record<GameSound, number> = {
   capture: 0.34,
   home: 0.34,
   win: 0.72,
+  place: 0.12,
+  take: 0.16,
+  check: 0.34,
 };
 
 // A short noise burst through a one-pole low-pass, plus a woody tone: one knock of the die.

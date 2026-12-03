@@ -6,6 +6,7 @@
 import { GameType } from '@pingdost/protocol';
 
 import { chooseChessMove } from './bot';
+import { chessMoveMs } from './glide';
 import {
   BISHOP,
   from88,
@@ -355,5 +356,13 @@ export const CHESS: TurnRules<ChessState, ChessMove, ChessSettings> = {
     'No clock: games with friends are played at your own pace. If a game waits 15 minutes for someone who is away, they are out.',
   ],
   resultDetail: (state) => (state.end ? END_TEXT[state.end] : null),
-  stepMs: (step, pace) => (step.kind === 'leave' ? pace.read : pace.step * 1.15),
+  // A move is shown until its last piece has landed (they bounce, one hop per square).
+  stepMs: (step, pace) => {
+    if (step.kind === 'leave') return pace.read;
+    const least = pace.step * 1.15;
+    const move = step.move;
+    if (!move || !('from' in move) || pace.hop <= 0) return least;
+    const piece = chessPosition(step.before).pieceAt(move.from);
+    return Math.max(least, chessMoveMs(piece, move.from, move.to, pace.hop) + 120);
+  },
 };

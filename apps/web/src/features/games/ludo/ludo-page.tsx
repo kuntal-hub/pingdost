@@ -326,14 +326,19 @@ export function useGameSounds(view: LudoView | null, pace: LudoPace, animate: bo
 
 /** Each player's last roll, for the die in their panel. */
 export function useLastDice(view: LudoView | null): Record<number, number> {
-  const [dice, setDice] = useState<Record<number, number>>({});
-  const rollId = view?.lastRoll?.id;
-  useEffect(() => {
-    const roll = view?.lastRoll;
-    if (roll) setDice((current) => ({ ...current, [roll.seat]: roll.die }));
-    // Only a new roll changes the dice.
-  }, [rollId]);
-  return dice;
+  // Kept as the render sees a new roll: from an effect, the landed die showed the previous
+  // number for a frame before the real one (CHANGES 2026-12-03).
+  const [seen, setSeen] = useState<{ id: unknown; dice: Record<number, number> }>({
+    id: undefined,
+    dice: {},
+  });
+  const roll = view?.lastRoll;
+  if (roll && roll.id !== seen.id) {
+    const next = { id: roll.id, dice: { ...seen.dice, [roll.seat]: roll.die } };
+    setSeen(next);
+    return next.dice;
+  }
+  return seen.dice;
 }
 
 function ResultBody({

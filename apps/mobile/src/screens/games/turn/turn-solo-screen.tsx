@@ -31,7 +31,7 @@ import {
 import { IconButton } from '@/components/icon-button';
 import { Text } from '@/components/text';
 import { releaseGameSounds } from '@/games/sounds';
-import { useGames } from '@/games/store';
+import { flushGameSaves, useGames } from '@/games/store';
 import { useMotion } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-root';
 import {
@@ -181,7 +181,13 @@ function TurnSoloGameView({
     // The controller lives as long as this game; the pace is updated below.
   }, [game, rules]);
   useEffect(() => controller?.setPace(pace), [controller, pace]);
-  useEffect(() => () => releaseGameSounds(), []);
+  useEffect(
+    () => () => {
+      releaseGameSounds();
+      flushGameSaves();
+    },
+    [],
+  );
 
   const view = useTurnView(controller);
   useTurnFeedback(rules, view, pace, moves);

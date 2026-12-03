@@ -1,5 +1,6 @@
 // Games on this phone (ADR 0049): the last solo setups, the unfinished solo games, the stats and
 // the preferences. All in the encrypted local settings; nothing leaves the phone.
+import { AppState } from 'react-native';
 import { z } from 'zod';
 import { create } from 'zustand';
 
@@ -79,6 +80,35 @@ function persist(key: string, value: unknown): void {
     })
     .catch(() => undefined);
 }
+
+// A solo game's state changes with every step. Encrypting and writing all the saved games took 40
+// to 240 ms of the JS thread each time, in the middle of the next step's motion (CHANGES
+// 2026-12-03). States are saved once play pauses (at the latest a few seconds after a change),
+// and at once when the app leaves the foreground or the game's screen closes.
+const STATE_SAVE_QUIET_MS = 900;
+const STATE_SAVE_MAX_MS = 4000;
+const unsaved = new Map<string, () => unknown>();
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let firstUnsaved = 0;
+function persistSoon(key: string, value: () => unknown): void {
+  if (unsaved.size === 0) firstUnsaved = Date.now();
+  unsaved.set(key, value);
+  if (saveTimer) clearTimeout(saveTimer);
+  const wait = Math.min(STATE_SAVE_QUIET_MS, firstUnsaved + STATE_SAVE_MAX_MS - Date.now());
+  saveTimer = setTimeout(flushGameSaves, Math.max(0, wait));
+}
+
+/** Writes the game states that wait to be saved (now, in order). */
+export function flushGameSaves(): void {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  for (const [key, value] of unsaved) persist(key, value());
+  unsaved.clear();
+}
+
+AppState.addEventListener('change', (next) => {
+  if (next !== 'active') flushGameSaves();
+});
 
 function prefsOf(state: GamesState): unknown {
   return {
@@ -161,11 +191,12 @@ export const useGames = create<GamesState>()((set, get) => ({
     if (!current) return;
     const solo = { ...current, state };
     set({ solo });
-    persist(SETTING_KEYS.gameSolo, solo);
+    persistSoon(SETTING_KEYS.gameSolo, () => get().solo);
   },
 
   clearSolo() {
     set({ solo: null });
+    unsaved.delete(SETTING_KEYS.gameSolo);
     persist(SETTING_KEYS.gameSolo, null);
   },
 
@@ -188,13 +219,14 @@ export const useGames = create<GamesState>()((set, get) => ({
     const current = get().turnSolo[game];
     if (!current || current.startedAt !== startedAt) return;
     set({ turnSolo: { ...get().turnSolo, [game]: { ...current, state } } });
-    persist(SETTING_KEYS.gameTurnSolo, get().turnSolo);
+    persistSoon(SETTING_KEYS.gameTurnSolo, () => get().turnSolo);
   },
 
   clearTurnSolo(game) {
     const next = { ...get().turnSolo };
     delete next[game];
     set({ turnSolo: next });
+    unsaved.delete(SETTING_KEYS.gameTurnSolo);
     persist(SETTING_KEYS.gameTurnSolo, next);
   },
 

@@ -1,13 +1,15 @@
 // What the solo and friend screens of the turn games share (Phase 43): the board for each game,
 // the players' strip (whose turn, scores, the timer), the die, and sounds and haptics per step.
-import { useEffect, useRef, type ComponentType } from 'react';
-import { View } from 'react-native';
+import { memo, useEffect, useRef, type ComponentType } from 'react';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import { Text } from '@/components/text';
 import { playGameSound } from '@/games/sounds';
 import { haptic } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-root';
 import {
+  chessSideOf,
+  chessTaken,
   isDraw,
   KING,
   snakesPath,
@@ -32,7 +34,8 @@ import { gameBoardColors } from '@pingdost/ui-tokens';
 
 import type { TurnBoardProps } from './board-props';
 import { CallBridgeBoard } from './call-bridge-board';
-import { ChessBoard, ChessPiece } from './chess-board';
+import { PieceArt, PieceRow } from './chess-art';
+import { ChessBoard } from './chess-board';
 import { ConnectFourBoard } from './connect-four-board';
 import { DotsBoard } from './dots-board';
 import { LastCardBoard } from './last-card-board';
@@ -74,7 +77,9 @@ export function turnBoardWidth(rules: AnyTurnRules, width: number, height: numbe
             ? 0.95
             : rules.id === 'poker'
               ? 1.05
-              : 1;
+              : rules.id === 'chess'
+                ? 1.03
+                : 1;
   return Math.floor(Math.max(220, Math.min(width - 24, (height - 330) / tall, 520)));
 }
 
@@ -141,7 +146,7 @@ export function PlayersStrip({
             }}
           >
             {rules.id === 'chess' ? (
-              <ChessPiece piece={side === 'White' ? KING : -KING} size={30} colors={colors.chess} />
+              <PieceArt piece={side === 'White' ? KING : -KING} size={32} colors={colors.chess} />
             ) : (
               <View
                 className="items-center justify-center rounded-full"
@@ -167,6 +172,7 @@ export function PlayersStrip({
                 {names(seat)}
               </Text>
               {detail && <Text className="text-xs text-muted">{detail}</Text>}
+              {rules.id === 'chess' && <ChessTakenLine state={state as ChessState} seat={seat} />}
               {active && timeLeft !== null && (
                 <View className="mt-1 h-1 overflow-hidden rounded-full bg-raised">
                   <View
@@ -186,22 +192,98 @@ export function PlayersStrip({
   );
 }
 
-/** Chess: the moves so far in SAN, the newest last (a row that scrolls). */
+/** Chess: the pieces a seat's side has taken, and its lead in material ("+3"). */
+function ChessTakenLine({ state, seat }: { state: ChessState; seat: number }) {
+  const { dark } = useTheme();
+  const taken = chessTaken(state);
+  const white = chessSideOf(state, seat) === 'white';
+  // White has taken black pieces (negative values) and Black white ones.
+  const pieces = (white ? taken.white : taken.black).map((type) => (white ? -type : type));
+  const lead = white ? taken.lead : -taken.lead;
+  if (pieces.length === 0 && lead <= 0) return null;
+  return (
+    <View
+      accessibilityLabel={lead > 0 ? `Ahead by ${lead}` : undefined}
+      className="flex-row items-center"
+      style={{ gap: 4, marginTop: 2 }}
+    >
+      {pieces.length > 0 && (
+        <PieceRow pieces={pieces} size={16} maxWidth={72} colors={gameBoardColors(dark).chess} />
+      )}
+      {lead > 0 && <Text className="text-xs font-bold text-muted">+{lead}</Text>}
+    </View>
+  );
+}
+
+/** One move pair in the list; the newest move is marked. */
+const MoveChip = memo(function MoveChip({
+  number,
+  white,
+  black,
+  newest,
+}: {
+  number: number;
+  white: string;
+  black: string | undefined;
+  /** Which of the two is the newest move (0: neither). */
+  newest: 0 | 1 | 2;
+}) {
+  return (
+    <View
+      className="flex-row items-center rounded-full bg-surface"
+      style={{ gap: 5, paddingHorizontal: 10, paddingVertical: 4 }}
+    >
+      <Text className="text-xs text-muted">{number}.</Text>
+      <Text className={newest === 1 ? 'text-sm font-bold text-accent' : 'text-sm text-foreground'}>
+        {white}
+      </Text>
+      {black !== undefined && (
+        <Text
+          className={newest === 2 ? 'text-sm font-bold text-accent' : 'text-sm text-foreground'}
+        >
+          {black}
+        </Text>
+      )}
+    </View>
+  );
+});
+
+/** Chess: the moves so far in SAN as a row that scrolls, keeping the newest in view. */
 export function ChessMoves({ state }: { state: ChessState }) {
-  if (state.san.length === 0) return null;
-  const pairs: string[] = [];
-  for (let i = 0; i < state.san.length; i += 2) {
-    pairs.push(`${i / 2 + 1}. ${state.san[i]}${state.san[i + 1] ? `  ${state.san[i + 1]}` : ''}`);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const shown = useRef(false);
+  const count = state.san.length;
+  // Keep the newest move in view: straight to the end when the list first lays out (a restored
+  // game), smoothly as moves are added.
+  const toEnd = () => {
+    scroll.current?.scrollToEnd({ animated: shown.current });
+    shown.current = true;
+  };
+  if (count === 0) return null;
+  const chips = [];
+  for (let i = 0; i < count; i += 2) {
+    chips.push(
+      <MoveChip
+        key={i}
+        number={i / 2 + 1}
+        white={state.san[i]!}
+        black={state.san[i + 1]}
+        newest={i === count - 1 ? 1 : i + 1 === count - 1 ? 2 : 0}
+      />,
+    );
   }
   return (
-    <Text
+    <ScrollView
+      ref={scroll}
+      horizontal
+      onContentSizeChange={toEnd}
+      showsHorizontalScrollIndicator={false}
       accessibilityLabel={`Moves: ${state.san.join(', ')}`}
-      numberOfLines={1}
-      ellipsizeMode="head"
-      className="max-w-full px-4 text-sm text-muted"
+      style={{ flexGrow: 0, alignSelf: 'stretch' }}
+      contentContainerStyle={{ gap: 6, paddingHorizontal: 12 }}
     >
-      {pairs.slice(-4).join('   ')}
-    </Text>
+      {chips}
+    </ScrollView>
   );
 }
 
@@ -293,7 +375,8 @@ export function useTurnFeedback(
             path.walk.length * hop + (moves ? pace.slide : 0),
             path.jump.kind === 'ladder' ? 'home' : 'capture',
           );
-      } else if (last.kind === 'move' || last.kind === 'proxy') {
+      } else if ((last.kind === 'move' || last.kind === 'proxy') && rules.id !== 'chess') {
+        // Chess boards play their own wooden sounds as pieces land.
         const closed =
           rules.id === 'dots-and-boxes' &&
           (last.state as DotsState).scores.some(

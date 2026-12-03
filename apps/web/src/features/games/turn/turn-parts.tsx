@@ -5,6 +5,8 @@ import { useEffect, useRef } from 'react';
 import { cn } from '@/lib/cn';
 import { useAppearance } from '@/theme';
 import {
+  chessSideOf,
+  chessTaken,
   isDraw,
   KING,
   pokerSeatLine,
@@ -26,7 +28,7 @@ import {
 } from '@pingdost/games';
 import { gameBoardColors } from '@pingdost/ui-tokens';
 
-import { ChessPieceIcon } from './chess-board';
+import { ChessPieceIcon, ChessPieceRow } from './chess-board';
 import { Dice } from '../ludo/dice';
 import { ShapeIcon } from '../shape';
 import { playGameSound } from '../sounds';
@@ -100,7 +102,7 @@ export function PlayersStrip({
               <ChessPieceIcon
                 piece={side === 'White' ? KING : -KING}
                 colors={colors.chess}
-                size={30}
+                size={32}
               />
             ) : (
               <span
@@ -118,6 +120,7 @@ export function PlayersStrip({
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-bold">{names(seat)}</span>
               {detail && <span className="block text-xs text-muted">{detail}</span>}
+              {rules.id === 'chess' && <ChessTakenLine state={state as ChessState} seat={seat} />}
               {active && timeLeft !== null && (
                 <span className="mt-1 block h-1 overflow-hidden rounded-full bg-raised">
                   <span
@@ -134,20 +137,69 @@ export function PlayersStrip({
   );
 }
 
-/** Chess: the last moves in SAN. */
-export function ChessMoves({ state }: { state: ChessState }) {
-  if (state.san.length === 0) return null;
-  const pairs: string[] = [];
-  for (let i = 0; i < state.san.length; i += 2) {
-    pairs.push(`${i / 2 + 1}. ${state.san[i]}${state.san[i + 1] ? `  ${state.san[i + 1]}` : ''}`);
-  }
+/** Chess: the pieces a seat's side has taken, and its lead in material ("+3"). */
+function ChessTakenLine({ state, seat }: { state: ChessState; seat: number }) {
+  const dark = useAppearance((s) => s.dark);
+  const taken = chessTaken(state);
+  const white = chessSideOf(state, seat) === 'white';
+  // White has taken black pieces (negative values) and Black white ones.
+  const pieces = (white ? taken.white : taken.black).map((type) => (white ? -type : type));
+  const lead = white ? taken.lead : -taken.lead;
+  if (pieces.length === 0 && lead <= 0) return null;
   return (
-    <p
-      aria-label={`Moves: ${state.san.join(', ')}`}
-      className="max-w-full truncate text-sm text-muted"
+    <span className="mt-0.5 flex items-center gap-1">
+      {pieces.length > 0 && (
+        <ChessPieceRow
+          pieces={pieces}
+          colors={gameBoardColors(dark).chess}
+          size={16}
+          maxWidth={88}
+        />
+      )}
+      {lead > 0 && (
+        <span className="text-xs font-bold text-muted" aria-label={`Ahead by ${lead}`}>
+          +{lead}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Chess: the moves so far in SAN as a row that scrolls, keeping the newest in view. */
+export function ChessMoves({ state }: { state: ChessState }) {
+  const list = useRef<HTMLOListElement | null>(null);
+  const shown = useRef(false);
+  const count = state.san.length;
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    // Straight to the end when the list first shows (a restored game), smoothly after that.
+    el.scrollTo({ left: el.scrollWidth, behavior: shown.current ? 'smooth' : 'instant' });
+    shown.current = true;
+  }, [count]);
+  if (count === 0) return null;
+  const pairs: { number: number; white: string; black?: string }[] = [];
+  for (let i = 0; i < count; i += 2) {
+    pairs.push({ number: i / 2 + 1, white: state.san[i]!, black: state.san[i + 1] });
+  }
+  const newest = (i: number) => (i === count - 1 ? 'font-bold text-accent' : 'text-foreground');
+  return (
+    <ol
+      ref={list}
+      aria-label="Moves"
+      className="flex w-full max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
     >
-      {pairs.slice(-6).join('   ')}
-    </p>
+      {pairs.map((pair, k) => (
+        <li
+          key={pair.number}
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-sm"
+        >
+          <span className="text-xs text-muted">{pair.number}.</span>
+          <span className={newest(k * 2)}>{pair.white}</span>
+          {pair.black !== undefined && <span className={newest(k * 2 + 1)}>{pair.black}</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -263,7 +315,8 @@ export function useTurnSounds(
             path.jump.kind === 'ladder' ? 'home' : 'capture',
           );
         }
-      } else if (last.kind === 'move' || last.kind === 'proxy') {
+      } else if ((last.kind === 'move' || last.kind === 'proxy') && rules.id !== 'chess') {
+        // Chess boards play their own wooden sounds as pieces land.
         const closed =
           rules.id === 'dots-and-boxes' &&
           (last.state as DotsState).scores.some(

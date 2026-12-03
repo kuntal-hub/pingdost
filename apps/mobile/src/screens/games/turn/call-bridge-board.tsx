@@ -143,6 +143,7 @@ export function CallBridgeBoard({
       rotate: spot.rotate,
     };
   };
+  const myLanding = landing(me);
   const items: HandItem[] = hand.map((c, i) => {
     const ok = playable.has(c.p);
     const slot = fan[i]!;
@@ -151,6 +152,13 @@ export function CallBridgeBoard({
       label: c.card >= 0 ? `${bridgeCardName(c.card)}${ok ? '. Play it' : ''}` : 'A card',
       ok,
       disabled: !ok,
+      // It lands at the user's place in the trick, turned as the trick shows it.
+      target: {
+        x: myLanding.left + trickCard / 2,
+        y: myLanding.top + (trickCard * CARD_RATIO) / 2,
+        rotate: cardTilt(c.card, me),
+        scale: trickCard / handCard,
+      },
       onPress: (from) => {
         setLaunch({ ...from, id: `${state.round}-${c.p}` });
         onMove({ play: c.p, card: c.card });
@@ -358,7 +366,8 @@ export function CallBridgeBoard({
                 rotate: mine ? mine.rotate - tilt : -25,
                 scale: mine ? handCard / trickCard : 0.8,
               }}
-              run={moves && fresh}
+              // The user's card already flew here from the hand.
+              run={moves && fresh && !mine?.landed}
               duration={pace.step}
             >
               <View

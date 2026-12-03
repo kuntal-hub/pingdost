@@ -4,6 +4,43 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-03 — Games feel smooth on the phone: tap to play cards, UI-thread motion, chess bounces (ADR 0054, 0051 amendments)
+The user's request: on the phone, card games felt stuck. A swipe played a card, which then moved straight up, vanished and reappeared at its final spot. The web was smooth there: a click sends the card to its spot while the other cards close the gap. The user wanted the web's behaviour in every card game, a Ludo-like bounce for moving chess pieces, and every game smooth and lag-free. Done as a follow-up to Phases 41–48, not a new phase. No REQ deviation; no wire change.
+1. **Cards on the phone play like the web:** a tap plays a card (a swipe up still works); an ask card (Last Card's wild) opens its question first. The card lifts under the finger, flies to the pile or the trick while the hand closes the gap, and the move is made only as it lands, so nothing jumps when the table redraws. A card that can't be played shakes.
+   - *Affects:* 45, 46, 48 (the hand, `cards/hand.tsx`); 47 uses the same flights.
+2. **Motion on the phone runs on the UI thread:** card flights, trick sweeps, cards turning over, chess glides, Connect Four drops, the Snakes and Ladders walk and the Ludo die's tumble. Reanimated's CSS animations take their clock from JS render time. A slow render (150–250 ms in dev builds) ate their start, so a card appeared at its end, a disc in its hole and the die stood still, and they ended before the next state arrived. They now run on shared values started as they mount (`useProgress` in `theme/motion.ts`). Loops (glows, the die's beckon) stay CSS.
+   - *Affects:* 41, 43–48 (phone).
+3. **Cheaper card tables:** a card is drawn from plain layers (offset shadows, gloss bands) instead of blurred shadows and gradients, and the playable-card glow pulses five times instead of forever. A table frame went from about 21 ms to 14 ms on the user's phone.
+   - *Affects:* 45–48 (phone).
+4. **Chess pieces bounce like Ludo pieces:** one hop per square crossed, a squash on landing; a knight makes one high jump. Long moves share their time (down to 60% of a hop's pace), and a turn waits for the piece to land before the next one starts.
+   - *Affects:* 44 (both apps; `chess/glide.ts`, `chessMotion(…, hop)`, `chessTakeAt`, `chessBurstAt`).
+5. **Other games:**
+   - a Snakes and Ladders piece hops square by square, as in Ludo, before it climbs or slides (both apps);
+   - a Connect Four disc drops faster (464 ms instead of 645 ms to the bottom row);
+   - the Ludo die shows the real number as it lands (it showed the previous number for a frame or two);
+   - Last Card's pile keeps each card's angle as the next card lands on it.
+   - *Affects:* 41, 43, 45 (both apps).
+6. **Saves no longer stall play:** a solo game is saved after a quiet 0.9 s (at most every 4 s) instead of after every step. The save is flushed when the app goes to the background or the game screen closes.
+   - *Affects:* 41, 43 (phone `games/store.ts`).
+
+### 2026-12-02 — Chess: a 3D set, a wooden board and motion (ADR 0051 amendment)
+The user's request: the chess UI/UX looked poor next to the other games ("a simple 2d game with no animation"). Make it premium, with a beautiful board, 3D pieces, movement animations and other chess UI/UX improvements, without a game engine, and keep it smooth and easy to play. Done as a follow-up to Phase 44, not a new phase. No REQ deviation; no wire change.
+1. **3D pieces and a wooden board on phone and web:** a turned Staunton set with light, shading and shadows, generated in code (no images, fonts or engine). The board has a frame, grain, a sheen and coordinates. One color set for light and dark mode.
+   - *Affects:* 44 (both boards); ui-tokens `ChessColors`.
+2. **Motion (Motion Full only):**
+   - a moved piece lifts, glides and lands (a knight hops);
+   - a taken piece topples, with a gold ring;
+   - castling slides the rook too;
+   - a pawn turns into its new piece as it lands;
+   - a king in check pulses red;
+   - a mated or resigning king falls over.
+   - *Affects:* 44; new shared `chess/motion.ts`.
+3. **Easier play:** a picked piece lifts and shows dots and capture rings. The drag is smooth (on the phone's UI thread): the piece rises above the finger, the target square is outlined, an illegal drop springs home. The promotion picker opens at the square.
+   - *Affects:* 44.
+4. **Sounds:** wooden `place`, `take` and `check` sounds as pieces land.
+   - *Affects:* 44; `GameSound` gains three kinds.
+5. **Players' strip and move list:** each player shows the pieces their side has taken and the material lead. The moves are a scrolling row with the newest highlighted.
+   - *Affects:* 44 (turn screens on both apps).
 ### 2026-12-02 — Games with friends: away 15 minutes and you are out (ADR 0049 amendment)
 The user's request: when a player leaves a game (without quitting) and doesn't come back within 15 minutes, they leave the game automatically: they lose, and the others play on or win. Quitting stays as it was. The user chose "15 minutes in every game" over keeping "three missed turns" in timed games.
 1. **Every game with friends:** a player the game waits for who has been away 15 minutes is out, as if they had left. Before, timed games removed an absent player after three missed turns in a row (about 2–5 minutes), and Chess, Call Bridge and 29 waited for ever.

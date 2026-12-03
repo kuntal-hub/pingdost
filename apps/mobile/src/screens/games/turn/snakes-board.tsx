@@ -2,12 +2,13 @@
 // the goal (square 100) in gold with a trophy, ladders and snakes drawn in code (PingDost's own
 // layout, the same in every game), and a piece per player. Pieces start
 // below the board; after a roll the mover's piece hops square by square, then climbs or slides.
-import { memo } from 'react';
-import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { memo, type ReactNode } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Text } from '@/components/text';
+import { useProgress } from '@/theme/motion';
 import {
   LADDERS,
   SNAKES,
@@ -28,9 +29,81 @@ import { ShapeGlyph } from '../shape';
 /** The board's rounded corners. */
 const BOARD_RADIUS = 14;
 
-function center(square: number, cell: number) {
+interface Point {
+  x: number;
+  y: number;
+}
+
+function center(square: number, cell: number): Point {
   const { row, col } = snakesSquareAt(square);
   return { x: col * cell + cell / 2, y: row * cell + cell / 2 };
+}
+
+const glide = Easing.bezierFn(0.77, 0, 0.175, 1);
+
+/**
+ * A player's piece. The mover goes along `points` (its top-left, px): one hop per square for the
+ * first `walked` legs, rising in an arc like a Ludo piece, then a glide up the ladder or down the
+ * snake. One UI-thread clock that starts as it mounts drives it all (CHANGES 2026-12-03): the CSS
+ * walk it replaces slid flat from square to square and showed the piece at its end for a frame.
+ */
+function Token({
+  label,
+  points,
+  durations,
+  walked,
+  lift,
+  style,
+  children,
+}: {
+  label: string;
+  points: Point[];
+  /** Each leg's time (ms); none: it stands at the last point. */
+  durations: number[];
+  walked: number;
+  lift: number;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const total = durations.reduce((sum, ms) => sum + ms, 0);
+  const clock = useProgress(total > 0, total, 0, Easing.linear, total);
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const way = useAnimatedStyle(() => {
+    const t = clock.get();
+    const legs = durations.length;
+    if (legs === 0 || t >= total) {
+      return {
+        transform: [
+          { translateX: xs[xs.length - 1]! },
+          { translateY: ys[ys.length - 1]! },
+          { scale: 1 },
+        ],
+      };
+    }
+    let leg = 0;
+    let start = 0;
+    while (leg < legs - 1 && t >= start + durations[leg]!) {
+      start += durations[leg]!;
+      leg++;
+    }
+    const f = Math.min(1, Math.max(0, (t - start) / durations[leg]!));
+    const hop = leg < walked;
+    const e = hop ? f : glide(f);
+    const up = hop ? 4 * f * (1 - f) : 0;
+    return {
+      transform: [
+        { translateX: xs[leg]! + (xs[leg + 1]! - xs[leg]!) * e },
+        { translateY: ys[leg]! + (ys[leg + 1]! - ys[leg]!) * e - lift * up },
+        { scale: 1 + 0.14 * up },
+      ],
+    };
+  });
+  return (
+    <Animated.View accessibilityLabel={label} style={[style, way]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 /** Square 100, the goal: a gold square with a frame, a trophy and its number. */
@@ -240,59 +313,52 @@ export function SnakesBoard({
         const color = SNAKES_COLORS[seat] ?? 'red';
         const look = colors.players[color];
         const end = spot(seat, square);
-        let animation = {};
+        // The mover's way: hop square by square, then climb the ladder or slide down the snake.
+        let points: Point[] = [end];
+        let durations: number[] = [];
+        let walked = 0;
         if (seat === mover && moves && last?.before) {
           const before = last.before;
           const path = snakesPath(before.positions[seat]!, last.die!, before.settings);
-          const points = [
+          const way = [
             spot(seat, before.positions[seat]!),
             ...path.walk.map((s) => center(s, cell)),
           ];
-          if (path.jump) points.push(end);
-          const hop = pace.hop;
-          const total = path.walk.length * hop + (path.jump ? pace.slide : 0);
-          if (total > 0 && points.length > 1) {
-            const frames: Record<string, object> = {};
-            let at = 0;
-            points.forEach((p, k) => {
-              if (k > 0) at += k <= path.walk.length ? hop : pace.slide;
-              frames[`${Math.round((at / total) * 100)}%`] = {
-                transform: [{ translateX: p.x - token / 2 }, { translateY: p.y - token / 2 }],
-              };
-            });
-            animation = {
-              animationName: frames,
-              animationDuration: total,
-              animationTimingFunction: 'linear',
-            };
+          // It ends where it rests (beside another piece on the square, say).
+          if (path.jump) way.push(end);
+          else way[way.length - 1] = end;
+          if (way.length > 1) {
+            points = way;
+            walked = path.walk.length;
+            durations = way.slice(1).map((_, k) => (k < walked ? pace.hop : pace.slide));
           }
         }
         return (
-          <Animated.View
+          <Token
             key={`${seat}-${seat === mover ? last?.id : 'still'}`}
-            accessibilityLabel={`${SNAKES_COLOR_NAMES[seat]} on ${square === 0 ? 'the start' : `square ${square}`}`}
-            style={[
-              {
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                width: token,
-                height: token,
-                borderRadius: token / 2,
-                backgroundColor: look.fill,
-                borderWidth: 2,
-                borderColor: look.ring,
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 4px rgba(0, 0, 0, 0.35)',
-                transform: [{ translateX: end.x - token / 2 }, { translateY: end.y - token / 2 }],
-                zIndex: seat === mover ? 2 : 1,
-              },
-              animation,
-            ]}
+            label={`${SNAKES_COLOR_NAMES[seat]} on ${square === 0 ? 'the start' : `square ${square}`}`}
+            points={points.map((p) => ({ x: p.x - token / 2, y: p.y - token / 2 }))}
+            durations={durations}
+            walked={walked}
+            lift={cell * 0.35}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              width: token,
+              height: token,
+              borderRadius: token / 2,
+              backgroundColor: look.fill,
+              borderWidth: 2,
+              borderColor: look.ring,
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 2px 4px rgba(0, 0, 0, 0.35)',
+              zIndex: seat === mover ? 2 : 1,
+            }}
           >
             <ShapeGlyph color={color} size={token * 0.5} fill={look.on} />
-          </Animated.View>
+          </Token>
         );
       })}
     </View>

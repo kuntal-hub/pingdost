@@ -1,10 +1,12 @@
 // Connect Four on the phone (Phase 43): a frame of 7 by 6 holes; tap a column to drop a disc.
 // The newest disc falls from the top and bounces; four in a row are ringed.
-import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { type ReactNode } from 'react';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { Easing, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
 import { Tap } from '@/components/tap';
+import { useProgress } from '@/theme/motion';
 import {
   C4_COLUMNS,
   C4_ROWS,
@@ -38,6 +40,41 @@ function Disc({ look, size, id }: { look: GamePlayerLook; size: number; id: stri
       />
     </Svg>
   );
+}
+
+const fall = Easing.bezierFn(0.55, 0.085, 0.68, 0.53);
+const rise = Easing.bezierFn(0.25, 0.46, 0.45, 0.94);
+
+/**
+ * The newest disc: it falls from `from` (px above its hole), speeding up, and bounces once. On a
+ * UI-thread clock that starts as it mounts, so its first frame is at the top (a CSS animation
+ * showed the disc in its hole for a frame first; CHANGES 2026-12-03).
+ */
+function Falling({
+  run,
+  from,
+  bounce,
+  duration,
+  style,
+  children,
+}: {
+  run: boolean;
+  from: number;
+  bounce: number;
+  duration: number;
+  style: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const progress = useProgress(run, duration, 0, Easing.linear);
+  const drop = useAnimatedStyle(() => {
+    const t = progress.get();
+    let y: number;
+    if (t < 0.72) y = from * (1 - fall(t / 0.72));
+    else if (t < 0.86) y = -bounce * rise((t - 0.72) / 0.14);
+    else y = -bounce * (1 - fall((t - 0.86) / 0.14));
+    return { transform: [{ translateY: y }] };
+  });
+  return <Animated.View style={[style, drop]}>{children}</Animated.View>;
 }
 
 export function ConnectFourBoard({
@@ -90,31 +127,21 @@ export function ConnectFourBoard({
             }}
           >
             {look && (
-              <Animated.View
+              <Falling
                 key={falling ? `drop${last?.id}` : 'still'}
-                style={[
-                  {
-                    width: disc,
-                    height: disc,
-                    borderRadius: disc / 2,
-                    boxShadow: winning.has(i) ? `0 0 0 3px ${colors.cell}` : undefined,
-                  },
-                  falling
-                    ? {
-                        animationName: {
-                          '0%': { transform: [{ translateY: -drop }] },
-                          '72%': { transform: [{ translateY: 0 }] },
-                          '86%': { transform: [{ translateY: -disc * 0.18 }] },
-                          '100%': { transform: [{ translateY: 0 }] },
-                        },
-                        animationDuration: Math.max(180, pace.step + row * (pace.hop / 3)),
-                        animationTimingFunction: 'ease-in',
-                      }
-                    : {},
-                ]}
+                run={falling}
+                from={-drop}
+                bounce={disc * 0.18}
+                duration={Math.max(180, pace.step * 0.7 + row * (pace.hop / 4))}
+                style={{
+                  width: disc,
+                  height: disc,
+                  borderRadius: disc / 2,
+                  boxShadow: winning.has(i) ? `0 0 0 3px ${colors.cell}` : undefined,
+                }}
               >
                 <Disc look={look} size={disc} id={`c4-${i}`} />
-              </Animated.View>
+              </Falling>
             )}
           </View>
         );

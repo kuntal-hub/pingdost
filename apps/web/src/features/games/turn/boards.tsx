@@ -221,7 +221,7 @@ export function ConnectFourBoard({
                   fresh
                     ? ({
                         '--pd-drop': `${-(cy + cell)}px`,
-                        animationDuration: `${Math.max(180, pace.step + row * (pace.hop / 3))}ms`,
+                        animationDuration: `${Math.max(180, pace.step * 0.7 + row * (pace.hop / 4))}ms`,
                       } as CSSProperties)
                     : undefined
                 }
@@ -573,13 +573,35 @@ export function SnakesBoard({
     const before = last.before;
     const path = snakesPath(before.positions[mover]!, last.die!, before.settings);
     const points = [spot(mover, before.positions[mover]!), ...path.walk.map((s) => center(s))];
-    if (path.jump) points.push(spot(mover, state.positions[mover]!));
-    const total = path.walk.length * pace.hop + (path.jump ? pace.slide : 0);
+    // It ends where it rests (beside another piece on the square, say).
+    const rest = spot(mover, state.positions[mover]!);
+    if (path.jump) points.push(rest);
+    else points[points.length - 1] = rest;
+    const walked = path.walk.length;
+    const total = walked * pace.hop + (path.jump ? pace.slide : 0);
     if (total <= 0 || points.length < 2) return;
+    // One hop per square, rising in an arc like a Ludo piece, then a glide up the ladder or down
+    // the snake (CHANGES 2026-12-03). Sampled, so the hop's arc and the steady walk can share one
+    // transform.
+    const frames: Keyframe[] = [];
     let at = 0;
-    const frames = points.map((p, k) => {
-      if (k > 0) at += k <= path.walk.length ? pace.hop : pace.slide;
-      return { transform: `translate(${p.x}px, ${p.y}px)`, offset: at / total };
+    points.slice(1).forEach((p, k) => {
+      const a = points[k]!;
+      const hop = k < walked;
+      const ms = hop ? pace.hop : pace.slide;
+      const samples = hop ? 8 : 12;
+      for (let i = k === 0 ? 0 : 1; i <= samples; i++) {
+        const f = i / samples;
+        const e = hop ? f : f < 0.5 ? 4 * f * f * f : 1 - (-2 * f + 2) ** 3 / 2;
+        const up = hop ? 4 * f * (1 - f) : 0;
+        const x = a.x + (p.x - a.x) * e;
+        const y = a.y + (p.y - a.y) * e - 35 * up;
+        frames.push({
+          transform: `translate(${x}px, ${y}px) scale(${1 + 0.14 * up})`,
+          offset: (at + ms * f) / total,
+        });
+      }
+      at += ms;
     });
     const run = el.animate(frames, { duration: total, easing: 'linear' });
     return () => run.cancel();

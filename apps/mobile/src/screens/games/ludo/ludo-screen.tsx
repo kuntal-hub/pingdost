@@ -23,7 +23,7 @@ import {
 import { IconButton } from '@/components/icon-button';
 import { Text } from '@/components/text';
 import { playGameSound, releaseGameSounds } from '@/games/sounds';
-import { useGames } from '@/games/store';
+import { flushGameSaves, useGames } from '@/games/store';
 import { haptic, useMotion } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-root';
 import {
@@ -149,7 +149,13 @@ function LudoGame({ game, onPlayAgain }: { game: LudoSoloGame; onPlayAgain: () =
   useGameSounds(view, pace, moves);
   const lastDice = useLastDice(view);
   const sounds = useGames((state) => state.sounds);
-  useEffect(() => () => releaseGameSounds(), []);
+  useEffect(
+    () => () => {
+      releaseGameSounds();
+      flushGameSaves();
+    },
+    [],
+  );
 
   if (!view || !controller) return <View className="flex-1 bg-background" />;
   const unfinished = view.waiting !== 'over';
@@ -364,14 +370,19 @@ export function useGameSounds(view: LudoView | null, pace: LudoPace, moves: bool
 
 /** Each player's last roll, for the die in their panel. */
 export function useLastDice(view: LudoView | null): Record<number, number> {
-  const [dice, setDice] = useState<Record<number, number>>({});
-  const rollId = view?.lastRoll?.id;
-  useEffect(() => {
-    const roll = view?.lastRoll;
-    if (roll) setDice((current) => ({ ...current, [roll.seat]: roll.die }));
-    // Only a new roll changes the dice.
-  }, [rollId]);
-  return dice;
+  // Kept as the render sees a new roll: from an effect, the landed die showed the previous
+  // number for a frame or two before the real one (CHANGES 2026-12-03).
+  const [seen, setSeen] = useState<{ id: unknown; dice: Record<number, number> }>({
+    id: undefined,
+    dice: {},
+  });
+  const roll = view?.lastRoll;
+  if (roll && roll.id !== seen.id) {
+    const next = { id: roll.id, dice: { ...seen.dice, [roll.seat]: roll.die } };
+    setSeen(next);
+    return next.dice;
+  }
+  return seen.dice;
 }
 
 function ResultCard({

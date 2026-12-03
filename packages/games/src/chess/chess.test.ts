@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { chooseChessMove, evaluateChess, searchChess } from './bot';
-import { parseSquare, Position, START_FEN } from './position';
+import { chessGlideMs, chessHops, chessMotion, chessMoveMs, chessTaken } from './motion';
+import { KING, KNIGHT, PAWN, parseSquare, Position, QUEEN, ROOK, START_FEN } from './position';
 import { CHESS, isPromotion, type ChessMove, type ChessState } from './rules';
 import { seededRandom } from '../core/random';
+import { NORMAL_TURN_PACE } from '../core/turn';
 import type { BotLevel } from '../core/types';
 
 const sq = parseSquare;
@@ -144,6 +146,116 @@ describe('chess rules', () => {
   });
 });
 
+describe('chess motion (what the boards animate)', () => {
+  const STEP = NORMAL_TURN_PACE.hop;
+
+  it('bounces once per square, quicker on long moves; a knight jumps once', () => {
+    expect(chessHops(sq('e2'), sq('e4'), false)).toBe(2);
+    expect(chessHops(sq('a1'), sq('h8'), false)).toBe(7);
+    expect(chessHops(sq('b1'), sq('c3'), true)).toBe(1);
+    // A hop is 85% of Ludo's; up to four squares at that speed, longer moves share their time.
+    expect(chessGlideMs(sq('e2'), sq('e3'), false, STEP)).toBe(145);
+    expect(chessGlideMs(sq('e2'), sq('e4'), false, STEP)).toBe(289);
+    expect(chessGlideMs(sq('a1'), sq('a5'), false, STEP)).toBe(578);
+    expect(chessGlideMs(sq('a1'), sq('a6'), false, STEP)).toBe(578);
+    // Each hop no quicker than 60% of one.
+    expect(chessGlideMs(sq('a1'), sq('h8'), false, STEP)).toBe(607);
+    expect(chessGlideMs(sq('g1'), sq('f3'), true, STEP)).toBe(318);
+    expect(chessGlideMs(sq('a1'), sq('h8'), false, 0)).toBe(0);
+  });
+
+  it('shows a move until its last piece lands', () => {
+    const pace = NORMAL_TURN_PACE;
+    const step = (before: ChessState, move: string) => {
+      const after = play(before, move);
+      return CHESS.stepMs!(
+        { kind: 'move', seat: 0, before, state: after, move: after.lastMove! },
+        pace,
+      );
+    };
+    // Short moves keep the usual step; a long one waits for the piece.
+    expect(step(fresh(), 'e2e3')).toBe(pace.step * 1.15);
+    const open = at('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    expect(step(open, 'a1a8')).toBe(chessMoveMs(ROOK, sq('a1'), sq('a8'), pace.hop) + 120);
+    // Castling: the rook lands after the king.
+    const castle = chessMoveMs(KING, sq('e1'), sq('c1'), pace.hop);
+    expect(castle).toBe(Math.round(289 * 0.35) + 434);
+    expect(step(open, 'e1c1')).toBe(castle + 120);
+  });
+
+  it('bounces a plain move and hops a knight', () => {
+    const start = fresh();
+    const pawn = chessMotion(start, play(start, 'e2e4'), STEP)!;
+    expect(pawn.glides).toEqual([
+      { piece: PAWN, from: sq('e2'), to: sq('e4'), hop: false, hops: 2, delay: 0, ms: 289 },
+    ]);
+    expect(pawn).toMatchObject({ taken: null, promotion: null, castle: false, check: false });
+    expect(pawn.lands).toBe(289);
+    const knight = chessMotion(start, play(start, 'g1f3'), STEP)!;
+    expect(knight.glides[0]).toMatchObject({ piece: KNIGHT, hop: true, hops: 1, ms: 318 });
+    // Black's pieces are negative.
+    const reply = play(start, 'e2e4');
+    expect(chessMotion(reply, play(reply, 'b8c6'), STEP)!.glides[0]!.piece).toBe(-KNIGHT);
+  });
+
+  it('takes on the target square, and beside it en passant', () => {
+    const before = play(fresh(), 'e2e4', 'd7d5');
+    expect(chessMotion(before, play(before, 'e4d5'), STEP)!.taken).toEqual({
+      piece: -PAWN,
+      square: sq('d5'),
+    });
+    const ep = at('4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1');
+    expect(chessMotion(ep, play(ep, 'e5d6'), STEP)!.taken).toEqual({
+      piece: -PAWN,
+      square: sq('d5'),
+    });
+  });
+
+  it('slides the rook when castling, a little after the king', () => {
+    const open = at('r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
+    const short = chessMotion(open, play(open, 'e1g1'), STEP)!;
+    expect(short.castle).toBe(true);
+    expect(short.glides[1]).toMatchObject({ piece: ROOK, from: sq('h1'), to: sq('f1') });
+    expect(short.glides[1]!.delay).toBe(Math.round(short.glides[0]!.ms * 0.35));
+    const long = chessMotion(open, play(open, 'e1c1'), STEP)!;
+    expect(long.glides[1]).toMatchObject({ piece: ROOK, from: sq('a1'), to: sq('d1') });
+    const black = play(open, 'a1a2');
+    const blackShort = chessMotion(black, play(black, 'e8g8'), STEP)!;
+    expect(blackShort.glides[1]).toMatchObject({ piece: -ROOK, from: sq('h8'), to: sq('f8') });
+  });
+
+  it('promotes as it lands, with a capture and check', () => {
+    const before = at('1r2k3/P7/8/8/8/8/8/4K3 w - - 0 1');
+    const motion = chessMotion(before, play(before, 'a7b8q'), STEP)!;
+    expect(motion.glides[0]!.piece).toBe(PAWN);
+    expect(motion.promotion).toBe(QUEEN);
+    expect(motion.taken).toEqual({ piece: -ROOK, square: sq('b8') });
+    expect(motion.check).toBe(true);
+  });
+
+  it('has nothing to show when no piece moved', () => {
+    const offered = CHESS.apply(fresh(), { from: sq('e2'), to: sq('e4'), offerDraw: true });
+    expect(chessMotion(offered, CHESS.apply(offered, { acceptDraw: true }), STEP)).toBeNull();
+  });
+
+  it('counts the pieces each side has taken and the lead', () => {
+    expect(chessTaken(fresh())).toEqual({ white: [], black: [], lead: 0 });
+    expect(chessTaken(play(fresh(), 'e2e4', 'd7d5', 'e4d5'))).toEqual({
+      white: [PAWN],
+      black: [],
+      lead: 1,
+    });
+    const bare = chessTaken(at('4k3/8/8/8/8/8/8/4K3 w - - 0 1'));
+    expect(bare.white).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5]);
+    expect(bare.lead).toBe(0);
+    // A second queen stands for the pawn that promoted: nothing lost, eight ahead (9 − 1).
+    expect(chessTaken(at('rnbqkbnr/pppppppp/8/8/8/Q7/1PPPPPPP/RNBQKBNR w KQkq - 0 1'))).toEqual({
+      white: [],
+      black: [],
+      lead: 8,
+    });
+  });
+});
 describe('chess computer player', () => {
   it('takes a free queen and finds mate in one', async () => {
     const free = at('4k3/8/8/3q4/4P3/8/8/4K3 w - - 0 1');

@@ -260,11 +260,10 @@ function Table({
 }) {
   const colors = gameBoardColors(dark);
   const { felt } = colors;
-  // The last few cards on the pile, drawn under the top one.
+  // The last few cards on the pile, drawn under the top one. Kept as the render sees a new top
+  // (not in an effect, which drew the whole table a second time after every move).
   const [pile, setPile] = useState<number[]>([state.top]);
-  useEffect(() => {
-    setPile((p) => (p[p.length - 1] === state.top ? p : [...p.slice(-2), state.top]));
-  }, [state.top]);
+  if (pile[pile.length - 1] !== state.top) setPile([...pile.slice(-2), state.top]);
   const n = state.seats;
   const me = you >= 0 ? you : 0;
   const name = (seat: number) => names?.(seat) ?? (seat === you ? 'You' : `Player ${seat + 1}`);
@@ -493,7 +492,8 @@ function Table({
           <span
             key={`${code}-${i}`}
             className="absolute"
-            style={{ transform: `rotate(${cardTilt(code, i) * 2.2}deg)` }}
+            // The turn it had on top, so nothing jumps as the next card lands.
+            style={{ transform: `rotate(${cardTilt(code, 1)}deg)` }}
           >
             <CardFace card={code} width={pileCard} dark={dark} />
           </span>

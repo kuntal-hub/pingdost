@@ -635,18 +635,256 @@ h2 {
   }
 }
 
-/* Chess (Phase 44): the moved piece slides in from its old square (`--pd-dx`, `--pd-dy`); a
-   focused square shows a ring. */
-.pd-slide {
-  animation: pd-slide 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
+/* Chess (Phase 44; the 3D set, CHANGES 2026-12-02). SVG groups, so each sizes its transforms to
+   its own shapes (`fill-box`). A moved piece travels in from its old square (`--pd-dx`, `--pd-dy`,
+   over `--pd-ms` after `--pd-delay`) bouncing like a Ludo piece: one hop per square (`--pd-hops`,
+   CHANGES 2026-12-03; a knight jumps once, high) while its shadow shrinks under it. The travel is
+   linear so each hop covers one square; each hop rises easing out and falls easing in. A piece
+   dropped by a drag settles from where it was let go; a taken piece topples; a ring spreads where
+   a piece was taken or a pawn promoted; a king in check pulses; a mated king falls (`--pd-fall`,
+   `--pd-origin`). The picked piece lifts with a transition. A focused square shows a ring. */
+.pd-chess-glide {
+  animation: pd-chess-glide var(--pd-ms, 360ms) linear var(--pd-delay, 0ms) backwards;
 }
 
-@keyframes pd-slide {
+@keyframes pd-chess-glide {
   from {
     transform: translate(var(--pd-dx, 0), var(--pd-dy, 0));
   }
   to {
     transform: translate(0, 0);
+  }
+}
+
+.pd-chess-lift,
+.pd-chess-hop {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: pd-chess-lift calc(var(--pd-ms, 360ms) / var(--pd-hops, 1)) linear var(--pd-delay, 0ms)
+    var(--pd-hops, 1) backwards;
+}
+
+.pd-chess-hop {
+  animation-name: pd-chess-hop;
+}
+
+@keyframes pd-chess-lift {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  50% {
+    transform: translateY(-30px) scale(1.06);
+    animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes pd-chess-hop {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  50% {
+    transform: translateY(-55px) scale(1.14);
+    animation-timing-function: cubic-bezier(0.55, 0.085, 0.68, 0.53);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.pd-chess-shade,
+.pd-chess-shade-hop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pd-chess-shade calc(var(--pd-ms, 360ms) / var(--pd-hops, 1)) ease-in-out
+    var(--pd-delay, 0ms) var(--pd-hops, 1) backwards;
+}
+
+.pd-chess-shade-hop {
+  animation-name: pd-chess-shade-hop;
+}
+
+@keyframes pd-chess-shade {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes pd-chess-shade-hop {
+  0%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+.pd-chess-set {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pd-chess-set 170ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes pd-chess-set {
+  from {
+    transform: translate(var(--pd-dx, 0), var(--pd-dy, 0)) scale(1.25);
+  }
+}
+
+.pd-chess-promote-out {
+  animation: pd-chess-pawn-out calc(var(--pd-ms, 360ms) * 1.25) linear forwards;
+}
+
+@keyframes pd-chess-pawn-out {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.pd-chess-promote-in {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+  animation: pd-chess-piece-in calc(var(--pd-ms, 360ms) * 1.25) cubic-bezier(0.23, 1, 0.32, 1)
+    backwards;
+}
+
+@keyframes pd-chess-piece-in {
+  0%,
+  80% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  92% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pd-chess-taken {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  animation: pd-chess-taken 260ms cubic-bezier(0.23, 1, 0.32, 1) var(--pd-delay, 0ms) both;
+}
+
+@keyframes pd-chess-taken {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(12px) rotate(-28deg) scale(0.72);
+  }
+}
+
+/* Invisible until it starts (no fill), and again when it has spread. */
+.pd-chess-burst {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pd-chess-burst 420ms cubic-bezier(0.23, 1, 0.32, 1) var(--pd-delay, 0ms);
+}
+
+@keyframes pd-chess-burst {
+  from {
+    opacity: 0.9;
+    transform: scale(0.45);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+.pd-chess-check {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pd-chess-check 650ms cubic-bezier(0.77, 0, 0.175, 1) var(--pd-delay, 0ms) 3 alternate
+    backwards;
+}
+
+@keyframes pd-chess-check {
+  from {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pd-chess-hint {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pd-chess-hint 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes pd-chess-hint {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.pd-chess-rest,
+.pd-chess-up {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.pd-chess-up {
+  transform: translateY(-8px) scale(1.08);
+}
+
+.pd-chess-fall,
+.pd-chess-fallen {
+  transform-box: fill-box;
+  transform-origin: var(--pd-origin, 80% 92%);
+  transform: rotate(var(--pd-fall, 84deg));
+}
+
+.pd-chess-fall {
+  animation: pd-chess-fall 900ms cubic-bezier(0.77, 0, 0.175, 1) var(--pd-delay, 0ms) backwards;
+}
+
+@keyframes pd-chess-fall {
+  0% {
+    transform: none;
+  }
+  55% {
+    transform: rotate(calc(var(--pd-fall, 84deg) * 1.095));
+  }
+  72% {
+    transform: rotate(calc(var(--pd-fall, 84deg) * 0.952));
+  }
+  86% {
+    transform: rotate(calc(var(--pd-fall, 84deg) * 1.036));
+  }
+  100% {
+    transform: rotate(var(--pd-fall, 84deg));
   }
 }
 
@@ -872,9 +1110,24 @@ h2 {
 }
 
 :root[data-motion='calm'] .pd-drop,
-:root[data-motion='calm'] .pd-draw-line,
-:root[data-motion='calm'] .pd-slide {
+:root[data-motion='calm'] .pd-draw-line {
   animation: none;
+}
+
+/* Calm chess: pieces are simply where they belong (the board doesn't animate moves below Full;
+   these rules hold if it ever does). */
+:root[data-motion='calm'] [class*='pd-chess-'] {
+  animation: none;
+  transition: none;
+}
+
+:root[data-motion='calm'] .pd-chess-taken,
+:root[data-motion='calm'] .pd-chess-burst,
+:root[data-motion='calm'] .pd-chess-promote-out,
+:root[data-motion='off'] .pd-chess-taken,
+:root[data-motion='off'] .pd-chess-burst,
+:root[data-motion='off'] .pd-chess-promote-out {
+  display: none;
 }
 
 :root[data-motion='calm'] .pd-mark-in {

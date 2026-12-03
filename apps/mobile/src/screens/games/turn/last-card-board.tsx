@@ -5,7 +5,7 @@
 // whoever drew them; the opening deal goes round the table. The user's hand fans along the bottom
 // (cards that can be played stand up). A wild asks for a color; with two cards left, "Last card!"
 // must be tapped before playing one. Cards are PingDost's own design.
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
@@ -33,7 +33,7 @@ import { gameBoardColors } from '@pingdost/ui-tokens';
 
 import type { TurnBoardProps } from './board-props';
 import { BacksFan, CardBack, CardShell } from '../cards/card-art';
-import { HandFan, type HandItem, type HandOrigin } from '../cards/hand';
+import { HandFan, type HandFanHandle, type HandItem, type HandOrigin } from '../cards/hand';
 import { Confetti, Fly, Glow, Sweep } from '../cards/motion';
 import { at, clampBox, FeltTable, SeatPlate } from '../cards/table';
 
@@ -200,11 +200,11 @@ export function LastCardBoard({
   const { felt } = colors;
   const [wildFor, setWildFor] = useState<{ play: number; card: number } | null>(null);
   const [armed, setArmed] = useState(false);
-  // The last few cards on the pile, drawn under the top one.
+  // The last few cards on the pile, drawn under the top one. Kept as the render sees a new top
+  // (not in an effect, which drew the whole table a second time after every move).
   const [pile, setPile] = useState<number[]>([state.top]);
-  useEffect(() => {
-    setPile((p) => (p[p.length - 1] === state.top ? p : [...p.slice(-2), state.top]));
-  }, [state.top]);
+  if (pile[pile.length - 1] !== state.top) setPile([...pile.slice(-2), state.top]);
+  const hand = useRef<HandFanHandle>(null);
 
   const n = state.seats;
   const me = you >= 0 ? you : 0;
@@ -295,6 +295,14 @@ export function LastCardBoard({
       label: `${cardName(c.card)}${ok ? '. Play it' : ''}`,
       ok,
       disabled: !ok,
+      // It lands on the pile, turned as the pile shows it.
+      target: {
+        x: discard.x,
+        y: discard.y,
+        rotate: cardTilt(c.card, 1),
+        scale: pileCard / handCard,
+      },
+      ask: isWild(c.card),
       onPress: (from) => {
         setLaunch({ ...from, id: c.k });
         playCard(c.k, c.card);
@@ -460,12 +468,13 @@ export function LastCardBoard({
             opacity: 0.85,
           }}
         />
+        {/* Cards under the top keep the turn they had on top, so nothing jumps as one lands. */}
         {pile.slice(0, -1).map((code, i) => (
           <View
             key={`${code}-${i}`}
             style={{
               position: 'absolute',
-              transform: [{ rotate: `${cardTilt(code, i) * 2.2}deg` }],
+              transform: [{ rotate: `${cardTilt(code, 1)}deg` }],
             }}
           >
             <CardView card={code} width={pileCard} dark={dark} />
@@ -479,7 +488,8 @@ export function LastCardBoard({
             rotate: topOrigin ? topOrigin.rotate - topTilt : -50,
             scale: topOrigin ? handCard / pileCard : 0.7,
           }}
-          run={moves && !!lastPlay}
+          // The user's card already flew here from the hand.
+          run={moves && !!lastPlay && !topOrigin?.landed}
           duration={pace.step + 80}
           style={{ position: 'absolute' }}
         >
@@ -541,6 +551,7 @@ export function LastCardBoard({
       {you >= 0 && (
         <>
           <HandFan
+            ref={hand}
             items={items}
             left={fanLeft}
             top={fanTop}
@@ -550,6 +561,10 @@ export function LastCardBoard({
             moves={moves}
             dark={dark}
             duration={pace.step * 1.2}
+            after={{
+              left: (width - fanWidthFor(mine.length - 1)) / 2,
+              width: fanWidthFor(mine.length - 1),
+            }}
           />
           <View
             style={{
@@ -614,8 +629,14 @@ export function LastCardBoard({
                   accessibilityLabel={COLOR_NAMES[color]}
                   feedback="selection"
                   onPress={() => {
-                    onMove({ ...wildFor, color, call: armed });
-                    setArmed(false);
+                    // The wild flies to the pile now that its color is known; the move follows.
+                    const move = { ...wildFor, color, call: armed };
+                    const play = () => {
+                      onMove(move);
+                      setArmed(false);
+                    };
+                    if (hand.current) hand.current.throwCard(wildFor.play, play);
+                    else play();
                     setWildFor(null);
                   }}
                   style={{

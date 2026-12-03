@@ -272,28 +272,26 @@ describe('color schemes', () => {
     expect(contrast(felt.ink, felt.rail)).toBeGreaterThanOrEqual(AA);
   });
 
-  // Chess (Phase 44): every piece's outline reads on both squares, black pieces stand out from
-  // the dark squares, the coordinates are readable text, and the two squares differ.
+  // Chess (Phase 44; the 3D set, CHANGES 2026-12-02): every piece's outline reads on both
+  // squares, black pieces stand out from the dark squares, the coordinates are readable text on
+  // every shade of the frame, the two squares differ, and the set is the same in dark mode.
   it('keeps the chess board readable', () => {
-    for (const dark of [false, true]) {
-      const { chess } = gameBoardColors(dark);
-      const label = dark ? 'dark' : 'light';
-      for (const square of [chess.light, chess.dark]) {
-        expect(contrast(chess.white.edge, square), `${label} white edge`).toBeGreaterThanOrEqual(
-          UI,
-        );
-        expect(contrast(chess.black.edge, square), `${label} black edge`).toBeGreaterThanOrEqual(
-          UI,
-        );
-        expect(contrast(chess.black.fill, square), `${label} black fill`).toBeGreaterThanOrEqual(
-          UI,
-        );
-        expect(contrast(chess.coord, square), `${label} coordinates`).toBeGreaterThanOrEqual(AA);
-      }
-      expect(contrast(chess.white.detail, chess.white.fill)).toBeGreaterThanOrEqual(UI);
-      expect(contrast(chess.black.detail, chess.black.fill)).toBeGreaterThanOrEqual(UI);
-      expect(colorDistance(chess.light, chess.dark), `${label} squares`).toBeGreaterThan(20);
+    const { chess } = gameBoardColors(false);
+    for (const square of [chess.light, chess.dark]) {
+      expect(contrast(chess.white.edge, square), 'white edge').toBeGreaterThanOrEqual(UI);
+      expect(contrast(chess.black.edge, square), 'black edge').toBeGreaterThanOrEqual(UI);
+      expect(contrast(chess.black.fill, square), 'black fill').toBeGreaterThanOrEqual(UI);
     }
+    for (const frame of [chess.frame, chess.frameLight, chess.frameDark]) {
+      expect(contrast(chess.coord, frame), 'coordinates').toBeGreaterThanOrEqual(AA);
+    }
+    for (const side of [chess.white, chess.black]) {
+      for (const tone of [side.fill, side.light, side.dark, side.top]) {
+        expect(contrast(side.detail, tone), 'piece detail').toBeGreaterThanOrEqual(UI);
+      }
+    }
+    expect(colorDistance(chess.light, chess.dark), 'squares').toBeGreaterThan(20);
+    expect(gameBoardColors(true).chess).toEqual(chess);
   });
 
   it('keeps avatar initials readable and stable', () => {
