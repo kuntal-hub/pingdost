@@ -144,6 +144,7 @@ export function PlayerPanel({
           duration={rollMs}
           size={active ? 40 : 30}
           idle={!active}
+          fresh={view.lastRoll?.seat === seat}
           onRoll={onRoll}
         />
       </span>

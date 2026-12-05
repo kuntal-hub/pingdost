@@ -7,7 +7,8 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Segmented } from '@/components/controls';
-import { GAME_ICONS, Icon, SendIcon } from '@/components/icon';
+import { GameLogo } from '@/components/game-logo';
+import { SendIcon } from '@/components/icon';
 import { ListSection } from '@/components/list-row';
 import { Screen } from '@/components/screen';
 import { Tap } from '@/components/tap';
@@ -116,11 +117,7 @@ export function StartGameScreen({
                   onPress={() => pick(option.id)}
                   className={`w-[31%] items-center gap-1 rounded-xl px-2 py-3 ${selected ? 'bg-primary' : 'bg-raised'}`}
                 >
-                  <Icon
-                    icon={GAME_ICONS[option.icon]}
-                    size={24}
-                    color={selected ? 'on-primary' : 'accent'}
-                  />
+                  <GameLogo logo={option.icon} size={36} />
                   <Text
                     numberOfLines={1}
                     className={`text-xs font-semibold ${selected ? 'text-on-primary' : 'text-foreground'}`}

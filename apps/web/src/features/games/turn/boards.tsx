@@ -1,6 +1,7 @@
 // The quick games' boards in the browser (Phase 43): SVG drawn from the game state, colors from
 // ui-tokens, motion through `pd-*` classes (Calm and Off in styles.css) and, for the Snakes and
 // Ladders walk, the Web Animations API. Every move target is a focusable button.
+import { Play } from 'lucide-react';
 import {
   memo,
   useLayoutEffect,
@@ -8,14 +9,17 @@ import {
   type CSSProperties,
   type JSX,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
 } from 'react';
 
+import { Button } from '@/components/ui/button';
 import {
   C4_COLUMNS,
   C4_ROWS,
   connectFourColor,
   DOTS_COLOR_NAMES,
   DOTS_COLORS,
+  DOTS_WALL,
   dotsLineAt,
   LADDERS,
   SNAKES,
@@ -27,6 +31,7 @@ import {
   snakesPath,
   snakesSquareAt,
   ticTacToeMark,
+  ticTacToeRoundLabel,
   type AnyTurnRules,
   type ConnectFourMove,
   type ConnectFourState,
@@ -85,10 +90,82 @@ export function TicTacToeBoard({
   pace,
 }: TurnBoardProps<TicTacToeState, TicTacToeMove>) {
   const colors = gameBoardColors(dark);
-  const open = new Set(legal.map((m) => m.cell));
+  const open = new Set(legal.flatMap((m) => (m.next ? [] : [m.cell])));
+  const next = legal.find((m) => m.next);
   const color = (seat: number) =>
     ticTacToeMark(state, seat) === 'X' ? colors.players.red.fill : colors.players.blue.fill;
   const mid = (i: number) => ({ x: (i % 3) * 100 + 50, y: Math.floor(i / 3) * 100 + 50 });
+  const round = ticTacToeRoundLabel(state);
+  const x = state.wins[state.first] ?? 0;
+  const o = state.wins[1 - state.first] ?? 0;
+  return (
+    <div className="flex w-full flex-col gap-2">
+      {round && (
+        // A match of several rounds: the round and the score, X first, in the marks' colors.
+        <div
+          role="status"
+          aria-label={`${round}. Rounds won: X ${x}, O ${o}`}
+          className="flex items-center justify-between px-1"
+        >
+          <span className="text-sm font-bold text-muted">{round}</span>
+          <span className="flex items-center gap-2 text-base font-bold">
+            <span style={{ color: colors.players.red.fill }}>X {x}</span>
+            <span className="text-sm font-normal text-muted">–</span>
+            <span style={{ color: colors.players.blue.fill }}>{o} O</span>
+          </span>
+        </div>
+      )}
+      <div className="relative">
+        <TicTacToeGrid
+          state={state}
+          open={open}
+          last={last}
+          onMove={onMove}
+          color={color}
+          mid={mid}
+          cellColor={colors.cell}
+          lineColor={colors.line}
+          pace={pace}
+        />
+        {next && (
+          // The finished round stays visible under a light veil until its next starter goes on.
+          <div
+            className="absolute inset-0 flex items-center justify-center rounded-[22px] p-8"
+            style={{ backgroundColor: `${colors.cell}B3` }}
+          >
+            <Button autoFocus onClick={() => onMove(next)}>
+              <Play aria-hidden size={18} />
+              Start round {state.round + 1} (N)
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TicTacToeGrid({
+  state,
+  open,
+  last,
+  onMove,
+  color,
+  mid,
+  cellColor,
+  lineColor,
+  pace,
+}: {
+  state: TicTacToeState;
+  open: Set<number>;
+  last: TurnLast<TicTacToeState, TicTacToeMove> | null;
+  onMove: (move: TicTacToeMove) => void;
+  color: (seat: number) => string;
+  mid: (i: number) => { x: number; y: number };
+  cellColor: string;
+  lineColor: string;
+  pace: TurnPace;
+}) {
+  const colors = { cell: cellColor, line: lineColor };
   return (
     <svg
       viewBox="0 0 300 300"
@@ -133,7 +210,7 @@ export function TicTacToeBoard({
             </g>
           );
         }
-        const fresh = last?.move?.cell === i;
+        const fresh = !last?.move?.next && last?.move?.cell === i;
         const mark = ticTacToeMark(state, owner);
         return (
           <g
@@ -294,103 +371,188 @@ export function DotsBoard({
   const size = n * gap + pad * 2;
   const open = new Set(legal.map((m) => m.line));
   const before = last?.before;
+  // Up to 8 by 8 every open line is a focusable button; bigger boards (up to 25 by 25) take
+  // clicks on one layer and pick the nearest open line, and draw the hints as one path.
+  const buttons = n <= DOTS_BUTTONS_UP_TO;
+  const svg = useRef<SVGSVGElement | null>(null);
   const ends = (line: number) => {
     const at = dotsLineAt(n, line);
     const x1 = pad + at.col * gap;
     const y1 = pad + at.row * gap;
     return at.horizontal ? { x1, y1, x2: x1 + gap, y2: y1 } : { x1, y1, x2: x1, y2: y1 + gap };
   };
+  const segment = (line: number) => {
+    const e = ends(line);
+    return `M${e.x1},${e.y1}L${e.x2},${e.y2}`;
+  };
+  let walls = '';
+  let hints = '';
+  state.lines.forEach((owner, line) => {
+    if (owner === DOTS_WALL) walls += segment(line);
+    else if (owner === -1 && !buttons && open.has(line)) hints += segment(line);
+  });
+  const pick = (event: ReactMouseEvent<SVGRectElement>) => {
+    const matrix = svg.current?.getScreenCTM();
+    if (!matrix) return;
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const fx = (point.x - pad) / gap;
+    const fy = (point.y - pad) / gap;
+    const candidates: { line: number; off: number }[] = [];
+    const hr = Math.round(fy);
+    const hc = Math.floor(fx);
+    if (hr >= 0 && hr <= n && hc >= 0 && hc < n) {
+      candidates.push({ line: hr * n + hc, off: Math.abs(fy - hr) });
+    }
+    const vc = Math.round(fx);
+    const vr = Math.floor(fy);
+    if (vc >= 0 && vc <= n && vr >= 0 && vr < n) {
+      candidates.push({ line: n * (n + 1) + vr * (n + 1) + vc, off: Math.abs(fx - vc) });
+    }
+    const best = candidates
+      .filter((c) => c.off < 0.4 && open.has(c.line))
+      .sort((a, b) => a.off - b.off)[0];
+    if (best) onMove({ line: best.line });
+  };
   return (
-    <svg
-      viewBox={`0 0 ${size} ${size}`}
-      className="w-full"
-      role="group"
-      aria-label="Dots and Boxes board"
-    >
-      <rect width={size} height={size} rx={26} fill={colors.board} />
-      {state.boxes.map((owner, box) => {
-        if (owner < 0) return null;
-        const color = DOTS_COLORS[owner] ?? 'red';
-        const look = colors.players[color];
-        const x = pad + (box % n) * gap;
-        const y = pad + Math.floor(box / n) * gap;
-        const fresh = before ? before.boxes[box] === -1 : false;
-        return (
-          <g
-            key={`${box}-${fresh ? last?.id : 'old'}`}
-            role="img"
-            aria-label={`Box closed by ${DOTS_COLOR_NAMES[owner]}`}
-            className={fresh ? 'pd-mark-in' : undefined}
-            style={fresh ? { animationDuration: `${pace.step + 120}ms` } : undefined}
-          >
-            <rect x={x + 8} y={y + 8} width={gap - 16} height={gap - 16} rx={8} fill={look.soft} />
-            <g transform={`translate(${x + gap / 2} ${y + gap / 2})`}>
-              <ShapeGlyph color={color} size={40} fill={look.fill} />
-            </g>
-          </g>
-        );
-      })}
-      {state.lines.map((owner, line) => {
-        const e = ends(line);
-        if (owner >= 0) {
-          const look = colors.players[DOTS_COLORS[owner] ?? 'red'];
-          const fresh = last?.move?.line === line;
+    // Big boards keep boxes at least 22 px and scroll inside the page's column.
+    <div className="w-full overflow-auto">
+      <svg
+        ref={svg}
+        viewBox={`0 0 ${size} ${size}`}
+        className="w-full"
+        style={n > 12 ? { minWidth: n * 22 + 14 } : undefined}
+        role="group"
+        aria-label={`Dots and Boxes board, ${n} by ${n} boxes${buttons ? '' : '. Click between two dots to draw a line'}`}
+      >
+        <rect width={size} height={size} rx={26} fill={colors.board} />
+        {state.boxes.map((owner, box) => {
+          if (owner < 0) return null;
+          const color = DOTS_COLORS[owner] ?? 'red';
+          const look = colors.players[color];
+          const x = pad + (box % n) * gap;
+          const y = pad + Math.floor(box / n) * gap;
+          const fresh = before ? before.boxes[box] === -1 : false;
           return (
-            <line
-              key={`${line}-${fresh ? last?.id : 'old'}`}
-              {...e}
-              pathLength={1}
-              stroke={look.fill}
-              strokeWidth={11}
-              strokeLinecap="round"
-              className={fresh ? 'pd-draw-line' : undefined}
-              style={fresh ? { animationDuration: `${pace.step}ms` } : undefined}
-            />
+            <g
+              key={`${box}-${fresh ? last?.id : 'old'}`}
+              role="img"
+              aria-label={`Box closed by ${DOTS_COLOR_NAMES[owner]}`}
+              className={fresh ? 'pd-mark-in' : undefined}
+              style={fresh ? { animationDuration: `${pace.step + 120}ms` } : undefined}
+            >
+              <rect
+                x={x + 8}
+                y={y + 8}
+                width={gap - 16}
+                height={gap - 16}
+                rx={8}
+                fill={look.soft}
+              />
+              <g transform={`translate(${x + gap / 2} ${y + gap / 2})`}>
+                <ShapeGlyph color={color} size={40} fill={look.fill} />
+              </g>
+            </g>
           );
-        }
-        if (!open.has(line)) return null;
-        const at = dotsLineAt(n, line);
-        return (
-          <g
-            key={line}
-            role="button"
-            tabIndex={0}
-            aria-label={`${at.horizontal ? 'Line across' : 'Line down'}, row ${at.row + 1}, column ${at.col + 1}`}
-            className="pd-piece-target cursor-pointer"
-            onClick={() => onMove({ line })}
-            onKeyDown={pressKeys(() => onMove({ line }))}
-          >
-            <line {...e} stroke="transparent" strokeWidth={36} />
-            <line
-              {...e}
-              stroke={colors.dot}
-              strokeOpacity={0.3}
-              strokeWidth={5}
-              strokeDasharray="10 10"
-              strokeLinecap="round"
-            />
-            <line
-              {...e}
-              stroke={colors.dot}
-              strokeWidth={9}
-              strokeLinecap="round"
-              className="pd-piece-focus"
-            />
-          </g>
-        );
-      })}
-      {Array.from({ length: (n + 1) * (n + 1) }, (_, i) => (
-        <circle
-          key={i}
-          cx={pad + (i % (n + 1)) * gap}
-          cy={pad + Math.floor(i / (n + 1)) * gap}
-          r={9}
-          fill={colors.dot}
-        />
-      ))}
-    </svg>
+        })}
+        {state.lines.map((owner, line) => {
+          const e = ends(line);
+          if (owner >= 0) {
+            const look = colors.players[DOTS_COLORS[owner] ?? 'red'];
+            const fresh = last?.move?.line === line;
+            return (
+              <line
+                key={`${line}-${fresh ? last?.id : 'old'}`}
+                {...e}
+                pathLength={1}
+                stroke={look.fill}
+                strokeWidth={11}
+                strokeLinecap="round"
+                className={fresh ? 'pd-draw-line' : undefined}
+                style={fresh ? { animationDuration: `${pace.step}ms` } : undefined}
+              />
+            );
+          }
+          if (!buttons || !open.has(line)) return null;
+          const at = dotsLineAt(n, line);
+          return (
+            <g
+              key={line}
+              role="button"
+              tabIndex={0}
+              aria-label={`${at.horizontal ? 'Line across' : 'Line down'}, row ${at.row + 1}, column ${at.col + 1}`}
+              className="pd-piece-target cursor-pointer"
+              onClick={() => onMove({ line })}
+              onKeyDown={pressKeys(() => onMove({ line }))}
+            >
+              <line {...e} stroke="transparent" strokeWidth={36} />
+              <line
+                {...e}
+                stroke={colors.dot}
+                strokeOpacity={0.3}
+                strokeWidth={5}
+                strokeDasharray="10 10"
+                strokeLinecap="round"
+              />
+              <line
+                {...e}
+                stroke={colors.dot}
+                strokeWidth={9}
+                strokeLinecap="round"
+                className="pd-piece-focus"
+              />
+            </g>
+          );
+        })}
+        {walls !== '' && (
+          // Starting walls belong to nobody: the dots' color, a little lighter than a player's line.
+          <path
+            d={walls}
+            stroke={colors.dot}
+            strokeOpacity={0.6}
+            strokeWidth={9}
+            strokeLinecap="round"
+            fill="none"
+            aria-hidden
+          />
+        )}
+        {hints !== '' && (
+          <path
+            d={hints}
+            stroke={colors.dot}
+            strokeOpacity={0.3}
+            strokeWidth={5}
+            strokeDasharray="10 10"
+            strokeLinecap="round"
+            fill="none"
+            aria-hidden
+          />
+        )}
+        {Array.from({ length: (n + 1) * (n + 1) }, (_, i) => (
+          <circle
+            key={i}
+            cx={pad + (i % (n + 1)) * gap}
+            cy={pad + Math.floor(i / (n + 1)) * gap}
+            r={9}
+            fill={colors.dot}
+          />
+        ))}
+        {!buttons && open.size > 0 && (
+          <rect
+            width={size}
+            height={size}
+            fill="transparent"
+            className="cursor-pointer"
+            onClick={pick}
+            aria-hidden
+          />
+        )}
+      </svg>
+    </div>
   );
 }
+
+/** Up to this size each open line of Dots and Boxes is its own button. */
+const DOTS_BUTTONS_UP_TO = 8;
 
 const CELL = 100;
 /** The board's rounded corners (`pd-snakes-clip`). */

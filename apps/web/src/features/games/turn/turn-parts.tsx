@@ -19,6 +19,7 @@ import {
   type LastCardState,
   type PokerState,
   type SnakesState,
+  type TicTacToeState,
   tnSeatLine,
   type TnState,
   type TurnCore,
@@ -40,6 +41,12 @@ export function useMotionLevel(): 'full' | 'calm' | 'off' {
 }
 
 function seatDetail(rules: AnyTurnRules, state: TurnCore, seat: number): string | null {
+  if (rules.id === 'tic-tac-toe') {
+    const s = state as TicTacToeState;
+    if (s.settings.rounds <= 1) return null;
+    const wins = s.wins[seat] ?? 0;
+    return `${wins} ${wins === 1 ? 'round' : 'rounds'} won`;
+  }
   if (rules.id === 'dots-and-boxes') {
     const score = (state as DotsState).scores[seat] ?? 0;
     return `${score} ${score === 1 ? 'box' : 'boxes'}`;
@@ -242,7 +249,10 @@ export function TurnDie({
   );
 }
 
-/** Keys: Space or R rolls in dice games; 1–9 (Tic-Tac-Toe) or 1–7 (Connect Four) play there. */
+/**
+ * Keys: Space or R rolls in dice games; 1–9 (Tic-Tac-Toe) or 1–7 (Connect Four) play there; N
+ * starts Tic-Tac-Toe's next round.
+ */
 export function useTurnKeys(
   rules: AnyTurnRules,
   act: { roll(): void; move(move: unknown): void } | null,
@@ -257,6 +267,10 @@ export function useTurnKeys(
         if (target?.closest('button, [role="button"]') && event.key === ' ') return;
         event.preventDefault();
         latest.current?.roll();
+        return;
+      }
+      if (rules.id === 'tic-tac-toe' && event.key.toLowerCase() === 'n') {
+        latest.current?.move({ cell: 0, next: true });
         return;
       }
       const n = /^[1-9]$/.test(event.key) ? Number(event.key) - 1 : -1;

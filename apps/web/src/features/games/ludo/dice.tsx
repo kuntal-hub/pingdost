@@ -26,6 +26,11 @@ interface DiceProps {
   size: number;
   /** Dimmed: another player's last roll. */
   idle?: boolean;
+  /**
+   * `value` is the game's latest roll. Only then does the die land with a bounce: a turn that
+   * passes to a player shows their old number still, so the die moves only when they roll.
+   */
+  fresh?: boolean;
   onRoll: () => void;
 }
 
@@ -39,6 +44,7 @@ export function Dice({
   duration,
   size,
   idle = false,
+  fresh = true,
   onRoll,
 }: DiceProps) {
   // No pips while rolling: the result shows only when the die has landed.
@@ -62,7 +68,11 @@ export function Dice({
       onClick={onRoll}
       className={cn(
         'pd-press grid shrink-0 cursor-pointer grid-cols-3 grid-rows-3 disabled:cursor-default',
-        rolling ? 'pd-tumble' : ready ? 'pd-beckon' : value !== null && !idle && 'pd-settle-die',
+        rolling
+          ? 'pd-tumble'
+          : ready
+            ? 'pd-beckon'
+            : value !== null && !idle && fresh && 'pd-settle-die',
         idle && 'opacity-55',
         rolling && !animate && 'opacity-60',
       )}

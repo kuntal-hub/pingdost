@@ -4,7 +4,7 @@
 // search) and keeps control of long chains by double-dealing (leaving the last two boxes).
 import { GameType } from '@pingdost/protocol';
 
-import type { Random } from '../core/random';
+import { seededRandom, type Random } from '../core/random';
 import {
   intArray,
   leaveSeat,
@@ -18,20 +18,39 @@ import {
 } from '../core/turn';
 import type { BotLevel } from '../core/types';
 
+/** The sizes offered as quick picks; any size from `DOTS_MIN_SIZE` to `DOTS_MAX_SIZE` plays. */
 export const DOTS_SIZES = [3, 4, 5, 6] as const;
+export const DOTS_MIN_SIZE = 2;
+export const DOTS_MAX_SIZE = 25;
 
 /** Seat colors, in seat order (the four game colors). */
 export const DOTS_COLORS = ['red', 'blue', 'green', 'yellow'] as const;
 export const DOTS_COLOR_NAMES = ['Red', 'Blue', 'Green', 'Yellow'] as const;
-export type DotsSize = (typeof DOTS_SIZES)[number];
+export type DotsSize = number;
+
+/** Starting walls: none, some or lots of lines drawn before the first move. */
+export const DOTS_WALLS = ['none', 'some', 'lots'] as const;
+export type DotsWalls = (typeof DOTS_WALLS)[number];
+export const DOTS_WALL_NAMES: Record<DotsWalls, string> = {
+  none: 'None',
+  some: 'Some',
+  lots: 'Lots',
+};
 
 export interface DotsSettings {
   /** Boxes per side. */
   size: DotsSize;
+  walls: DotsWalls;
 }
 
+/** A line drawn before the game began (a starting wall): it belongs to nobody. */
+export const DOTS_WALL = -2;
+
 export interface DotsState extends TurnCore {
-  /** −1 not drawn, else the seat that drew it (see `dotsGeometry` for the order). */
+  /**
+   * −1 not drawn, `DOTS_WALL` a starting wall, else the seat that drew it (see `dotsGeometry`
+   * for the order).
+   */
   lines: number[];
   /** Row by row: −1 open, else the seat that closed it. */
   boxes: number[];
@@ -96,18 +115,83 @@ export function dotsLineAt(
 
 export function normalizeDotsSettings(raw: unknown): DotsSettings {
   const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const size = DOTS_SIZES.includes(value.size as DotsSize) ? (value.size as DotsSize) : 4;
-  return { size };
+  const size =
+    Number.isInteger(value.size) &&
+    (value.size as number) >= DOTS_MIN_SIZE &&
+    (value.size as number) <= DOTS_MAX_SIZE
+      ? (value.size as number)
+      : 4;
+  const walls = DOTS_WALLS.includes(value.walls as DotsWalls) ? (value.walls as DotsWalls) : 'none';
+  return { size, walls };
 }
 
-function setup(seats: number, settings: DotsSettings, first: number): DotsState {
-  const geo = dotsGeometry(settings.size);
+/** Drawn (by a player or as a starting wall). */
+const isDrawn = (v: number) => v !== -1;
+
+/**
+ * Starting walls from `seed`: short chains of lines that wander from dot to dot, like bits of a
+ * maze. No box gets more than two walls, so none is closed or given away before the first move,
+ * but the walls cut the board into corridors that become chains of boxes. "Some" walls a tenth
+ * of the lines, "Lots" a fifth.
+ */
+export function dotsWalls(size: number, walls: DotsWalls, seed: number): number[] {
+  const geo = dotsGeometry(size);
+  const drawn = new Uint8Array(geo.lineCount);
+  if (walls === 'none') return [];
+  const random = seededRandom(seed);
+  const target = Math.max(1, Math.round(geo.lineCount * (walls === 'lots' ? 0.2 : 0.1)));
+  const dots = size + 1;
+  /** The line from dot (r, c) one step in direction d (0 right, 1 down, 2 left, 3 up), or −1. */
+  const lineFrom = (r: number, c: number, d: number): number => {
+    if (d === 0) return c < size ? r * size + c : -1;
+    if (d === 2) return c > 0 ? r * size + c - 1 : -1;
+    if (d === 1) return r < size ? geo.horizontal + r * dots + c : -1;
+    return r > 0 ? geo.horizontal + (r - 1) * dots + c : -1;
+  };
+  const fits = (line: number) =>
+    line >= 0 && !drawn[line] && geo.lineBoxes[line]!.every((box) => sides(drawn, geo, box) < 2);
+  const out: number[] = [];
+  // Each try starts a chain at a random dot; a board that is full enough stops early.
+  for (let tries = 0; out.length < target && tries < target * 8; tries++) {
+    let r = random.int(dots);
+    let c = random.int(dots);
+    let heading = random.int(4);
+    const length = 2 + random.int(Math.min(5, size));
+    for (let step = 0; step < length && out.length < target; step++) {
+      // Mostly straight on, sometimes a turn, never straight back.
+      const turns = random.next() < 0.6 ? [0, 1, 3] : random.next() < 0.5 ? [1, 3, 0] : [3, 1, 0];
+      let moved = false;
+      for (const turn of turns) {
+        const d = (heading + turn) % 4;
+        const line = lineFrom(r, c, d);
+        if (!fits(line)) continue;
+        drawn[line] = 1;
+        out.push(line);
+        heading = d;
+        r += d === 1 ? 1 : d === 3 ? -1 : 0;
+        c += d === 0 ? 1 : d === 2 ? -1 : 0;
+        moved = true;
+        break;
+      }
+      if (!moved) break;
+    }
+  }
+  return out.sort((a, b) => a - b);
+}
+
+function setup(seats: number, settings: DotsSettings, first: number, seed?: number): DotsState {
+  const normalized = normalizeDotsSettings(settings);
+  const geo = dotsGeometry(normalized.size);
+  const lines = Array.from({ length: geo.lineCount }, () => -1);
+  if (seed !== undefined) {
+    for (const line of dotsWalls(normalized.size, normalized.walls, seed)) lines[line] = DOTS_WALL;
+  }
   return {
     ...turnCore(seats, first),
-    lines: Array.from({ length: geo.lineCount }, () => -1),
+    lines,
     boxes: Array.from({ length: geo.boxCount }, () => -1),
     scores: Array.from({ length: seats }, () => 0),
-    settings,
+    settings: normalized,
   };
 }
 
@@ -123,7 +207,7 @@ function isLegal(state: DotsState, move: DotsMove): boolean {
 
 function legal(state: DotsState): DotsMove[] {
   if (state.ranks) return [];
-  return state.lines.flatMap((v, line) => (v < 0 ? [{ line }] : []));
+  return state.lines.flatMap((v, line) => (v === -1 ? [{ line }] : []));
 }
 
 function apply(state: DotsState, move: DotsMove): DotsState {
@@ -134,7 +218,7 @@ function apply(state: DotsState, move: DotsMove): DotsState {
   const boxes = [...state.boxes];
   let closed = 0;
   for (const box of geo.lineBoxes[move.line]!) {
-    if (geo.boxLines[box]!.every((l) => lines[l]! >= 0)) {
+    if (geo.boxLines[box]!.every((l) => isDrawn(lines[l]!))) {
       boxes[box] = state.current;
       closed++;
     }
@@ -151,7 +235,7 @@ function apply(state: DotsState, move: DotsMove): DotsState {
 type Drawn = Uint8Array;
 
 function drawnOf(state: DotsState): Drawn {
-  return Uint8Array.from(state.lines, (v) => (v >= 0 ? 1 : 0));
+  return Uint8Array.from(state.lines, (v) => (isDrawn(v) ? 1 : 0));
 }
 
 function sides(drawn: Drawn, geo: DotsGeometry, box: number): number {
@@ -176,25 +260,37 @@ function open(drawn: Drawn): number[] {
   return out;
 }
 
-/** Boxes the next player takes after `line` is drawn, if they take every box they can. */
+/**
+ * Boxes the next player takes after `line` is drawn, if they take every box they can. Called
+ * only when no box can be taken now, so every three-sided box afterwards touches `line` or a
+ * line drawn while taking: following those is enough (big boards can't rescan every line).
+ */
 function giveaway(drawn: Drawn, geo: DotsGeometry, line: number): number {
   const copy = drawn.slice();
   copy[line] = 1;
   let taken = 0;
-  for (;;) {
-    const next = open(copy).find((l) => closes(copy, geo, l));
-    if (next === undefined) return taken;
-    for (const box of geo.lineBoxes[next]!) if (sides(copy, geo, box) === 3) taken++;
-    copy[next] = 1;
+  const stack = [...geo.lineBoxes[line]!];
+  while (stack.length > 0) {
+    const box = stack.pop()!;
+    if (sides(copy, geo, box) !== 3) continue;
+    const last = geo.boxLines[box]!.find((l) => !copy[l])!;
+    copy[last] = 1;
+    for (const next of geo.lineBoxes[last]!) {
+      const count = sides(copy, geo, next);
+      if (count === 4) taken++;
+      else if (count === 3) stack.push(next);
+    }
   }
+  return taken;
 }
 
-/** Three-sided boxes after `line` is drawn (more means the handout cannot be declined). */
+/**
+ * Three-sided boxes after `line` is drawn (more means the handout cannot be declined). As with
+ * `giveaway`, none exist before, so only the line's own boxes can be.
+ */
 function threeSided(drawn: Drawn, geo: DotsGeometry, line: number): number {
-  const copy = drawn.slice();
-  copy[line] = 1;
   let n = 0;
-  for (let box = 0; box < geo.boxCount; box++) if (sides(copy, geo, box) === 3) n++;
+  for (const box of geo.lineBoxes[line]!) if (sides(drawn, geo, box) === 2) n++;
   return n;
 }
 
@@ -292,7 +388,9 @@ export function chooseDotsMove(state: DotsState, level: BotLevel, random: Random
   if (safeLines.length > 0) {
     if (level === 'hard' && safeLines.length <= 16) {
       const memo = new Map<string, boolean>();
-      const budget = { nodes: 40_000 };
+      // Each node keys the whole board, so big boards get fewer nodes for the same time.
+      // (Up to 6 by 6, 84 lines, as before custom sizes.)
+      const budget = { nodes: Math.min(40_000, Math.floor(3_360_000 / geo.lineCount)) };
       const winning: number[] = [];
       for (const line of safeLines) {
         drawn[line] = 1;
@@ -316,14 +414,26 @@ export const DOTS_AND_BOXES: TurnRules<DotsState, DotsMove, DotsSettings> = {
   dice: false,
   levels: true,
   turnMs: 30_000,
-  defaultSettings: { size: 4 },
+  defaultSettings: { size: 4, walls: 'some' },
   normalizeSettings: normalizeDotsSettings,
-  settingsToWire: (settings) => ({ case: 'dots', value: { size: settings.size } }),
+  settingsToWire: (settings) => ({
+    case: 'dots',
+    value: { size: settings.size, walls: DOTS_WALLS.indexOf(settings.walls) },
+  }),
   settingsFromWire: (create) =>
     normalizeDotsSettings(
-      create.settings.case === 'dots' ? { size: create.settings.value.size || 4 } : {},
+      create.settings.case === 'dots'
+        ? {
+            size: create.settings.value.size || 4,
+            walls: DOTS_WALLS[create.settings.value.walls] ?? 'none',
+          }
+        : {},
     ),
   setup,
+  soloSetup: (state, random) =>
+    state.settings.walls === 'none'
+      ? state
+      : setup(state.seats, state.settings, state.current, random.int(0x1_0000_0000)),
   legal,
   isLegal,
   apply,
@@ -336,6 +446,7 @@ export const DOTS_AND_BOXES: TurnRules<DotsState, DotsMove, DotsSettings> = {
   sameMove: (a, b) => a.line === b.line,
   canonical: (s) =>
     [
+      // Starting walls show in `lines` (as −2), so the setting needs no field of its own.
       s.settings.size,
       s.current,
       s.turns,
@@ -352,7 +463,7 @@ export const DOTS_AND_BOXES: TurnRules<DotsState, DotsMove, DotsSettings> = {
     const settings = normalizeDotsSettings(s.settings);
     const geo = dotsGeometry(settings.size);
     const max = core.seats - 1;
-    const lines = intArray(s.lines, geo.lineCount, -1, max);
+    const lines = intArray(s.lines, geo.lineCount, DOTS_WALL, max);
     const boxes = intArray(s.boxes, geo.boxCount, -1, max);
     const scores = intArray(s.scores, core.seats, 0, geo.boxCount);
     if (!lines || !boxes || !scores) return null;
@@ -361,6 +472,9 @@ export const DOTS_AND_BOXES: TurnRules<DotsState, DotsMove, DotsSettings> = {
   sideName: (_state, seat) => DOTS_COLOR_NAMES[seat] ?? `Player ${seat + 1}`,
   rulesText: (settings) => [
     `Take turns drawing one line between two dots next to each other (${settings.size} by ${settings.size} boxes).`,
+    ...(settings.walls === 'none'
+      ? []
+      : ['Some walls are drawn before the game starts. They belong to nobody.']),
     'Draw the fourth side of a box to close it: it is yours, and you draw again.',
     'When every box is closed, whoever has the most wins.',
   ],

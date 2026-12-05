@@ -1,24 +1,56 @@
 // Dots and Boxes on the phone (Phase 43): dots, the lines drawn in each player's color, and
-// closed boxes tinted with their owner's color and shape. On the user's turn every open line is a
-// faint dashed hint with a generous tap area. The newest line draws itself; new boxes pop in.
-import { View } from 'react-native';
+// closed boxes tinted with their owner's color and shape. Starting walls are drawn in the dots'
+// neutral color: they belong to nobody. On the user's turn every open line is a faint dashed
+// hint. The newest line draws itself; new boxes pop in.
+//
+// Boards go up to 25 by 25, so everything that repeats is one SVG path per color (a few elements
+// whatever the size), not a view per line or box. Up to 8 by 8 each open line is its own button
+// with a generous tap area (and a label for screen readers); bigger boards take taps on one layer
+// and pick the nearest open line. When the boxes would be smaller than `MIN_GAP`, the board keeps
+// that size and scrolls both ways inside a square window.
+import { Pressable, ScrollView, View, type GestureResponderEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Svg, { Circle, Line } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
 
 import { Tap } from '@/components/tap';
-import { CSS_EASE_OUT, CSS_POP } from '@/theme/motion';
+import { CSS_EASE_OUT, CSS_POP, haptic } from '@/theme/motion';
 import {
-  DOTS_COLOR_NAMES,
   DOTS_COLORS,
+  DOTS_WALL,
   dotsGeometry,
   dotsLineAt,
   type DotsMove,
   type DotsState,
 } from '@pingdost/games';
-import { gameBoardColors } from '@pingdost/ui-tokens';
+import { gameBoardColors, gamePlayerShapes } from '@pingdost/ui-tokens';
 
 import { POP_IN, type TurnBoardProps } from './board-props';
 import { ShapeGlyph } from '../shape';
+
+/** The smallest box side that is still comfortable to tap between. */
+const MIN_GAP = 28;
+/** Up to this size each open line is its own button. */
+const BUTTONS_UP_TO = 8;
+
+type Shape = (typeof gamePlayerShapes)[keyof typeof gamePlayerShapes];
+
+/** A player's shape centered at (x, y), `s` wide, as path data (the shapes of `ShapeGlyph`). */
+function shapePath(shape: Shape, x: number, y: number, s: number): string {
+  const u = s / 10;
+  const at = (px: number, py: number) => `${x + (px - 5) * u},${y + (py - 5) * u}`;
+  switch (shape) {
+    case 'circle': {
+      const r = 3.4 * u;
+      return `M${x - r},${y}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`;
+    }
+    case 'square':
+      return `M${at(1.8, 1.8)}L${at(8.2, 1.8)}L${at(8.2, 8.2)}L${at(1.8, 8.2)}Z`;
+    case 'triangle':
+      return `M${at(5, 1.2)}L${at(9, 8.6)}L${at(1, 8.6)}Z`;
+    case 'diamond':
+      return `M${at(5, 0.8)}L${at(9.2, 5)}L${at(5, 9.2)}L${at(0.8, 5)}Z`;
+  }
+}
 
 export function DotsBoard({
   state,
@@ -33,9 +65,13 @@ export function DotsBoard({
   const colors = gameBoardColors(dark);
   const n = state.settings.size;
   const geo = dotsGeometry(n);
-  const pad = Math.max(16, size * 0.06);
-  const gap = (size - pad * 2) / n;
-  const stroke = Math.max(4, gap * 0.11);
+  const fitPad = Math.max(16, size * 0.06);
+  const fitGap = (size - fitPad * 2) / n;
+  const scrolls = fitGap < MIN_GAP;
+  const pad = scrolls ? 16 : fitPad;
+  const gap = scrolls ? MIN_GAP : fitGap;
+  const full = scrolls ? pad * 2 + gap * n : size;
+  const stroke = Math.max(3, gap * 0.11);
   const open = new Set(legal.map((m) => m.line));
   const lastLine = last?.move?.line;
   const fresh = new Set(
@@ -51,32 +87,145 @@ export function DotsBoard({
     const y1 = pad + at.row * gap;
     return at.horizontal ? { x1, y1, x2: x1 + gap, y2: y1 } : { x1, y1, x2: x1, y2: y1 + gap };
   };
+  const segment = (line: number) => {
+    const e = ends(line);
+    return `M${e.x1},${e.y1}L${e.x2},${e.y2}`;
+  };
 
-  return (
-    <View style={{ width: size, height: size, borderRadius: 20, backgroundColor: colors.board }}>
-      {state.boxes.map((owner, box) => {
-        if (owner < 0) return null;
+  // One path per kind of line: open hints, walls, each seat's lines (the newest drawn apart).
+  let hints = '';
+  let walls = '';
+  const drawn: string[] = DOTS_COLORS.map(() => '');
+  state.lines.forEach((owner, line) => {
+    if (owner === -1) {
+      if (open.has(line)) hints += segment(line);
+    } else if (owner === DOTS_WALL) {
+      walls += segment(line);
+    } else if (line !== lastLine && owner >= 0) {
+      drawn[owner] += segment(line);
+    }
+  });
+  // Closed boxes (all but the newest, which pop in as views): a tint and a shape per seat.
+  const tints: string[] = DOTS_COLORS.map(() => '');
+  const shapes: string[] = DOTS_COLORS.map(() => '');
+  state.boxes.forEach((owner, box) => {
+    if (owner < 0 || fresh.has(box)) return;
+    const x = pad + (box % n) * gap + stroke / 2;
+    const y = pad + Math.floor(box / n) * gap + stroke / 2;
+    const w = gap - stroke;
+    tints[owner] += `M${x},${y}h${w}v${w}h${-w}Z`;
+    shapes[owner] += shapePath(
+      gamePlayerShapes[DOTS_COLORS[owner] ?? 'red'],
+      x + w / 2,
+      y + w / 2,
+      gap * 0.42,
+    );
+  });
+  let dots = '';
+  const r = stroke * 0.85;
+  for (let row = 0; row <= n; row++) {
+    for (let col = 0; col <= n; col++) {
+      const cx = pad + col * gap;
+      const cy = pad + row * gap;
+      dots += `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0Z`;
+    }
+  }
+
+  /** The open line nearest a touch on the board, or null if the touch is between lines. */
+  const lineAt = (x: number, y: number): number | null => {
+    const fx = (x - pad) / gap;
+    const fy = (y - pad) / gap;
+    const candidates: { line: number; off: number }[] = [];
+    const hr = Math.round(fy);
+    const hc = Math.floor(fx);
+    if (hr >= 0 && hr <= n && hc >= 0 && hc < n) {
+      candidates.push({ line: hr * n + hc, off: Math.abs(fy - hr) });
+    }
+    const vc = Math.round(fx);
+    const vr = Math.floor(fy);
+    if (vc >= 0 && vc <= n && vr >= 0 && vr < n) {
+      candidates.push({ line: geo.horizontal + vr * (n + 1) + vc, off: Math.abs(fx - vc) });
+    }
+    const best = candidates
+      .filter((c) => c.off < 0.4 && open.has(c.line))
+      .sort((a, b) => a.off - b.off)[0];
+    return best ? best.line : null;
+  };
+  const onBoardPress = (event: GestureResponderEvent) => {
+    const line = lineAt(event.nativeEvent.locationX, event.nativeEvent.locationY);
+    if (line === null) return;
+    haptic('light');
+    onMove({ line });
+  };
+
+  const board = (
+    <View style={{ width: full, height: full, borderRadius: 20, backgroundColor: colors.board }}>
+      <Svg width={full} height={full} style={{ position: 'absolute' }} pointerEvents="none">
+        {DOTS_COLORS.map((color, seat) =>
+          tints[seat] ? (
+            <Path key={`t${color}`} d={tints[seat]} fill={colors.players[color].soft} />
+          ) : null,
+        )}
+        {DOTS_COLORS.map((color, seat) =>
+          shapes[seat] ? (
+            <Path key={`s${color}`} d={shapes[seat]} fill={colors.players[color].fill} />
+          ) : null,
+        )}
+        {hints !== '' && (
+          <Path
+            d={hints}
+            stroke={colors.dot}
+            strokeOpacity={0.28}
+            strokeWidth={stroke * 0.5}
+            strokeDasharray={`${stroke} ${stroke}`}
+            strokeLinecap="round"
+            fill="none"
+          />
+        )}
+        {walls !== '' && (
+          <Path
+            d={walls}
+            stroke={colors.dot}
+            strokeOpacity={0.6}
+            strokeWidth={stroke * 0.8}
+            strokeLinecap="round"
+            fill="none"
+          />
+        )}
+        {DOTS_COLORS.map((color, seat) =>
+          drawn[seat] ? (
+            <Path
+              key={`l${color}`}
+              d={drawn[seat]}
+              stroke={colors.players[color].fill}
+              strokeWidth={stroke}
+              strokeLinecap="round"
+              fill="none"
+            />
+          ) : null,
+        )}
+      </Svg>
+      {[...fresh].map((box) => {
+        const owner = state.boxes[box]!;
         const color = DOTS_COLORS[owner] ?? 'red';
         const look = colors.players[color];
-        const r = Math.floor(box / n);
-        const c = box % n;
         return (
           <Animated.View
-            key={`${box}-${fresh.has(box) ? last?.id : 'old'}`}
-            accessibilityLabel={`Box closed by ${DOTS_COLOR_NAMES[owner]}`}
+            key={`${box}-${last?.id}`}
+            pointerEvents="none"
             style={[
               {
                 position: 'absolute',
-                left: pad + c * gap + stroke / 2,
-                top: pad + r * gap + stroke / 2,
+                left: pad + (box % n) * gap + stroke / 2,
+                top: pad + Math.floor(box / n) * gap + stroke / 2,
                 width: gap - stroke,
                 height: gap - stroke,
-                borderRadius: 6,
+                borderRadius: Math.min(6, gap * 0.15),
                 backgroundColor: look.soft,
                 alignItems: 'center',
                 justifyContent: 'center',
               },
-              fresh.has(box) && moves
+              moves
                 ? {
                     animationName: POP_IN,
                     animationDuration: pace.step + 120,
@@ -89,31 +238,6 @@ export function DotsBoard({
           </Animated.View>
         );
       })}
-      <Svg width={size} height={size} style={{ position: 'absolute' }} pointerEvents="none">
-        {state.lines.map((owner, line) => {
-          if (owner >= 0 || !open.has(line)) return null;
-          const e = ends(line);
-          return (
-            <Line
-              key={line}
-              {...e}
-              stroke={colors.dot}
-              strokeOpacity={0.28}
-              strokeWidth={stroke * 0.5}
-              strokeDasharray={`${stroke} ${stroke}`}
-              strokeLinecap="round"
-            />
-          );
-        })}
-        {state.lines.map((owner, line) => {
-          if (owner < 0 || line === lastLine) return null;
-          const e = ends(line);
-          const look = colors.players[DOTS_COLORS[owner] ?? 'red'];
-          return (
-            <Line key={line} {...e} stroke={look.fill} strokeWidth={stroke} strokeLinecap="round" />
-          );
-        })}
-      </Svg>
       {lastLine !== undefined &&
         state.lines[lastLine]! >= 0 &&
         (() => {
@@ -154,39 +278,68 @@ export function DotsBoard({
             />
           );
         })()}
-      <Svg width={size} height={size} style={{ position: 'absolute' }} pointerEvents="none">
-        {Array.from({ length: (n + 1) * (n + 1) }, (_, i) => (
-          <Circle
-            key={i}
-            cx={pad + (i % (n + 1)) * gap}
-            cy={pad + Math.floor(i / (n + 1)) * gap}
-            r={stroke * 0.85}
-            fill={colors.dot}
-          />
-        ))}
+      <Svg width={full} height={full} style={{ position: 'absolute' }} pointerEvents="none">
+        <Path d={dots} fill={colors.dot} />
       </Svg>
-      {Array.from({ length: geo.lineCount }, (_, line) => {
-        if (!open.has(line)) return null;
-        const at = dotsLineAt(n, line);
-        const e = ends(line);
-        const reach = Math.min(44, gap * 0.8);
-        return (
-          <Tap
-            key={line}
-            accessibilityRole="button"
-            accessibilityLabel={`${at.horizontal ? 'Line across' : 'Line down'}, row ${at.row + 1}, column ${at.col + 1}`}
-            feedback="light"
-            onPress={() => onMove({ line })}
-            style={{
-              position: 'absolute',
-              left: at.horizontal ? e.x1 + gap * 0.18 : e.x1 - reach / 2,
-              top: at.horizontal ? e.y1 - reach / 2 : e.y1 + gap * 0.18,
-              width: at.horizontal ? gap * 0.64 : reach,
-              height: at.horizontal ? reach : gap * 0.64,
-            }}
-          />
-        );
-      })}
+      {n <= BUTTONS_UP_TO ? (
+        Array.from({ length: geo.lineCount }, (_, line) => {
+          if (!open.has(line)) return null;
+          const at = dotsLineAt(n, line);
+          const e = ends(line);
+          const reach = Math.min(44, gap * 0.8);
+          return (
+            <Tap
+              key={line}
+              accessibilityRole="button"
+              accessibilityLabel={`${at.horizontal ? 'Line across' : 'Line down'}, row ${at.row + 1}, column ${at.col + 1}`}
+              feedback="light"
+              onPress={() => onMove({ line })}
+              style={{
+                position: 'absolute',
+                left: at.horizontal ? e.x1 + gap * 0.18 : e.x1 - reach / 2,
+                top: at.horizontal ? e.y1 - reach / 2 : e.y1 + gap * 0.18,
+                width: at.horizontal ? gap * 0.64 : reach,
+                height: at.horizontal ? reach : gap * 0.64,
+              }}
+            />
+          );
+        })
+      ) : (
+        <Pressable
+          accessibilityLabel={`Board, ${n} by ${n} boxes. ${open.size > 0 ? 'Tap between two dots to draw a line.' : ''}`}
+          disabled={open.size === 0}
+          onPress={onBoardPress}
+          style={{ position: 'absolute', left: 0, top: 0, width: full, height: full }}
+        />
+      )}
+    </View>
+  );
+
+  const left = state.boxes.filter((owner) => owner < 0).length;
+  const summary = `${left} ${left === 1 ? 'box' : 'boxes'} open`;
+  if (!scrolls) {
+    return (
+      <View accessibilityHint={summary} style={{ width: size, height: size }}>
+        {board}
+      </View>
+    );
+  }
+  // Too many boxes to fit: a square window onto the board, scrolling both ways.
+  return (
+    <View
+      accessibilityHint={`${summary}. Scroll to see the whole board.`}
+      style={{ width: size, height: size, borderRadius: 20, overflow: 'hidden' }}
+    >
+      <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false}>
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ width: full, height: full }}
+        >
+          {board}
+        </ScrollView>
+      </ScrollView>
     </View>
   );
 }

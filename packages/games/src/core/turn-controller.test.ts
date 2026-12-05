@@ -165,14 +165,15 @@ describe('solo turn games', () => {
       5,
     );
     expect(solo.seats).toEqual(['you', 'computer', 'computer', 'computer']);
-    expect(solo.options.settings).toEqual({ size: 6 });
+    // Setups saved before starting walls existed have none.
+    expect(solo.options.settings).toEqual({ size: 6, walls: 'none' });
     const back = restoreTurnSolo(DOTS_AND_BOXES, JSON.parse(JSON.stringify(solo)));
     expect(back).toEqual(solo);
     expect(restoreTurnSolo(TIC_TAC_TOE, JSON.parse(JSON.stringify(solo)))).toBeNull();
     expect(normalizeTurnSoloOptions(TIC_TAC_TOE, { computers: 3, level: 'x' })).toEqual({
       computers: 1,
       level: 'medium',
-      settings: {},
+      settings: { rounds: 3 },
     });
   });
 });

@@ -73,6 +73,11 @@ export class LudoController {
   #counter = 0;
   #disposed = false;
   #reportedOver = false;
+  /**
+   * After a roll that moves nothing, the view keeps the roller as the player to move while the
+   * roll is read; this is the real state, whose turn has already passed on.
+   */
+  #passed: LudoState | null = null;
 
   constructor(options: LudoControllerOptions) {
     this.#options = options;
@@ -123,9 +128,11 @@ export class LudoController {
    * (`onOver` runs before this returns, so the screen may leave right after).
    */
   resign(): void {
-    const { state, you } = this.#view;
+    const { you } = this.#view;
+    const state = this.#passed ?? this.#view.state;
     if (state.phase === 'over' || this.#disposed) return;
     this.#clearTimers();
+    this.#passed = null;
     const next = forfeitLudo(state, you);
     this.#update({ state: next });
     this.#options.onState?.(next);
@@ -151,17 +158,27 @@ export class LudoController {
     this.#update({ waiting: 'rolling', movable: [] });
     this.#after(this.#pace.roll, () => {
       const result = roll(this.#view.state, this.#options.random.die());
-      this.#update({
-        state: result.state,
-        lastRoll: { ...result, id: ++this.#counter },
-        waiting: result.outcome === 'move' ? 'moving' : 'rolling',
-      });
-      this.#options.onState?.(result.state);
+      const lastRoll = { ...result, id: ++this.#counter };
       if (result.outcome !== 'move') {
-        // Show the useless roll a moment, then the next turn.
-        this.#after(this.#pace.read + this.#pace.think / 2, () => this.#settle());
+        // Show the useless roll a moment as the roller's, then the next turn. Until then the
+        // next player's die stays still: it tumbles only when that player rolls.
+        this.#passed = result.state;
+        this.#update({
+          state: { ...result.state, current: result.seat },
+          lastRoll,
+          waiting: 'computer',
+        });
+        this.#options.onState?.(result.state);
+        this.#after(this.#pace.read + this.#pace.think / 2, () => {
+          const passed = this.#passed;
+          this.#passed = null;
+          if (passed) this.#update({ state: passed });
+          this.#settle();
+        });
         return;
       }
+      this.#update({ state: result.state, lastRoll, waiting: 'moving' });
+      this.#options.onState?.(result.state);
       this.#afterRoll();
     });
   }

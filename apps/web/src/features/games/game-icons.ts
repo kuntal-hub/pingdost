@@ -32,3 +32,8 @@ export const GAME_ICONS: Record<CatalogEntry['icon'], LucideIcon> = {
 export function gameIconFor(type: string): LucideIcon {
   return isPlayableGameType(type) ? GAME_ICONS[catalogEntry(type).icon] : Dices;
 }
+
+/** The colorful logo of a game type from the engine (`GameLogo`), or null for unknown types. */
+export function gameLogoFor(type: string): CatalogEntry['icon'] | null {
+  return isPlayableGameType(type) ? catalogEntry(type).icon : null;
+}

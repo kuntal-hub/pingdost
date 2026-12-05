@@ -21,7 +21,7 @@ import {
   type TurnGameId,
 } from '@pingdost/games';
 
-import { GAME_ICONS } from './game-icons';
+import { GameLogo } from './game-logo';
 import { startGame } from './network';
 import { turnSetupOf, useGames } from './store';
 import { TurnSettingsEditor } from './turn/turn-settings';
@@ -102,7 +102,6 @@ export function StartGameDialog({
         <h3 className="font-bold text-muted">Game</h3>
         <div role="radiogroup" aria-label="Game" className="grid grid-cols-3 gap-2">
           {choices.map((option) => {
-            const Glyph = GAME_ICONS[option.icon];
             const selected = option.id === game;
             return (
               <button
@@ -119,7 +118,7 @@ export function StartGameDialog({
                   selected ? 'bg-primary text-on-primary' : 'bg-raised hover:bg-surface',
                 )}
               >
-                <Glyph aria-hidden size={22} className={selected ? undefined : 'text-accent'} />
+                <GameLogo logo={option.icon} size={36} />
                 <span className="truncate">{option.name}</span>
               </button>
             );

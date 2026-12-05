@@ -90,6 +90,7 @@ import MessageCirclePlusIcon from 'lucide-react-native/icons/message-circle-plus
 import MicIcon from 'lucide-react-native/icons/mic';
 import MicOffIcon from 'lucide-react-native/icons/mic-off';
 import MinimizeIcon from 'lucide-react-native/icons/minimize';
+import MinusIcon from 'lucide-react-native/icons/minus';
 import MonitorIcon from 'lucide-react-native/icons/monitor';
 import MoonIcon from 'lucide-react-native/icons/moon';
 import MoveHorizontalIcon from 'lucide-react-native/icons/move-horizontal';
@@ -287,6 +288,7 @@ export {
   MessageCirclePlusIcon,
   MicIcon,
   MicOffIcon,
+  MinusIcon,
   MonitorIcon,
   MoonIcon,
   MusicIcon,

@@ -9,11 +9,16 @@
  *    its packet stored with the advanced session, so retransmits resend the same bytes.
  * 3. `Accepted` deletes the item: the device is `sent_to_server`. Retryable failures back off
  *    with jitter; `RECIPIENT_UNKNOWN` (a revoked device) drops it and refreshes the directory.
+ *    A failure for want of a connection (no directory or key fetched, a send that timed out)
+ *    backs off too, but only until the next `routesChanged`: the Internet back or a contact in
+ *    range sends it at once.
  * 4. Routing (ADR 0024): the transport says how each device is reached now. Over the Internet
  *    as above; nearby (the recipient device's own ACK) it is `sent_to_server` too, with the
  *    delivery row naming the path. With no route the item is not encrypted yet and waits
  *    (`waiting_for_nearby_route`, no attempt counted) until `routesChanged`. Nearby with no
  *    session, the device's cached, signature-checked fallback key starts one offline.
+ *    Waits are counted in route changes: one decided before a change, but recorded after it
+ *    (the socket connected while the mesh was taking the packet), is already over.
  * Queued receipts are coalesced: one Content acknowledges a burst of messages. Control
  * Contents (edits, deletes, reactions) fan out the same way but carry no delivery state, so
  * they are not resent after a session repair once the server has accepted them.
@@ -88,16 +93,26 @@ export class Outbox {
   #timer: ReturnType<typeof setTimeout> | undefined;
   /** In-flight work, so `stop()` can wait for it. */
   #current: Promise<void> = Promise.resolve();
+  /** Route changes so far (`routesChanged`). */
+  #routes = 0;
+  /** `#routes` as the pass in progress began: what its route decisions were based on. */
+  #passRoutes = 0;
   /**
-   * Device items no transport reached when last tried. They wait for `routesChanged` (in
-   * memory only: after a restart each is tried once more).
+   * Device items no transport reached when last tried, with `#passRoutes` then. They wait for
+   * the next route change (in memory only: after a restart each is tried once more).
    */
-  readonly #parked = new Set<string>();
+  readonly #parked = new Map<string, number>();
+  /**
+   * Items that backed off for want of a connection, with `#passRoutes` then: once the routes
+   * change they are due, whatever their backoff says.
+   */
+  readonly #offline = new Map<string, number>();
 
   constructor(private readonly core: EngineCore) {}
 
   /** A route may have appeared (Internet back, a nearby peer proved its key): flush. */
   routesChanged(): void {
+    this.#routes++;
     this.#parked.clear();
     this.kick();
   }
@@ -142,6 +157,7 @@ export class Outbox {
 
   async #pass(): Promise<void> {
     const { core } = this;
+    this.#passRoutes = this.#routes;
     await this.#coalesceReceipts();
     if (core.options.transport.status$.value !== 'online') return;
 
@@ -190,12 +206,26 @@ export class Outbox {
 
   #due(item: OutboxItem): boolean {
     const now = this.core.now();
-    return item.nextAttemptAt <= now && item.expiresAt > now && !this.#parked.has(item.id);
+    if (item.expiresAt <= now || this.#isParked(item.id)) return false;
+    if (item.nextAttemptAt <= now) return true;
+    // It backed off for want of a connection, and a route may have appeared since.
+    const failedAt = this.#offline.get(item.id);
+    return failedAt !== undefined && failedAt < this.#routes;
+  }
+
+  /** Parked under the current routes (one parked before the last change waits no more). */
+  #isParked(id: string): boolean {
+    return this.#parked.get(id) === this.#routes;
+  }
+
+  /** Waits for the next route change after the one this pass began with. */
+  #park(id: string): void {
+    this.#parked.set(id, this.#passRoutes);
   }
 
   /** No transport reaches the device now: wait for a route (not an attempt). */
   async #wait(item: DeviceItem): Promise<void> {
-    this.#parked.add(item.id);
+    this.#park(item.id);
     const stored = await this.core.store.getOutboxItem(item.id);
     if (stored?.type !== 'device') return;
     const batch: WriteBatch = {};
@@ -210,12 +240,19 @@ export class Outbox {
     const { core } = this;
     const online = core.options.transport.status$.value === 'online';
     let next = Infinity;
+    const ids = new Set<string>();
     for (const item of await core.store.listOutbox()) {
+      ids.add(item.id);
       if (item.type === 'receipt')
         next = Math.min(next, item.createdAt + core.settings.receiptDelayMs);
-      else if (online && item.expiresAt > core.now() && !this.#parked.has(item.id))
+      else if (online && item.expiresAt > core.now() && !this.#isParked(item.id))
         next = Math.min(next, item.nextAttemptAt);
     }
+    // Forget items that are gone, and waits that are over.
+    for (const id of this.#parked.keys()) {
+      if (!ids.has(id) || !this.#isParked(id)) this.#parked.delete(id);
+    }
+    for (const id of this.#offline.keys()) if (!ids.has(id)) this.#offline.delete(id);
     if (next === Infinity) return;
     const delay = Math.max(MIN_WAKE_MS, next - core.now());
     this.#timer = setTimeout(() => this.kick(), delay);
@@ -333,13 +370,13 @@ export class Outbox {
         }
       } else if (unavailable || (needsPeer && !recipients.some((r) => !r.own))) {
         if (!unavailable) core.log('info', 'recipient has no devices yet');
-        batch.outbox = [this.#retryLater(stored, now)];
+        batch.outbox = [this.#retryLater(stored, now, unavailable)];
       } else {
         batch.outbox = [];
         batch.deliveries = [];
         if (pending.length > 0) {
           // The peer's devices go now; the rest (e.g. this user's own, uncached offline) later.
-          batch.outbox.push({ ...this.#retryLater(stored, now), recipientUserIds: pending });
+          batch.outbox.push({ ...this.#retryLater(stored, now, true), recipientUserIds: pending });
         } else {
           batch.deleteOutbox = [item.id];
         }
@@ -423,7 +460,7 @@ export class Outbox {
           batch.deleteOutbox = [item.id];
           await this.#fail(batch, stored);
         } else {
-          batch.outbox = [this.#retryLater(stored, now)];
+          batch.outbox = [this.#retryLater(stored, now, unavailable)];
         }
         await core.commit(batch);
         return;
@@ -812,9 +849,9 @@ export class Outbox {
         // Verified with the directory: the device's own signature (directory.ts).
         const key = claimed ?? (nearby ? device.fallbackKey?.publicKey : undefined);
         if (!key) {
-          // No key to start a session (none left on the server, the claim failed, or offline
-          // with no cached fallback key).
-          await core.commit({ outbox: [this.#retryLater(current, now)] });
+          // No key to start a session (the claim failed, or offline with no cached fallback
+          // key; the server always has the fallback key): try again once a route appears.
+          await core.commit({ outbox: [this.#retryLater(current, now, true)] });
           return undefined;
         }
         if (claimed) keys.delete(device.deviceId); // one claimed key makes one session
@@ -891,7 +928,7 @@ export class Outbox {
       // The mesh on this phone holds it for relays (ADR 0025). The item stays, so the same
       // packet still goes over the Internet or a direct link when one appears; it waits for
       // that, and `relayed` comes from the relays' signed acceptances.
-      this.#parked.add(item.id);
+      this.#park(item.id);
       state = 'waiting_for_nearby_route';
     } else if (result.ok) {
       // The server's Accepted, or the recipient device's nearby ACK: the next hop holds it.
@@ -900,7 +937,7 @@ export class Outbox {
       via = result.via;
     } else if (result.code === 'NO_ROUTE') {
       // The route went away before it was sent: wait for the next one (not an attempt).
-      this.#parked.add(item.id);
+      this.#park(item.id);
       state = 'waiting_for_nearby_route';
     } else if (result.code === 'OFFLINE') {
       // Not an attempt: the status turning online resends it.
@@ -915,7 +952,8 @@ export class Outbox {
       if (stored.groupId) void core.groupSync?.(stored.groupId);
       return;
     } else if (result.retryable) {
-      batch.outbox = [this.#retryLater(stored, now)];
+      // A timeout means the connection (socket or link) failed, not the server.
+      batch.outbox = [this.#retryLater(stored, now, result.code === 'TIMEOUT')];
       state = 'local_queued';
     } else if (result.code === 'ENVELOPE_EXPIRED') {
       // The expiry sweep marks the message.
@@ -989,7 +1027,13 @@ export class Outbox {
     return batch;
   }
 
-  #retryLater<T extends FanoutItem | DeviceItem>(item: T, now: number): T {
+  /**
+   * The item after a failed attempt, due again after the backoff. `connection`: it failed for
+   * want of a connection, so the next route change makes it due at once.
+   */
+  #retryLater<T extends FanoutItem | DeviceItem>(item: T, now: number, connection = false): T {
+    if (connection) this.#offline.set(item.id, this.#passRoutes);
+    else this.#offline.delete(item.id);
     const attempts = item.attempts + 1;
     return {
       ...item,

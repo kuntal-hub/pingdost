@@ -104,6 +104,41 @@ describe('LudoController', () => {
     controller.dispose();
   });
 
+  it('a roll that moves nothing stays the roller’s; the next die tumbles only when rolled', () => {
+    const solo = createLudoSolo({ ...DEFAULT_LUDO_SOLO, computers: 1 }, 0);
+    const saved: LudoState[] = [];
+    const controller = new LudoController({
+      state: solo.state,
+      seats: solo.seats,
+      level: 'easy',
+      // A 3 with every piece in the yard: no piece can move.
+      random: { next: () => 0, int: () => 0, die: () => 3 },
+      pace: FAST_PACE,
+      onState: (state) => saved.push(state),
+    });
+    const waits: string[] = [];
+    controller.subscribe(() => {
+      const view = controller.getView();
+      waits.push(`${view.state.current}:${view.waiting}`);
+    });
+    controller.roll();
+    vi.advanceTimersByTime(FAST_PACE.roll);
+    // The roll is read as the user's, though the saved state has already passed the turn.
+    expect(controller.getView().state.current).toBe(0);
+    expect(controller.getView().waiting).toBe('computer');
+    expect(ludoStatus(controller.getView())).toBe('Your turn');
+    expect(saved.at(-1)!.current).toBe(1);
+    vi.advanceTimersByTime(FAST_PACE.read + FAST_PACE.think / 2);
+    expect(controller.getView().state.current).toBe(1);
+    expect(controller.getView().waiting).toBe('computer');
+    vi.advanceTimersByTime(FAST_PACE.think);
+    expect(controller.getView().waiting).toBe('rolling');
+    // Seat 1 was "rolling" only once it rolled for itself.
+    expect(waits.filter((w) => w === '1:rolling')).toHaveLength(1);
+    expect(waits.indexOf('1:rolling')).toBeGreaterThan(waits.indexOf('1:computer'));
+    controller.dispose();
+  });
+
   it('moves the only possible piece by itself when asked', () => {
     const solo = createLudoSolo({ ...DEFAULT_LUDO_SOLO, computers: 1 }, 0);
     const state: LudoState = {

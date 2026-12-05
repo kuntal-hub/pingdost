@@ -168,8 +168,12 @@ export interface TurnRules<S extends TurnCore, M, Settings> {
   normalizeSettings(raw: unknown): Settings;
   settingsToWire(settings: Settings): SettingsWire;
   settingsFromWire(create: GameCreate): Settings;
-  /** A new game; `first` moves first. */
-  setup(seats: number, settings: Settings, first: number): S;
+  /**
+   * A new game; `first` moves first. `seed` picks a random starting layout (Dots and Boxes'
+   * walls): in games with friends it is drawn from every seat's salt (`layoutSeed`); solo games
+   * that need one set it in `soloSetup`. Without it there is no random layout.
+   */
+  setup(seats: number, settings: Settings, first: number, seed?: number): S;
   /**
    * Who moves first in a game with friends, from a seat drawn from everyone's salts and the
    * host's seat (Chess: the host may pick a side). Default: the drawn seat.

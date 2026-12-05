@@ -90,6 +90,7 @@ export function ludoStatus(view: LudoView): string {
     case 'moving':
       return mine ? 'Moving…' : `${name} is moving…`;
     case 'computer':
+      if (mine) return 'Your turn';
       return seats[state.current] === 'computer' ? `${name} is thinking…` : `${name}'s turn`;
   }
 }

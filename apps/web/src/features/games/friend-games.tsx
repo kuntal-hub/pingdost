@@ -12,12 +12,14 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { gameTypeLabel } from '@pingdost/games';
 
-import { gameIconFor } from './game-icons';
+import { gameIconFor, gameLogoFor } from './game-icons';
+import { GameLogo } from './game-logo';
 import { useGameList, type GameEntry } from './network';
 
 function GameRow({ entry, chat }: { entry: GameEntry; chat: string }) {
   const { summary } = entry;
   const Glyph = gameIconFor(entry.record.gameType);
+  const logo = gameLogoFor(entry.record.gameType);
   const title = gameTypeLabel(entry.record.gameType);
   const action =
     summary.state === 'invite'
@@ -29,14 +31,18 @@ function GameRow({ entry, chat }: { entry: GameEntry; chat: string }) {
           : 'View';
   return (
     <li className="pd-card flex items-center gap-3 rounded-2xl p-3">
-      <span
-        className={cn(
-          'flex size-11 shrink-0 items-center justify-center rounded-xl',
-          summary.state === 'your-turn' ? 'bg-primary text-on-primary' : 'bg-raised text-accent',
-        )}
-      >
-        <Glyph aria-hidden size={24} />
-      </span>
+      {logo ? (
+        <GameLogo logo={logo} size={44} />
+      ) : (
+        <span
+          className={cn(
+            'flex size-11 shrink-0 items-center justify-center rounded-xl',
+            summary.state === 'your-turn' ? 'bg-primary text-on-primary' : 'bg-raised text-accent',
+          )}
+        >
+          <Glyph aria-hidden size={24} />
+        </span>
+      )}
       <span className="min-w-0 flex-1 leading-tight">
         <span className="block truncate font-bold">
           {title} · {chat}

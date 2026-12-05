@@ -171,6 +171,11 @@ export async function startLeader(
   const visibility = () => transport.setPresence(document.visibilityState === 'visible');
   document.addEventListener('visibilitychange', visibility);
   cleanup.push(() => document.removeEventListener('visibilitychange', visibility));
+  // The network is back: reconnect now instead of waiting out the backoff (up to a minute), so
+  // messages queued meanwhile go at once.
+  const reconnect = () => transport.reconnectNow();
+  window.addEventListener('online', reconnect);
+  cleanup.push(() => window.removeEventListener('online', reconnect));
 
   // Presence watched per part of the app (the open chat, the Games page), merged.
   const watched = new Map<string, string[]>();

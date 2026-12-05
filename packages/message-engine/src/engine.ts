@@ -150,7 +150,8 @@ export class MessageEngine {
     this.#unsubscribe.push(
       transport.onPacket((packet, ack) => this.#receiver.handle(packet, ack)),
       transport.status$.subscribe((status) => {
-        if (status === 'online') this.#outbox.kick();
+        // Connected: a route appeared, so what waited for one goes now, backoff or not.
+        if (status === 'online') this.#outbox.routesChanged();
         if (status !== 'connecting') this.#sync.sink.connection(status === 'online');
       }),
     );

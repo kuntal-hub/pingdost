@@ -22,6 +22,7 @@ import {
   pokerSeatLine,
   type PokerState,
   type SnakesState,
+  type TicTacToeState,
   tnSeatLine,
   type TnState,
   type TurnCore,
@@ -85,6 +86,12 @@ export function turnBoardWidth(rules: AnyTurnRules, width: number, height: numbe
 
 /** A seat's score or square, if the game has one. */
 function seatDetail(rules: AnyTurnRules, state: TurnCore, seat: number): string | null {
+  if (rules.id === 'tic-tac-toe') {
+    const s = state as TicTacToeState;
+    if (s.settings.rounds <= 1) return null;
+    const wins = s.wins[seat] ?? 0;
+    return `${wins} ${wins === 1 ? 'round' : 'rounds'} won`;
+  }
   if (rules.id === 'dots-and-boxes') {
     const score = (state as DotsState).scores[seat] ?? 0;
     return `${score} ${score === 1 ? 'box' : 'boxes'}`;

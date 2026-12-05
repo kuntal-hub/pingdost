@@ -7,7 +7,8 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Segmented } from '@/components/controls';
-import { PlayIcon } from '@/components/icon';
+import { MinusIcon, PlayIcon, PlusIcon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
 import { ListSection } from '@/components/list-row';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
@@ -16,7 +17,11 @@ import {
   BLINDS_EVERY,
   BOT_LEVEL_NAMES,
   BOT_LEVELS,
+  DOTS_MAX_SIZE,
+  DOTS_MIN_SIZE,
   DOTS_SIZES,
+  DOTS_WALL_NAMES,
+  DOTS_WALLS,
   formatChips,
   POKER_CHIPS,
   turnRules,
@@ -26,6 +31,8 @@ import {
   type DotsSettings,
   type PokerSettings,
   type SnakesSettings,
+  TIC_TAC_TOE_ROUNDS,
+  type TicTacToeSettings,
   TN_TARGETS,
   type TnSettings,
   type TurnGameId,
@@ -77,6 +84,93 @@ const LEVEL_DETAIL: Partial<Record<TurnGameId, Record<BotLevel, string>>> = {
   },
 };
 
+const CUSTOM = 'custom';
+
+/**
+ * Dots and Boxes' board: the usual sizes, or Custom with a stepper up to 25 by 25; and the
+ * starting walls. Custom stays picked while the stepper passes through a usual size.
+ */
+function DotsSettingsEditor({
+  value,
+  onChange,
+}: {
+  value: DotsSettings;
+  onChange: (settings: DotsSettings) => void;
+}) {
+  const usual = (DOTS_SIZES as readonly number[]).includes(value.size);
+  const [custom, setCustom] = useState(!usual);
+  const showCustom = custom || !usual;
+  const setSize = (size: number) =>
+    onChange({ ...value, size: Math.min(DOTS_MAX_SIZE, Math.max(DOTS_MIN_SIZE, size)) });
+  return (
+    <View className="gap-2">
+      <Text accessibilityRole="header" className="px-2 font-bold text-muted">
+        Board
+      </Text>
+      <Segmented
+        accessibilityLabel="Board size"
+        options={[
+          ...DOTS_SIZES.map((size) => ({ id: String(size), label: `${size}×${size}` })),
+          { id: CUSTOM, label: 'Custom' },
+        ]}
+        value={showCustom ? CUSTOM : String(value.size)}
+        onChange={(id) => {
+          if (id === CUSTOM) {
+            setCustom(true);
+            if (usual) setSize(Math.max(8, value.size));
+            return;
+          }
+          setCustom(false);
+          setSize(Number(id));
+        }}
+      />
+      {showCustom && (
+        <View className="flex-row items-center justify-center gap-4 py-1">
+          <IconButton
+            icon={MinusIcon}
+            label="Smaller board"
+            variant="surface"
+            disabled={value.size <= DOTS_MIN_SIZE}
+            onPress={() => setSize(value.size - 1)}
+          />
+          <Text
+            accessibilityLiveRegion="polite"
+            className="text-center text-xl font-bold text-foreground"
+            style={{ minWidth: 96 }}
+          >
+            {`${value.size}×${value.size}`}
+          </Text>
+          <IconButton
+            icon={PlusIcon}
+            label="Bigger board"
+            variant="surface"
+            disabled={value.size >= DOTS_MAX_SIZE}
+            onPress={() => setSize(value.size + 1)}
+          />
+        </View>
+      )}
+      <Text className="px-2 text-sm text-muted">
+        {showCustom
+          ? `Boxes per side, ${DOTS_MIN_SIZE} to ${DOTS_MAX_SIZE}. Big boards take a long time.`
+          : 'Boxes per side. Bigger boards take longer.'}
+      </Text>
+      <Text accessibilityRole="header" className="mt-2 px-2 font-bold text-muted">
+        Starting walls
+      </Text>
+      <Segmented
+        accessibilityLabel="Starting walls"
+        options={DOTS_WALLS.map((walls) => ({ id: walls, label: DOTS_WALL_NAMES[walls] }))}
+        value={value.walls}
+        onChange={(walls) => onChange({ ...value, walls })}
+      />
+      <Text className="px-2 text-sm text-muted">
+        Short chains of lines drawn before the game starts. They belong to nobody and never give a
+        box away, but they turn the board into corridors.
+      </Text>
+    </View>
+  );
+}
+
 /** The game's own options (shared with the invitation screen). */
 export function TurnSettingsEditor({
   rules,
@@ -88,19 +182,27 @@ export function TurnSettingsEditor({
   onChange: (settings: unknown) => void;
 }) {
   if (rules.id === 'dots-and-boxes') {
-    const value = settings as DotsSettings;
+    return <DotsSettingsEditor value={settings as DotsSettings} onChange={onChange} />;
+  }
+  if (rules.id === 'tic-tac-toe') {
+    const value = settings as TicTacToeSettings;
     return (
       <View className="gap-2">
         <Text accessibilityRole="header" className="px-2 font-bold text-muted">
-          Board
+          Rounds
         </Text>
         <Segmented
-          accessibilityLabel="Board size"
-          options={DOTS_SIZES.map((size) => ({ id: String(size), label: `${size}×${size}` }))}
-          value={String(value.size)}
-          onChange={(size) => onChange({ ...value, size: Number(size) })}
+          accessibilityLabel="Rounds in the match"
+          options={TIC_TAC_TOE_ROUNDS.map((rounds) => ({
+            id: String(rounds),
+            label: String(rounds),
+          }))}
+          value={String(value.rounds)}
+          onChange={(rounds) => onChange({ ...value, rounds: Number(rounds) })}
         />
-        <Text className="px-2 text-sm text-muted">Boxes per side. Bigger boards take longer.</Text>
+        <Text className="px-2 text-sm text-muted">
+          You take turns to start a round. Whoever wins the most rounds wins the match.
+        </Text>
       </View>
     );
   }

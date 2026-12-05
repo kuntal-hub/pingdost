@@ -14,7 +14,15 @@
 // - Moves, skips and dice rolls carry the resulting state's hash, so a desync shows.
 import { bytesToUuid } from '@pingdost/protocol';
 
-import { firstSeat, isNextReveal, rollDie, sameBytes, stateHash, type Sha256 } from './fair-dice';
+import {
+  firstSeat,
+  isNextReveal,
+  layoutSeed,
+  rollDie,
+  sameBytes,
+  stateHash,
+  type Sha256,
+} from './fair-dice';
 import {
   AWAY_MS,
   decodeGameEvents,
@@ -254,7 +262,16 @@ export function foldTurnGame<S extends TurnCore, M, Settings>(
         startSalt: start.game.event.value.salt,
         host: hostSeat,
       })
-    : rules.setup(seats.length, game.settings, first);
+    : rules.setup(
+        seats.length,
+        game.settings,
+        first,
+        layoutSeed(
+          sha256,
+          gameIdBytes,
+          seats.map((s) => s.salt),
+        ),
+      );
   game.initial = state;
   game.since = start.receivedAt;
 

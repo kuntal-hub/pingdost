@@ -87,15 +87,22 @@ message LudoSettings {
   bool stop_at_first_winner = 3;
 }
 
-// Classic 3 by 3; no options yet. Who plays first comes from the seats' salts; they play X.
-message TicTacToeSettings {}
+// Classic 3 by 3. Who plays first comes from the seats' salts; they play X for the whole match.
+message TicTacToeSettings {
+  // Rounds in the match: 3, 5, 7 or 9 (0: one game, as before rounds existed). The players
+  // take turns to start a round; whoever wins the most rounds wins the match.
+  uint32 rounds = 1;
+}
 
 // Classic 7 columns by 6 rows; no options yet. Who drops first comes from the seats' salts.
 message ConnectFourSettings {}
 
 message DotsSettings {
-  // Boxes per side, 3 to 6 (0: 4).
+  // Boxes per side, 2 to 25 (0: 4).
   uint32 size = 1;
+  // Lines drawn before the first move, in short chains that never give a box away: 0 none,
+  // 1 some, 2 lots. Every device draws the same ones from the seats' salts.
+  uint32 walls = 2;
 }
 
 // Defaults are the classic rules: one roll a turn, and an exact roll to reach 100 (a roll
@@ -173,6 +180,8 @@ message GameMove {
 message TicTacToeMove {
   // 0 to 8, row by row from the top left.
   uint32 cell = 1;
+  // Clears a finished round's board and starts the next one (`cell` is then unused).
+  bool next_round = 2;
 }
 
 message ConnectFourMove {

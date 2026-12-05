@@ -137,6 +137,11 @@ interface DiceProps {
   duration: number;
   /** Dimmed: another player's last roll. */
   idle?: boolean;
+  /**
+   * `value` is the game's latest roll. Only then does the die land with a bounce: a turn that
+   * passes to a player shows their old number still, so the die moves only when they roll.
+   */
+  fresh?: boolean;
 }
 
 export function Dice({
@@ -150,6 +155,7 @@ export function Dice({
   moves,
   duration,
   idle = false,
+  fresh = true,
 }: DiceProps) {
   // No pips while rolling: the result shows only when the die has landed.
   const pips: readonly (readonly [number, number])[] = rolling ? [] : PIPS[value ?? 6]!;
@@ -160,7 +166,7 @@ export function Dice({
       ? 'tumble'
       : ready
         ? 'beckon'
-        : value !== null && !idle
+        : value !== null && !idle && fresh
           ? 'settle'
           : 'still';
 

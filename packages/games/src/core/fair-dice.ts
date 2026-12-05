@@ -15,6 +15,7 @@ const CHAIN = encoder.encode('pingdost/game/chain/v1');
 const ROLL = encoder.encode('pingdost/game/roll/v1');
 const STATE = encoder.encode('pingdost/game/state/v1');
 const FIRST = encoder.encode('pingdost/game/first/v1');
+const LAYOUT = encoder.encode('pingdost/game/layout/v1');
 
 function concat(...parts: Uint8Array[]): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -96,6 +97,19 @@ export function firstSeat(
 ): number {
   const hash = sha256(concat(FIRST, gameId, ...salts));
   return ((hash[0]! << 8) | hash[1]!) % salts.length;
+}
+
+/**
+ * A 32-bit seed for a game's starting layout (Dots and Boxes' walls), drawn like `firstSeat`
+ * from every seat's salt, so no single player picks it.
+ */
+export function layoutSeed(
+  sha256: Sha256,
+  gameId: Uint8Array,
+  salts: readonly Uint8Array[],
+): number {
+  const hash = sha256(concat(LAYOUT, gameId, ...salts));
+  return ((hash[0]! << 24) | (hash[1]! << 16) | (hash[2]! << 8) | hash[3]!) >>> 0;
 }
 
 /** The first 8 bytes of a game state's hash: carried by moves and skips to catch a desync. */

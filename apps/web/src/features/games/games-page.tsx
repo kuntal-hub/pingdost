@@ -20,7 +20,7 @@ import {
 } from '@pingdost/games';
 
 import { FriendGames, FriendsOnline } from './friend-games';
-import { GAME_ICONS } from './game-icons';
+import { GameLogo } from './game-logo';
 import { useGames } from './store';
 
 function players(entry: CatalogEntry): string {
@@ -31,12 +31,9 @@ function players(entry: CatalogEntry): string {
 
 function ContinueCard({ game, detail, to }: { game: GameId; detail: string; to: string }) {
   const entry = catalogEntry(game);
-  const Glyph = GAME_ICONS[entry.icon];
   return (
     <section className="pd-card flex flex-wrap items-center gap-4 rounded-2xl p-4">
-      <span className="flex size-12 items-center justify-center rounded-xl bg-raised text-accent">
-        <Glyph aria-hidden size={26} />
-      </span>
+      <GameLogo logo={entry.icon} size={48} />
       <div className="min-w-0 flex-1">
         <h2 className="font-bold">{entry.name} in progress</h2>
         <p className="text-sm text-muted">{detail}</p>
@@ -88,13 +85,10 @@ function ContinueCards() {
 }
 
 function GameCard({ entry }: { entry: CatalogEntry }) {
-  const Glyph = GAME_ICONS[entry.icon];
   return (
     <section className="pd-card flex flex-col gap-3 rounded-2xl p-4">
       <div className="flex items-center gap-3">
-        <span className="flex size-14 items-center justify-center rounded-xl bg-raised text-accent">
-          <Glyph aria-hidden size={30} />
-        </span>
+        <GameLogo logo={entry.icon} size={60} />
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-xl font-extrabold">{entry.name}</h2>
           <p className="text-sm text-muted">{entry.tagline}</p>
@@ -179,13 +173,12 @@ export function GamesPage() {
           <h2 className="font-bold text-muted">Coming soon</h2>
           <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {soon.map((entry) => {
-              const Glyph = GAME_ICONS[entry.icon];
               return (
                 <li
                   key={entry.id}
                   className="flex flex-col items-center gap-1 rounded-xl bg-raised px-2 py-3 text-muted"
                 >
-                  <Glyph aria-hidden size={24} />
+                  <GameLogo logo={entry.icon} size={32} className="shrink-0 opacity-60" />
                   <span className="truncate text-xs font-semibold">{entry.name}</span>
                 </li>
               );

@@ -3,7 +3,8 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { DicesIcon, GAME_ICONS, Icon } from '@/components/icon';
+import { GameLogo } from '@/components/game-logo';
+import { DicesIcon, Icon } from '@/components/icon';
 import { Tap } from '@/components/tap';
 import { Text } from '@/components/text';
 import { useGameSummary } from '@/games/network';
@@ -26,7 +27,6 @@ export function GameCard({
   );
   if (!card) return null;
   const title = gameTypeLabel(card.type);
-  const icon = isPlayableGameType(card.type) ? GAME_ICONS[catalogEntry(card.type).icon] : DicesIcon;
   const action =
     summary?.state === 'invite'
       ? 'Join'
@@ -44,13 +44,17 @@ export function GameCard({
     });
   return (
     <View className="min-w-[220px] flex-row items-center gap-3 py-1">
-      <View
-        className={`h-11 w-11 items-center justify-center rounded-xl ${
-          outgoing ? 'bg-on-primary/15' : 'bg-raised'
-        }`}
-      >
-        <Icon icon={icon} size={24} color={outgoing ? 'on-primary' : 'accent'} />
-      </View>
+      {isPlayableGameType(card.type) ? (
+        <GameLogo logo={catalogEntry(card.type).icon} size={44} />
+      ) : (
+        <View
+          className={`h-11 w-11 items-center justify-center rounded-xl ${
+            outgoing ? 'bg-on-primary/15' : 'bg-raised'
+          }`}
+        >
+          <Icon icon={DicesIcon} size={24} color={outgoing ? 'on-primary' : 'accent'} />
+        </View>
+      )}
       <View className="min-w-0 flex-1">
         <Text className={`text-base font-bold ${outgoing ? 'text-on-primary' : 'text-foreground'}`}>
           {title}

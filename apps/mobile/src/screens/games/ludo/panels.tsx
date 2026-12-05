@@ -165,6 +165,7 @@ export function PlayerPanel({
         moves={moves}
         duration={rollMs}
         idle={!active}
+        fresh={view.lastRoll?.seat === seat}
       />
     </View>
   );
