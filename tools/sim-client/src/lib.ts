@@ -2,6 +2,8 @@
 export { echoPlatform, simCalls } from './calls';
 export type { SimCallsOptions } from './calls';
 export { SimClient } from './client';
+export { simDirect, weriftDirectPlatform } from './direct';
+export type { SimDirect, SimDirectOptions } from './direct';
 export type { Endpoints, SimClientOptions } from './client';
 export { capturingSocket, containsMarker } from './frames';
 export { simGames } from './games';

@@ -168,6 +168,18 @@ export interface CryptoProvider {
 
   /** Attachments (Phase 14): a 32-byte random key and a 19-byte random nonce prefix per file. */
   createAttachmentEncryptor(key: Uint8Array, noncePrefix: Uint8Array): AttachmentEncryptor;
+  /**
+   * Encrypts chunk `index` alone (ADR 0056): the same bytes the encryptor gives for that index,
+   * so a sender re-creates chunks from the original file. Check `sha256` against the committed
+   * chunk hash before sending: a changed plaintext must never leave under the same nonce.
+   */
+  encryptAttachmentChunk(
+    key: Uint8Array,
+    noncePrefix: Uint8Array,
+    index: number,
+    last: boolean,
+    plaintext: Uint8Array,
+  ): { ciphertext: Uint8Array; sha256: Uint8Array };
   /** Decrypts chunk `index` alone; `last` exactly for the final chunk. Throws if it fails. */
   decryptAttachmentChunk(
     key: Uint8Array,

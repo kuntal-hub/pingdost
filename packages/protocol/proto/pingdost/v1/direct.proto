@@ -1,0 +1,61 @@
+// PingDost wire protocol v1: frames on a direct file pipe (ADR 0056).
+//
+// A pipe is a WebRTC data channel (bound to the two devices by the DTLS fingerprints in the
+// Olm-carried SDP) or a Wi-Fi Direct TCP socket (bound by `DirectHello.token`, sent inside
+// Olm). The receiver pulls: it asks with `want`, the source sends the chunk-hash list, then
+// the STREAM ciphertext chunks in order. Chunks are already end-to-end encrypted.
+syntax = "proto3";
+
+package pingdost.v1;
+
+message DirectFrame {
+  oneof frame {
+    DirectHello hello = 1;
+    DirectWant want = 2;
+    DirectHashes hashes = 3;
+    DirectChunk chunk = 4;
+    DirectDone done = 5;
+    DirectStop stop = 6;
+  }
+}
+
+// Receiver → source, first on a Wi-Fi Direct socket: the token from the NEARBY_OFFER.
+message DirectHello {
+  bytes token = 1;
+}
+
+// Receiver → source: send this attachment's hash list, then its chunks from `from_index` on.
+message DirectWant {
+  bytes attachment_id = 1;
+  uint32 from_index = 2;
+}
+
+// Source → receiver: per-chunk ciphertext SHA-256s starting at `first_index`, concatenated
+// (32 bytes each, at most 1,000 per frame). The receiver checks the whole list against the
+// manifest's `chunk_hash_list_sha256` before it trusts any chunk.
+message DirectHashes {
+  uint32 first_index = 1;
+  bytes sha256s = 2;
+  // The last part of the list.
+  bool last = 3;
+}
+
+// Source → receiver: part of one STREAM ciphertext chunk, `data` starting at byte `offset` of
+// chunk `index` (at most 32,776 bytes: a 65,552-byte chunk is two parts). Parts come in order;
+// the receiver checks the chunk's hash once it is whole. Every frame stays under the 64 KiB
+// SCTP message size that any data channel accepts.
+message DirectChunk {
+  uint32 index = 1;
+  bytes data = 2;
+  uint32 offset = 3;
+}
+
+// Receiver → source: the whole file is here and verified.
+message DirectDone {
+  bytes attachment_id = 1;
+}
+
+// Either side: the transfer stops (`reason` as in FileTransferSignal.Reason).
+message DirectStop {
+  uint32 reason = 1;
+}

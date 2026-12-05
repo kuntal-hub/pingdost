@@ -51,6 +51,8 @@ message Content {
     // A game event (ADR 0049, Phase 42); 16 because 15 is the padding. Older apps see an
     // unknown body.
     Game game = 16;
+    // Direct file transfer signaling (ADR 0056), ephemeral only.
+    FileTransferSignal file_transfer = 17;
   }
 
   // Zero bytes that pad the encoded Content to a size bucket (codec padding policy).
@@ -131,6 +133,11 @@ message AttachmentManifest {
   // (ADR 0027). The recipient sends its delivery receipt only once the whole file is
   // assembled and verified (REQ §19.3).
   bool mesh = 18;
+  // The file is not staged: each recipient device pulls it from `source_device_id` over a
+  // direct pipe (WebRTC data channel or Wi-Fi Direct; ADR 0056). Never set with `mesh`.
+  bool direct = 19;
+  // Direct files: the sending device that serves it (16 bytes).
+  bytes source_device_id = 20;
 }
 
 // Group membership and info changes, E2EE so the server stores no group name or avatar.
@@ -450,6 +457,73 @@ message CallSignal {
   uint32 mode_request_id = 15;
   // MEDIA_STATE: the sender's video is its screen (or one app), not its camera.
   bool screen_sharing = 16;
+}
+
+// Direct file transfer signaling (ADR 0056), relayed only as an EPHEMERAL packet over Olm
+// between the requesting device and the file's source device (or over a proved nearby link):
+// the server stores none of it. The requester pulls; only the source answers.
+message FileTransferSignal {
+  enum Type {
+    TYPE_UNSPECIFIED = 0;
+    // Requester → source: pull this attachment, with the requester's SDP offer.
+    TYPE_REQUEST = 1;
+    // Source → requester: accepted, with the SDP answer.
+    TYPE_ANSWER = 2;
+    // Either side: ICE candidates.
+    TYPE_ICE = 3;
+    // Source → requester: not served now (`reason`, `retry_after_ms` for BUSY).
+    TYPE_REFUSE = 4;
+    // Either side: the transfer is over (finished, cancelled or failed).
+    TYPE_CLOSE = 5;
+    // Source → requester over a nearby link: join this Wi-Fi Direct group and pull there.
+    TYPE_NEARBY_OFFER = 6;
+  }
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    // The source has no such file (any more).
+    REASON_NOT_FOUND = 1;
+    // The sender stopped sharing it, or the offer expired.
+    REASON_STOPPED = 2;
+    // The original file changed or moved, so the committed chunks can't be made again.
+    REASON_FILE_CHANGED = 3;
+    // The source is serving its limit of transfers; try again after `retry_after_ms`.
+    REASON_BUSY = 4;
+    // The requesting device may not have this file.
+    REASON_NOT_ALLOWED = 5;
+    // A relayed (TURN) pull of a file of 100 MB or more.
+    REASON_TOO_BIG_FOR_RELAY = 6;
+    // CLOSE: the requester cancelled.
+    REASON_CANCELLED = 7;
+    // CLOSE: no connection could be made, or it was lost for good.
+    REASON_FAILED = 8;
+  }
+
+  // UUIDv7, 16 bytes: one pull attempt.
+  bytes transfer_id = 1;
+  Type type = 2;
+  // The attachment's message, its conversation, and the attachment (16 bytes each).
+  bytes message_id = 3;
+  bytes conversation_id = 4;
+  bytes attachment_id = 5;
+  // The pulling device and the serving device (16 bytes each); receivers drop a signal whose
+  // pair is not the envelope's sender and this device.
+  bytes requester_device_id = 6;
+  bytes source_device_id = 7;
+  // REQUEST and ANSWER.
+  string sdp = 8;
+  // ICE: RTCIceCandidateInit JSON strings, in the order gathered.
+  repeated string ice_candidates = 9;
+  // REFUSE and CLOSE.
+  Reason reason = 10;
+  // REFUSE BUSY.
+  uint32 retry_after_ms = 11;
+  // NEARBY_OFFER: the Wi-Fi Direct group, its passphrase, the source's TCP port, and the token
+  // the first frame on the socket must carry (32 random bytes).
+  string network_name = 12;
+  string passphrase = 13;
+  uint32 port = 14;
+  bytes token = 15;
 }
 
 // Asks the peer device to start a new Olm session, e.g. after an undecryptable message.

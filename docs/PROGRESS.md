@@ -17,6 +17,43 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-05 — Phase 49: Direct files A: protocol, transfer engine, sim clients — ✅ done
+**Done:** the user's request: share files of any size with no server storage, nearby and online (CHANGES 2026-12-05, ADR 0056; phases 49–52 planned with the user's choices).
+- Rust `attachment_encrypt_chunk` (STREAM by index). WASM and native bindings regenerated. `encryptAttachmentChunk` added to `CryptoProvider`.
+- Protocol: `AttachmentManifest.direct`/`source_device_id`, `Content.file_transfer` (`FileTransferSignal`), `direct.proto` `DirectFrame`.
+- Attachments: direct manifests (64 GiB cap).
+- Engine (`files.ts`): `sendFileSignal`/`onFileSignal` with authorization, `directRecipients`, `mayShareFile`. A direct manifest is sent unheld.
+- New `packages/file-transfer`:
+  - the pull protocol (`serveFile`/`fetchFile`), and sources: vault ciphertext, or the original re-encrypted on demand, which stops as `file_changed` when the file changed;
+  - `chooseRoute` and the relay rule;
+  - `DirectTransfers`: signals, WebRTC, 3 uploads at once plus BUSY, three resumes, a 20 s connection limit then `no_route`, progress with speed, cancel, Stop sharing, Force relay;
+  - fakes in `/testing`.
+- Sim client `simDirect` (werift data channels); `sim-client peer` gets `!direct [MB]` and `--direct false`.
+- Server test `direct-files.int.test.ts`.
+
+**Deviations / decisions** (all in ADR 0056 and the phase 49 Outcome):
+- A chunk travels as two frames, because werift caps messages at 64 KiB.
+- The server relays non-RING ephemeral envelopes between group co-members (`delivery/service.ts`). Groups needed it.
+- Force relay covers serving: with it on, big files are refused.
+- Fixed a crypto binding bug: a Node `Buffer` view passed its whole backing store to Rust.
+
+**Verification results:**
+- Unit:
+  - file-transfer: 23 pass;
+  - protocol: 139; crypto: 25; message-engine: 159; attachments: 23 alone;
+  - `cargo test --workspace` passes; clippy is clean for host, wasm32 and aarch64-linux-android; `cargo fmt` applied.
+- Workspace:
+  - `pnpm typecheck` 23/23 and `pnpm lint` clean; Prettier clean.
+  - `pnpm test` has two failures under the parallel load, both existing timing tests that pass alone: games "walled 25 by 25 board quickly", 6 s against 1 s alone; attachments mesh "cuts the ciphertext", 5.05 s against a 5 s limit, same speed before and after this phase.
+- Integration: `pnpm test:int` passes, 211 tests with 2 existing skips. `direct-files` 5/5 includes coturn. The 150 MB run (`PINGDOST_SLOW=1`) took 60.6 s (2.4 MiB/s, werift).
+- Not run: anything on a phone or in a browser (Phases 50 and 51).
+
+**Known issues / tech debt:**
+- **The phone's installed dev build no longer matches the regenerated native crypto bindings.** It needs a new build before running this JS (Phase 50's first step; EAS quota or local Gradle: ask the user).
+- Not covered by integration tests: resume after a cut (unit only), the Redis budget for file signals, a removed group member.
+
+**Next:** Phase 50 (Android: data channels on react-native-webrtc, send and receive UI, Transfers screen, foreground service). Read its "From Phase 49" section first.
+
 ## 2026-12-02 — Phase 48: Games H: 29 (Twenty-Nine) — 🔄 browser run done, phone run open
 **Done:**
 - Away rule (the user's, before this session's phase work; CHANGES 2026-12-02, ADR 0049 amendment): with friends, a player the game waits for who has been away 15 minutes is out (`GameSkip.away`); replaces "three missed turns". Committed with the card tables and 29 code in `fa38d62`.

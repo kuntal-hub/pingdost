@@ -81,6 +81,40 @@ export function attachmentDecryptChunk(
 }
 
 /**
+ * Encrypts chunk `index` on its own (ADR 0056): the same STREAM chunk `AttachmentEncryptor`
+ * gives for that index, so a sender can re-create any chunk from the original file without
+ * keeping a ciphertext copy. The caller must check the result against the chunk hash it
+ * committed to before sending it: a changed plaintext under the same nonce must never leave.
+ */
+export function attachmentEncryptChunk(
+  key: ArrayBuffer,
+  noncePrefix: ArrayBuffer,
+  index: number,
+  last: boolean,
+  plaintext: ArrayBuffer,
+): EncryptedChunk /*throws*/ {
+  const __rb: Uint8Array = uniffiCaller.rustCallWithError(
+    /*liftError:*/ FfiConverterTypeCryptoError.lift.bind(FfiConverterTypeCryptoError),
+    /*caller:*/ (callStatus) => {
+      return nativeModule().uniffi_pingdost_crypto_fn_func_attachment_encrypt_chunk(
+        FfiConverterArrayBuffer.lower(key, nativeModule().rustbuffer_alloc),
+        FfiConverterArrayBuffer.lower(noncePrefix, nativeModule().rustbuffer_alloc),
+        FfiConverterUInt32.lower(index, nativeModule().rustbuffer_alloc),
+        FfiConverterBool.lower(last, nativeModule().rustbuffer_alloc),
+        FfiConverterArrayBuffer.lower(plaintext, nativeModule().rustbuffer_alloc),
+        callStatus,
+      );
+    },
+    /*liftString:*/ FfiConverterString.lift.bind(FfiConverterString),
+  );
+  try {
+    return FfiConverterTypeEncryptedChunk.lift(__rb);
+  } finally {
+    nativeModule().rustbuffer_free(__rb);
+  }
+}
+
+/**
  * Argon2id (version 0x13) of `secret` with `salt`; 32 bytes out.
  */
 export function backupDeriveKey(
@@ -2569,6 +2603,11 @@ function uniffiEnsureInitialized() {
   if (nativeModule().uniffi_pingdost_crypto_checksum_func_attachment_decrypt_chunk() !== 41938) {
     throw new UniffiInternalError.ApiChecksumMismatch(
       'uniffi_pingdost_crypto_checksum_func_attachment_decrypt_chunk',
+    );
+  }
+  if (nativeModule().uniffi_pingdost_crypto_checksum_func_attachment_encrypt_chunk() !== 43054) {
+    throw new UniffiInternalError.ApiChecksumMismatch(
+      'uniffi_pingdost_crypto_checksum_func_attachment_encrypt_chunk',
     );
   }
   if (nativeModule().uniffi_pingdost_crypto_checksum_func_backup_derive_key() !== 17640) {

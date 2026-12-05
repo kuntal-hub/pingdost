@@ -16,6 +16,7 @@ import {
   CHUNK_SIZE,
   chunkCountFor,
   ciphertextSizeFor,
+  DIRECT_FILE_MAX_BYTES,
   KEY_BYTES,
   NONCE_PREFIX_BYTES,
   SCHEME,
@@ -56,6 +57,11 @@ export interface CheckedManifest extends MediaDetails {
   caption: string;
   /** The file comes over the nearby mesh, not the server (ADR 0027). */
   mesh: boolean;
+  /**
+   * Direct files (ADR 0056): not staged; each recipient device pulls it from this sending
+   * device. Undefined for staged and mesh files.
+   */
+  sourceDeviceId: string | undefined;
 }
 
 /** Longest caption: like a text message. */
@@ -82,7 +88,12 @@ export function buildManifest(fields: {
   media?: Partial<MediaDetails>;
   /** Sent over the nearby mesh in chunks, with no staged upload (ADR 0027). */
   mesh?: boolean;
+  /** Served from this device, with no staged upload (ADR 0056). Never with `mesh`. */
+  sourceDeviceId?: string;
 }): AttachmentManifest {
+  if (fields.mesh && fields.sourceDeviceId) {
+    throw new AttachmentError('invalid', 'a file is either direct or over the mesh');
+  }
   const { encrypted, media } = fields;
   const fileName = safeFileName(fields.fileName);
   const dimension = (value: number | undefined) =>
@@ -109,6 +120,9 @@ export function buildManifest(fields: {
         : 0,
     waveform: media?.waveform?.subarray(0, WAVEFORM_MAX) ?? new Uint8Array(0),
     mesh: fields.mesh ?? false,
+    ...(fields.sourceDeviceId
+      ? { direct: true, sourceDeviceId: uuidToBytes(fields.sourceDeviceId) }
+      : {}),
   });
 }
 
@@ -131,8 +145,19 @@ export function readManifest(
   if (manifest.key.length !== KEY_BYTES) fail('key');
   if (manifest.noncePrefix.length !== NONCE_PREFIX_BYTES) fail('nonce prefix');
   if (manifest.chunkSize !== CHUNK_SIZE) fail('chunk size');
+  let sourceDeviceId: string | undefined;
+  if (manifest.direct) {
+    if (manifest.mesh) fail('both direct and mesh');
+    try {
+      sourceDeviceId = bytesToUuid(manifest.sourceDeviceId);
+    } catch {
+      fail('source device');
+    }
+  }
+  // Direct files have no staging limit (ADR 0056); their thumbnails still do.
+  const limit = sourceDeviceId && !nested ? Math.max(maxBytes, DIRECT_FILE_MAX_BYTES) : maxBytes;
   const plaintextSize = Number(manifest.plaintextSize);
-  if (!Number.isSafeInteger(plaintextSize) || plaintextSize > maxBytes) fail('size');
+  if (!Number.isSafeInteger(plaintextSize) || plaintextSize > limit) fail('size');
   if (manifest.chunkCount !== chunkCountFor(plaintextSize)) fail('chunk count');
   if (!/^[a-z]+\/[a-z0-9.+-]+$/.test(manifest.mimeType) || manifest.mimeType.length > 127) {
     fail('MIME type');
@@ -162,5 +187,6 @@ export function readManifest(
     durationMs: manifest.durationMs,
     waveform: manifest.waveform,
     mesh: manifest.mesh,
+    sourceDeviceId,
   };
 }

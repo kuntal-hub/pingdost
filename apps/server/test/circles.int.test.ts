@@ -381,6 +381,15 @@ describe('what a stranger cannot do', () => {
         bobSocket.send({ body: { case: 'ephemeral', value: { packet: ring.packet } } }),
       ),
     ).toMatchObject({ case: 'error', value: { code: 'NOT_IN_CIRCLE' } });
+    // Other ephemeral signals do pass (a group's direct files, ADR 0056); the apps drop call
+    // signals from outside the circle.
+    const fileSignal = envelopePacket(server, bob.deviceId, carol.deviceId, {
+      kind: PacketKind.EPHEMERAL,
+    });
+    bobSocket.send({ body: { case: 'ephemeral', value: { packet: fileSignal.packet } } });
+    expect((await carolSocket.next('ephemeral')).packet?.packetId).toEqual(
+      fileSignal.packet.packetId,
+    );
     const other = await call(bob, 'POST', '/v1/groups', {
       groupId: uuidv7(),
       memberUserIds: [carol.userId],

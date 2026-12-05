@@ -142,6 +142,38 @@ impl AttachmentEncryptor {
     }
 }
 
+/// Encrypts chunk `index` on its own (ADR 0056): the same STREAM chunk `AttachmentEncryptor`
+/// gives for that index, so a sender can re-create any chunk from the original file without
+/// keeping a ciphertext copy. The caller must check the result against the chunk hash it
+/// committed to before sending it: a changed plaintext under the same nonce must never leave.
+#[uniffi::export]
+pub fn attachment_encrypt_chunk(
+    key: Vec<u8>,
+    nonce_prefix: Vec<u8>,
+    index: u32,
+    last: bool,
+    plaintext: Vec<u8>,
+) -> Result<EncryptedChunk, CryptoError> {
+    if plaintext.len() > CHUNK_SIZE || (!last && plaintext.len() != CHUNK_SIZE) {
+        return Err(CryptoError::InvalidArgument(
+            "chunks are 64 KiB, except the last",
+        ));
+    }
+    if index == u32::MAX {
+        return Err(CryptoError::InvalidArgument("too many chunks"));
+    }
+    let stream = stream(&key, &nonce_prefix)?;
+    let mut buffer = plaintext;
+    stream
+        .encrypt_in_place(index, last, b"", &mut buffer)
+        .map_err(|_| CryptoError::Encryption("attachment chunk"))?;
+    let sha256 = Sha256::digest(&buffer).to_vec();
+    Ok(EncryptedChunk {
+        ciphertext: buffer,
+        sha256,
+    })
+}
+
 /// Decrypts chunk `index` on its own; `last` must be set exactly for the final chunk.
 #[uniffi::export]
 pub fn attachment_decrypt_chunk(
@@ -306,6 +338,39 @@ mod tests {
         encryptor.encrypt_chunk(vec![0; 10], true).unwrap();
         assert!(encryptor.encrypt_chunk(vec![0; 10], true).is_err());
         assert_eq!(encryptor.finish().unwrap().chunk_count, 1);
+    }
+
+    #[test]
+    fn encrypts_any_chunk_by_index_like_the_stream() {
+        let plaintext: Vec<u8> = (0..CHUNK_SIZE * 3 + 77).map(|i| (i % 241) as u8).collect();
+        let (chunks, _) = encrypt(&plaintext);
+        let parts: Vec<&[u8]> = plaintext.chunks(CHUNK_SIZE).collect();
+        for index in [3usize, 0, 2, 1] {
+            let one = attachment_encrypt_chunk(
+                KEY.to_vec(),
+                PREFIX.to_vec(),
+                index as u32,
+                index == 3,
+                parts[index].to_vec(),
+            )
+            .unwrap();
+            assert_eq!(one.ciphertext, chunks[index], "chunk {index}");
+            assert_eq!(one.sha256, sha256(chunks[index].clone()));
+        }
+        let encrypt_at = |index: u32, last: bool, data: Vec<u8>| {
+            attachment_encrypt_chunk(KEY.to_vec(), PREFIX.to_vec(), index, last, data)
+        };
+        // The last flag changes the ciphertext; sizes are checked as in the stream.
+        assert_ne!(
+            encrypt_at(3, false, vec![0; CHUNK_SIZE])
+                .unwrap()
+                .ciphertext,
+            encrypt_at(3, true, vec![0; CHUNK_SIZE]).unwrap().ciphertext
+        );
+        assert!(encrypt_at(0, false, vec![0; 10]).is_err());
+        assert!(encrypt_at(0, true, vec![0; CHUNK_SIZE + 1]).is_err());
+        assert!(encrypt_at(u32::MAX, true, vec![]).is_err());
+        assert!(attachment_encrypt_chunk(vec![1; 31], PREFIX.to_vec(), 0, true, vec![]).is_err());
     }
 
     #[test]

@@ -10,6 +10,12 @@ export const NONCE_PREFIX_BYTES = 19;
 export const SHA256_BYTES = 32;
 
 /**
+ * Direct files (ADR 0056) have no staging limit; this technical cap keeps sizes, chunk counts
+ * and the hash list (32 bytes per chunk, 32 MiB here) within what every client handles.
+ */
+export const DIRECT_FILE_MAX_BYTES = 64 * 1_073_741_824;
+
+/**
  * Encryption chunks per upload part. The server picks per store: about 1 MiB on `fs`, so a
  * resumed upload repeats little; at least 5 MiB on S3, which refuses smaller multipart parts.
  */

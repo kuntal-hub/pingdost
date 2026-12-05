@@ -174,6 +174,32 @@ export const attachmentScenarios: Scenario[] = [
       );
     },
   },
+  {
+    id: 'attachment-encrypt-by-index',
+    title: 'Encrypting one chunk by its index gives the stream encryptor’s chunk (ADR 0056)',
+    run: (provider) => {
+      const key = crypto.getRandomValues(new Uint8Array(32));
+      const prefix = crypto.getRandomValues(new Uint8Array(19));
+      const data = attachmentVectorPlaintext(ATTACHMENT_CHUNK_SIZE * 3 + 5);
+      const { chunks } = encryptAll(provider, key, prefix, data);
+      const parts = plaintextChunks(data);
+      for (const index of [3, 1, 0, 2]) {
+        const one = provider.encryptAttachmentChunk(
+          key,
+          prefix,
+          index,
+          index === parts.length - 1,
+          parts[index]!,
+        );
+        checkEqual(toBase64(one.ciphertext), toBase64(chunks[index]!.ciphertext), `chunk ${index}`);
+        checkEqual(toBase64(one.sha256), toBase64(chunks[index]!.sha256), `hash ${index}`);
+      }
+      checkThrows(
+        () => provider.encryptAttachmentChunk(key, prefix, 0, false, new Uint8Array(10)),
+        'a short chunk that is not the last',
+      );
+    },
+  },
 ];
 
 export function createAttachmentVectors(provider: CryptoProvider): AttachmentVectors {

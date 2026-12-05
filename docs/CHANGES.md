@@ -4,6 +4,24 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-05 — Direct file transfer: any size with no server storage, and fast nearby sharing over Wi-Fi Direct (ADR 0056)
+The user's request: an easy file-sharing system inside the chat app that also works offline. Nearby phones (two or more) connect over Bluetooth, Wi-Fi or anything else and send files. Online, files of any size (over 100 MB too) go straight between the two people while both are online and connected, with no temporary storage on the server. The user chose each option recommended in the session's discussion (ADR 0056). **⚠ Deviations from REQ §10:**
+1. **Files go direct, not staged, when:**
+   - the file is 100 MB or more (any chat), or
+   - every device of the other people in the chat is online when it is sent.
+   Each device then pulls the file from the sender's device over a WebRTC data channel, signaled like calls (E2EE over Olm, never stored). REQ §10.2's staged upload stays for smaller files to people who are offline. REQ §10.1's 100 MB limit no longer applies to direct files (technical cap 64 GiB).
+   - *Relay:* direct first. If that fails, files under 100 MB go through the TURN relay; bigger ones show "Couldn't connect directly" with a Retry button.
+   - *Delivery:* the message reaches every device as usual. Small files download by themselves (by the existing preferences), 100 MB and up on tap. The sender's app must be open while someone downloads; a running transfer continues with the screen off.
+   - *Groups:* direct files reach at most 16 recipient devices; the sender serves 3 downloads at a time.
+   - *Sender's copy:* none over 100 MB. Chunks are encrypted on demand from the original file. If it is moved, deleted or edited first, downloads fail ("The file changed or was moved"). The sender's offer lasts 7 days or until everyone has the file or the sender taps Stop sharing.
+   - *Affects:* new Phases 49 (protocol, `@pingdost/file-transfer`, engine, sim clients, Rust by-index encryption), 50 (Android), 51 (web).
+2. **Nearby sharing over Wi-Fi Direct** (contacts only, started from the chat). Bluetooth finds the contact and carries the Wi-Fi Direct group name and password inside E2EE. The sender's phone is the group owner, so several receivers join at once. Bytes go over Wi-Fi at tens of MB/s, with Bluetooth (ADR 0027) as the slow fallback.
+   - With no Internet it's automatic; with the Internet the chat offers "Send nearby (faster, no data)" while the contact is in range.
+   - This replaces ADR 0027's "BLE only" for phones that support it (Android 10+). Groups are included.
+   - *Affects:* new Phase 52 (needs two phones).
+3. **Browsers** get the online path in their first version (Phase 51). On the same Wi-Fi, WebRTC uses the local network by itself; signaling still needs the Internet.
+4. **Old app versions** can't download a direct file (the manifest has new fields); both sides need the update.
+
 ### 2026-12-05 — Games: Ludo's die rolls once, Tic-Tac-Toe matches, bigger Dots and Boxes with walls, colorful game logos
 The user's requests, done as a follow-up to Phases 41–43, not a new phase. No REQ deviation. **Wire change** (`games.proto`, all fields optional with old-compatible zero values): an app without this change folds a new Tic-Tac-Toe match or walled Dots and Boxes game differently, so both sides need the update.
 1. **Ludo: the die moves only when its player rolls.** After a roll that moves nothing (no 6 to leave the yard, a third 6), the solo controller still said `rolling` while the rules had passed the turn, so the *next* player's die tumbled; it then tumbled again on the real roll. The roll is now read as the roller's (as the friends controller already did; the saved state has passed the turn), and a die that becomes active shows its old number still instead of bouncing (`fresh` on both apps' `Dice`).

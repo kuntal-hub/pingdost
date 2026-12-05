@@ -41,6 +41,7 @@ function infoFrom(checked: CheckedManifest): AttachmentInfo {
     ...(checked.durationMs > 0 ? { durationMs: checked.durationMs } : {}),
     ...(checked.waveform.length > 0 ? { waveform: toBase64(checked.waveform) } : {}),
     ...(checked.mesh ? { mesh: true } : {}),
+    ...(checked.sourceDeviceId ? { sourceDeviceId: checked.sourceDeviceId } : {}),
   };
 }
 
@@ -91,6 +92,9 @@ export function manifestFrom(info: AttachmentInfo, caption: string): AttachmentM
     durationMs: info.durationMs ?? 0,
     waveform: info.waveform ? fromBase64(info.waveform) : new Uint8Array(0),
     mesh: info.mesh ?? false,
+    ...(info.sourceDeviceId
+      ? { direct: true, sourceDeviceId: uuidToBytes(info.sourceDeviceId) }
+      : {}),
   });
 }
 

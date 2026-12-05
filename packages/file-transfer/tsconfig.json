@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // TextEncoder and timers, as browsers and React Native provide them.
+    "lib": ["ES2022", "DOM"],
+    // Tests compare bytes with Buffer.
+    "types": ["node"]
+  },
+  "include": ["src", "vitest.config.ts"]
+}

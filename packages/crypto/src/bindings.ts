@@ -24,12 +24,15 @@ export type UniffiBindings = Pick<
   | 'ed25519Verify'
   | 'AttachmentEncryptor'
   | 'attachmentDecryptChunk'
+  | 'attachmentEncryptChunk'
   | 'sha256'
   | 'Sha256Hasher'
   | 'backupDeriveKey'
 >;
 
-const toBuffer = (data: Uint8Array): ArrayBuffer => data.slice().buffer;
+// `Uint8Array.prototype.slice` copies; a Node `Buffer`'s own `slice` is a view of the same
+// memory, whose `.buffer` would hand Rust the whole backing store (a big file, or the pool).
+const toBuffer = (data: Uint8Array): ArrayBuffer => Uint8Array.prototype.slice.call(data).buffer;
 const fromBuffer = (data: ArrayBuffer): Uint8Array => new Uint8Array(data);
 
 export function createBindingsProvider(
@@ -275,6 +278,18 @@ export function createBindingsProvider(
       new AttachmentEncryptor(
         call(() => new bindings.AttachmentEncryptor(toBuffer(key), toBuffer(noncePrefix))),
       ),
+    encryptAttachmentChunk: (key, noncePrefix, index, last, plaintext) => {
+      const chunk = call(() =>
+        bindings.attachmentEncryptChunk(
+          toBuffer(key),
+          toBuffer(noncePrefix),
+          index,
+          last,
+          toBuffer(plaintext),
+        ),
+      );
+      return { ciphertext: fromBuffer(chunk.ciphertext), sha256: fromBuffer(chunk.sha256) };
+    },
     decryptAttachmentChunk: (key, noncePrefix, index, last, ciphertext) =>
       fromBuffer(
         call(() =>

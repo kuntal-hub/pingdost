@@ -173,6 +173,11 @@ export interface AttachmentInfo {
   mesh?: boolean;
   /** Incoming mesh file: assembled and verified, receipts sent. */
   meshConfirmed?: boolean;
+  /**
+   * Direct file (ADR 0056): not staged; each recipient device pulls it from this sending
+   * device over a direct pipe. Receipts are unchanged (they track the message).
+   */
+  sourceDeviceId?: string;
 }
 
 /** One user's reaction to a message; the newest event per user wins (ADR 0014). */

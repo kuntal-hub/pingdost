@@ -54,6 +54,10 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
 | 46 | [Games F: Call Bridge](phases/phase-46-games-call-bridge.md) | 45 | 🔄 |
 | 47 | [Games G: Poker (Texas Hold'em, chips only)](phases/phase-47-games-poker.md) | 45 | 🔄 |
 | 48 | [Games H: 29 (Twenty-Nine), partnerships and hidden trumps](phases/phase-48-games-twenty-nine.md) | 45, 46 | 🔄 |
+| 49 | [Direct files A: protocol, transfer engine, sim clients](phases/phase-49-direct-files-core.md) | 14, 25, 37 | ✅ |
+| 50 | [Direct files B: Android (any size, bubbles, Transfers screen)](phases/phase-50-direct-files-android.md) | 15, 26, 49 | ⬜ |
+| 51 | [Direct files C: web](phases/phase-51-direct-files-web.md) | 18, 25, 49 | ⬜ |
+| 52 | [Nearby sharing over Wi-Fi Direct (two or more phones)](phases/phase-52-nearby-wifi-direct.md) | 22, 24, 50 | ⬜ |
 
 **Order notes**
 - Phases mostly run in number order. Where dependencies allow, some can move:
@@ -65,6 +69,7 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
   - 37 (Circles) is the largest: server, engine, both apps and every integration suite. It must come before 38 and 39;
   - 36 needs 34's keyboard-library decision.
 - 41–47 are the games module (CHANGES 2026-11-21, ADR 0049): 41 builds the shared rules package, Ludo against the computer and the Games tab with no wire change; 42 adds E2EE game events and play with friends in chats. 43–47 add one group of games each on that base, every one with solo play (computer players only when alone) and play with friends, on phone and web. 46 and 47 need 45's dealing decision. 48 (29, the user's request of 2026-11-23) builds on 46's dealer and card table.
+- 49–52 are direct file transfer (CHANGES 2026-12-05, ADR 0056): 49 builds the shared protocol and engine and proves it with sim clients (no UI), 50 and 51 bring it to Android and the web, 52 adds Wi-Fi Direct between nearby phones (needs two phones). 51 can run before 50.
 - REQ §20's Phase 0 spikes are placed just-in-time:
 
   | Spike | Phase |
@@ -96,8 +101,8 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
 | §8.2 | Groups | 13, 17, 37, 38 |
 | §8.3 | Message states | 09, 10, 22, 23 |
 | §9 | Mailbox, retention, migration, monitoring | 08, 20 |
-| §10 | Attachments | 14, 15, 18, 24 |
-| §11 | Nearby + mesh | 21, 22, 23, 24, (30) |
+| §10 | Attachments (⚠ direct files, CHANGES 2026-12-05) | 14, 15, 18, 24, 49, 50, 51 |
+| §11 | Nearby + mesh | 21, 22, 23, 24, 52, (30) |
 | §12 | Calls | 25, 26, 32, 33, (29) |
 | §13 | Web pairing + sync | 16, 17, 18 |
 | §14 | Local storage + controls | 03, 10, 11, 15, 16, 17, 23 |

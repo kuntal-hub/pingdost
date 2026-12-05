@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file pingdost/v1/content.proto.
  */
 export const file_pingdost_v1_content: GenFile = /*@__PURE__*/
-  fileDesc("ChlwaW5nZG9zdC92MS9jb250ZW50LnByb3RvEgtwaW5nZG9zdC52MSL5AQoNQ29udGVudEhlYWRlchIPCgd2ZXJzaW9uGAEgASgNEhIKCm1lc3NhZ2VfaWQYAiABKAwSFwoPY29udmVyc2F0aW9uX2lkGAMgASgMEhYKDnNlbmRlcl91c2VyX2lkGAQgASgMEhIKCnNlbnRfYXRfbXMYBSABKAMSFQoIcmVwbHlfdG8YBiABKAxIAIgBARIeChFyZWNpcGllbnRfdXNlcl9pZBgHIAEoDEgBiAEBEhYKCWZvcndhcmRlZBgIIAEoCEgCiAEBQgsKCV9yZXBseV90b0IUChJfcmVjaXBpZW50X3VzZXJfaWRCDAoKX2ZvcndhcmRlZCLJBQoHQ29udGVudBIqCgZoZWFkZXIYASABKAsyGi5waW5nZG9zdC52MS5Db250ZW50SGVhZGVyEiEKBHRleHQYAiABKAsyES5waW5nZG9zdC52MS5UZXh0SAASKQoIcmVhY3Rpb24YAyABKAsyFS5waW5nZG9zdC52MS5SZWFjdGlvbkgAEiEKBGVkaXQYBCABKAsyES5waW5nZG9zdC52MS5FZGl0SAASJQoGZGVsZXRlGAUgASgLMhMucGluZ2Rvc3QudjEuRGVsZXRlSAASJwoHcmVjZWlwdBgGIAEoCzIULnBpbmdkb3N0LnYxLlJlY2VpcHRIABI+ChNhdHRhY2htZW50X21hbmlmZXN0GAcgASgLMh8ucGluZ2Rvc3QudjEuQXR0YWNobWVudE1hbmlmZXN0SAASMgoNZ3JvdXBfY29udHJvbBgIIAEoCzIZLnBpbmdkb3N0LnYxLkdyb3VwQ29udHJvbEgAEigKCHJvb21fa2V5GAkgASgLMhQucGluZ2Rvc3QudjEuUm9vbUtleUgAEiwKCnN5bmNfY2h1bmsYCiABKAsyFi5waW5nZG9zdC52MS5TeW5jQ2h1bmtIABIuCgtjYWxsX3NpZ25hbBgLIAEoCzIXLnBpbmdkb3N0LnYxLkNhbGxTaWduYWxIABIyCg1zZXNzaW9uX3Jlc2V0GAwgASgLMhkucGluZ2Rvc3QudjEuU2Vzc2lvblJlc2V0SAASLAoKa2V5X2NoYW5nZRgNIAEoCzIWLnBpbmdkb3N0LnYxLktleUNoYW5nZUgAEjcKEHJvb21fa2V5X3JlcXVlc3QYDiABKAsyGy5waW5nZG9zdC52MS5Sb29tS2V5UmVxdWVzdEgAEiEKBGdhbWUYECABKAsyES5waW5nZG9zdC52MS5HYW1lSAASDwoHcGFkZGluZxgPIAEoDEIGCgRib2R5IhQKBFRleHQSDAoEYm9keRgBIAEoCSJECghSZWFjdGlvbhIZChF0YXJnZXRfbWVzc2FnZV9pZBgBIAEoDBINCgVlbW9qaRgCIAEoCRIOCgZyZW1vdmUYAyABKAgiLwoERWRpdBIZChF0YXJnZXRfbWVzc2FnZV9pZBgBIAEoDBIMCgRib2R5GAIgASgJIiMKBkRlbGV0ZRIZChF0YXJnZXRfbWVzc2FnZV9pZBgBIAEoDCKuAQoHUmVjZWlwdBInCgR0eXBlGAEgASgOMhkucGluZ2Rvc3QudjEuUmVjZWlwdC5UeXBlEhMKC21lc3NhZ2VfaWRzGAIgAygMEhYKCWhvcF9jb3VudBgDIAEoDUgAiAEBIj8KBFR5cGUSFAoQVFlQRV9VTlNQRUNJRklFRBAAEhIKDlRZUEVfREVMSVZFUkVEEAESDQoJVFlQRV9SRUFEEAJCDAoKX2hvcF9jb3VudCKsAwoSQXR0YWNobWVudE1hbmlmZXN0EhUKDWF0dGFjaG1lbnRfaWQYASABKAwSDgoGc2NoZW1lGAIgASgJEgsKA2tleRgDIAEoDBIUCgxub25jZV9wcmVmaXgYBCABKAwSFgoOcGxhaW50ZXh0X3NpemUYBSABKAQSEgoKY2h1bmtfc2l6ZRgGIAEoDRITCgtjaHVua19jb3VudBgHIAEoDRIRCgltaW1lX3R5cGUYCCABKAkSFgoJZmlsZV9uYW1lGAkgASgJSACIAQESGQoRY2lwaGVydGV4dF9zaGEyNTYYCiABKAwSHgoWY2h1bmtfaGFzaF9saXN0X3NoYTI1NhgLIAEoDBIyCgl0aHVtYm5haWwYDCABKAsyHy5waW5nZG9zdC52MS5BdHRhY2htZW50TWFuaWZlc3QSDwoHY2FwdGlvbhgNIAEoCRINCgV3aWR0aBgOIAEoDRIOCgZoZWlnaHQYDyABKA0SEwoLZHVyYXRpb25fbXMYECABKA0SEAoId2F2ZWZvcm0YESABKAwSDAoEbWVzaBgSIAEoCEIMCgpfZmlsZV9uYW1lIpoDCgxHcm91cENvbnRyb2wSEAoIZ3JvdXBfaWQYASABKAwSMAoGYWN0aW9uGAIgASgOMiAucGluZ2Rvc3QudjEuR3JvdXBDb250cm9sLkFjdGlvbhIXCg9tZW1iZXJfdXNlcl9pZHMYAyADKAwSDAoEbmFtZRgEIAEoCRIPCgd2ZXJzaW9uGAUgASgEEikKB21lbWJlcnMYBiADKAsyGC5waW5nZG9zdC52MS5Hcm91cE1lbWJlchITCgtkZXNjcmlwdGlvbhgHIAEoCRIOCgZhdmF0YXIYCCABKAwivQEKBkFjdGlvbhIWChJBQ1RJT05fVU5TUEVDSUZJRUQQABIRCg1BQ1RJT05fQ1JFQVRFEAESFgoSQUNUSU9OX0FERF9NRU1CRVJTEAISGQoVQUNUSU9OX1JFTU9WRV9NRU1CRVJTEAMSEAoMQUNUSU9OX0xFQVZFEAQSFgoSQUNUSU9OX1VQREFURV9JTkZPEAUSFgoSQUNUSU9OX0NIQU5HRV9ST0xFEAYSEwoPQUNUSU9OX1NOQVBTSE9UEAcimgEKC0dyb3VwTWVtYmVyEg8KB3VzZXJfaWQYASABKAwSKwoEcm9sZRgCIAEoDjIdLnBpbmdkb3N0LnYxLkdyb3VwTWVtYmVyLlJvbGUiTQoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDgoKUk9MRV9PV05FUhABEg4KClJPTEVfQURNSU4QAhIPCgtST0xFX01FTUJFUhADIlYKB1Jvb21LZXkSEAoIZ3JvdXBfaWQYASABKAwSEgoKc2Vzc2lvbl9pZBgCIAEoCRITCgtzZXNzaW9uX2tleRgDIAEoCRIQCghleHBvcnRlZBgEIAEoCCJKCg5Sb29tS2V5UmVxdWVzdBIQCghncm91cF9pZBgBIAEoDBISCgpzZXNzaW9uX2lkGAIgASgJEhIKCmZyb21faW5kZXgYAyABKA0i8wIKCVN5bmNDaHVuaxIPCgdzeW5jX2lkGAEgASgMEhAKCHNlcXVlbmNlGAIgASgNEgwKBGxhc3QYAyABKAgSDAoEZGF0YRgEIAEoDBITCgtkYXRhX3NoYTI1NhgFIAEoDBIrCgdyZXF1ZXN0GAYgASgLMhgucGluZ2Rvc3QudjEuU3luY1JlcXVlc3RIABIjCgNhY2sYByABKAsyFC5waW5nZG9zdC52MS5TeW5jQWNrSAASLQoIbWFuaWZlc3QYCCABKAsyGS5waW5nZG9zdC52MS5TeW5jTWFuaWZlc3RIABIlCgRzdG9wGAkgASgLMhUucGluZ2Rvc3QudjEuU3luY1N0b3BIABI0CgxmaWxlX3JlcXVlc3QYCiABKAsyHC5waW5nZG9zdC52MS5TeW5jRmlsZVJlcXVlc3RIABIuCglmaWxlX3BhcnQYCyABKAsyGS5waW5nZG9zdC52MS5TeW5jRmlsZVBhcnRIAEIECgJvcCKeAQoLU3luY1JlcXVlc3QSDAoEZGF5cxgBIAEoDRIcChRtYXhfcGVyX2NvbnZlcnNhdGlvbhgCIAEoDRIXCg9jb252ZXJzYXRpb25faWQYAyABKAwSGQoRYmVmb3JlX3NvcnRfYXRfbXMYBCABKAMSGQoRYmVmb3JlX21lc3NhZ2VfaWQYBSABKAwSFAoMcmVzdW1lX2FmdGVyGAYgASgNIiQKB1N5bmNBY2sSCgoCb2sYASABKAgSDQoFcGF1c2UYAiABKAgiRwoMU3luY01hbmlmZXN0Eg8KB2JhdGNoZXMYASABKA0SJgoGY291bnRzGAIgAygLMhYucGluZ2Rvc3QudjEuU3luY0NvdW50IjYKCVN5bmNDb3VudBIXCg9jb252ZXJzYXRpb25faWQYASABKAwSEAoIbWVzc2FnZXMYAiABKA0ilQEKCFN5bmNTdG9wEiwKBnJlYXNvbhgBIAEoDjIcLnBpbmdkb3N0LnYxLlN5bmNTdG9wLlJlYXNvbiJbCgZSZWFzb24SFgoSUkVBU09OX1VOU1BFQ0lGSUVEEAASDwoLUkVBU09OX0JVU1kQARIUChBSRUFTT05fQ0FOQ0VMTEVEEAISEgoOUkVBU09OX1JFRlVTRUQQAyJICg9TeW5jRmlsZVJlcXVlc3QSFQoNYXR0YWNobWVudF9pZBgBIAEoDBIOCgZvZmZzZXQYAiABKAQSDgoGbGVuZ3RoGAMgASgNImgKDFN5bmNGaWxlUGFydBIVCg1hdHRhY2htZW50X2lkGAEgASgMEg4KBm9mZnNldBgCIAEoBBIMCgRkYXRhGAMgASgMEg8KB21pc3NpbmcYBCABKAgSEgoKdG90YWxfc2l6ZRgFIAEoBCLOAQoJU3luY0JhdGNoEjQKDWNvbnZlcnNhdGlvbnMYASADKAsyHS5waW5nZG9zdC52MS5TeW5jQ29udmVyc2F0aW9uEiYKBmdyb3VwcxgCIAMoCzIWLnBpbmdkb3N0LnYxLlN5bmNHcm91cBIqCghtZXNzYWdlcxgDIAMoCzIYLnBpbmdkb3N0LnYxLlN5bmNNZXNzYWdlEhoKEmNvbnZlcnNhdGlvbnNfZG9uZRgEIAEoDRIbChNjb252ZXJzYXRpb25zX3RvdGFsGAUgASgNIn4KEFN5bmNDb252ZXJzYXRpb24SFwoPY29udmVyc2F0aW9uX2lkGAEgASgMEg0KBWdyb3VwGAIgASgIEhQKDHBlZXJfdXNlcl9pZBgDIAEoDBIVCg1jcmVhdGVkX2F0X21zGAQgASgDEhUKDXVwZGF0ZWRfYXRfbXMYBSABKAMioAIKCVN5bmNHcm91cBIQCghncm91cF9pZBgBIAEoDBIPCgd2ZXJzaW9uGAIgASgEEikKB21lbWJlcnMYAyADKAsyGC5waW5nZG9zdC52MS5Hcm91cE1lbWJlchIWCg5zZXJ2ZXJfdmVyc2lvbhgEIAEoBBIwCg5zZXJ2ZXJfbWVtYmVycxgFIAMoCzIYLnBpbmdkb3N0LnYxLkdyb3VwTWVtYmVyEgwKBG5hbWUYBiABKAkSEwoLZGVzY3JpcHRpb24YByABKAkSDgoGYXZhdGFyGAggASgMEhIKCmluZm9fYXRfbXMYCSABKAMSDwoHaW5mb19pZBgKIAEoDBIMCgRsZWZ0GAsgASgIEhUKDWNyZWF0ZWRfYXRfbXMYDCABKAMisgQKC1N5bmNNZXNzYWdlEhIKCm1lc3NhZ2VfaWQYASABKAwSFwoPY29udmVyc2F0aW9uX2lkGAIgASgMEhYKDnNlbmRlcl91c2VyX2lkGAMgASgMEhgKEHNlbmRlcl9kZXZpY2VfaWQYBCABKAwSKwoEa2luZBgFIAEoDjIdLnBpbmdkb3N0LnYxLlN5bmNNZXNzYWdlLktpbmQSDAoEYm9keRgGIAEoCRIzCgphdHRhY2htZW50GAcgASgLMh8ucGluZ2Rvc3QudjEuQXR0YWNobWVudE1hbmlmZXN0EhUKCHJlcGx5X3RvGAggASgMSACIAQESEgoKc2VudF9hdF9tcxgJIAEoAxISCgpzb3J0X2F0X21zGAogASgDEg0KBXN0YXRlGAsgASgJEhQKDGVkaXRlZF9hdF9tcxgMIAEoAxIPCgdlZGl0X2lkGA0gASgMEhUKDWRlbGV0ZWRfYXRfbXMYDiABKAMSEgoKcmVhZF9hdF9tcxgPIAEoAxIsCglyZWFjdGlvbnMYECADKAsyGS5waW5nZG9zdC52MS5TeW5jUmVhY3Rpb24ieQoES2luZBIUChBLSU5EX1VOU1BFQ0lGSUVEEAASDQoJS0lORF9URVhUEAESEwoPS0lORF9BVFRBQ0hNRU5UEAISDwoLS0lORF9TWVNURU0QAxIUChBLSU5EX1VOU1VQUE9SVEVEEAQSEAoMS0lORF9ERUxFVEVEEAVCCwoJX3JlcGx5X3RvIloKDFN5bmNSZWFjdGlvbhIPCgd1c2VyX2lkGAEgASgMEg0KBWVtb2ppGAIgASgJEg8KB3JlbW92ZWQYAyABKAgSDQoFYXRfbXMYBCABKAMSCgoCaWQYBSABKAwi2AcKCkNhbGxTaWduYWwSDwoHY2FsbF9pZBgBIAEoDBIqCgR0eXBlGAIgASgOMhwucGluZ2Rvc3QudjEuQ2FsbFNpZ25hbC5UeXBlEg0KBXZpZGVvGAMgASgIEgsKA3NkcBgEIAEoCRIVCg1pY2VfY2FuZGlkYXRlGAUgASgJEhgKEGNhbGxlcl9kZXZpY2VfaWQYBiABKAwSGAoQY2FsbGVlX2RldmljZV9pZBgHIAEoDBIVCg1leHBpcmVzX2F0X21zGAggASgDEhYKDmljZV9jYW5kaWRhdGVzGAkgAygJEhMKC2ljZV9yZXN0YXJ0GAogASgIEi4KBnJlYXNvbhgLIAEoDjIeLnBpbmdkb3N0LnYxLkNhbGxTaWduYWwuUmVhc29uEg0KBW11dGVkGAwgASgIEhIKCmNhbWVyYV9vZmYYDSABKAgSNwoLbW9kZV9jaGFuZ2UYDiABKA4yIi5waW5nZG9zdC52MS5DYWxsU2lnbmFsLk1vZGVDaGFuZ2USFwoPbW9kZV9yZXF1ZXN0X2lkGA8gASgNEhYKDnNjcmVlbl9zaGFyaW5nGBAgASgIItMBCgRUeXBlEhQKEFRZUEVfVU5TUEVDSUZJRUQQABIOCgpUWVBFX09GRkVSEAESDwoLVFlQRV9BTlNXRVIQAhIWChJUWVBFX0lDRV9DQU5ESURBVEUQAxIPCgtUWVBFX0hBTkdVUBAEEg8KC1RZUEVfUkVKRUNUEAUSDQoJVFlQRV9CVVNZEAYSFAoQVFlQRV9SRU5FR09USUFURRAHEhAKDFRZUEVfUklOR0lORxAIEhQKEFRZUEVfTUVESUFfU1RBVEUQCRINCglUWVBFX01PREUQCiKcAQoKTW9kZUNoYW5nZRIbChdNT0RFX0NIQU5HRV9VTlNQRUNJRklFRBAAEh0KGU1PREVfQ0hBTkdFX1ZJREVPX1JFUVVFU1QQARIcChhNT0RFX0NIQU5HRV9WSURFT19BQ0NFUFQQAhIdChlNT0RFX0NIQU5HRV9WSURFT19ERUNMSU5FEAMSFQoRTU9ERV9DSEFOR0VfVk9JQ0UQBCKvAQoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEhEKDVJFQVNPTl9OT1JNQUwQARIdChlSRUFTT05fQU5TV0VSRURfRUxTRVdIRVJFEAISFAoQUkVBU09OX05PX0FOU1dFUhADEhEKDVJFQVNPTl9GQUlMRUQQBBITCg9SRUFTT05fUkVQTEFDRUQQBRIdChlSRUFTT05fREVDTElORURfRUxTRVdIRVJFEAYiIgoMU2Vzc2lvblJlc2V0EhIKCnNlc3Npb25faWQYASABKAkiIAoJS2V5Q2hhbmdlEhMKC2tleV92ZXJzaW9uGAEgASgNYgZwcm90bzM", [file_pingdost_v1_games]);
+  fileDesc("ChlwaW5nZG9zdC92MS9jb250ZW50LnByb3RvEgtwaW5nZG9zdC52MSL5AQoNQ29udGVudEhlYWRlchIPCgd2ZXJzaW9uGAEgASgNEhIKCm1lc3NhZ2VfaWQYAiABKAwSFwoPY29udmVyc2F0aW9uX2lkGAMgASgMEhYKDnNlbmRlcl91c2VyX2lkGAQgASgMEhIKCnNlbnRfYXRfbXMYBSABKAMSFQoIcmVwbHlfdG8YBiABKAxIAIgBARIeChFyZWNpcGllbnRfdXNlcl9pZBgHIAEoDEgBiAEBEhYKCWZvcndhcmRlZBgIIAEoCEgCiAEBQgsKCV9yZXBseV90b0IUChJfcmVjaXBpZW50X3VzZXJfaWRCDAoKX2ZvcndhcmRlZCKDBgoHQ29udGVudBIqCgZoZWFkZXIYASABKAsyGi5waW5nZG9zdC52MS5Db250ZW50SGVhZGVyEiEKBHRleHQYAiABKAsyES5waW5nZG9zdC52MS5UZXh0SAASKQoIcmVhY3Rpb24YAyABKAsyFS5waW5nZG9zdC52MS5SZWFjdGlvbkgAEiEKBGVkaXQYBCABKAsyES5waW5nZG9zdC52MS5FZGl0SAASJQoGZGVsZXRlGAUgASgLMhMucGluZ2Rvc3QudjEuRGVsZXRlSAASJwoHcmVjZWlwdBgGIAEoCzIULnBpbmdkb3N0LnYxLlJlY2VpcHRIABI+ChNhdHRhY2htZW50X21hbmlmZXN0GAcgASgLMh8ucGluZ2Rvc3QudjEuQXR0YWNobWVudE1hbmlmZXN0SAASMgoNZ3JvdXBfY29udHJvbBgIIAEoCzIZLnBpbmdkb3N0LnYxLkdyb3VwQ29udHJvbEgAEigKCHJvb21fa2V5GAkgASgLMhQucGluZ2Rvc3QudjEuUm9vbUtleUgAEiwKCnN5bmNfY2h1bmsYCiABKAsyFi5waW5nZG9zdC52MS5TeW5jQ2h1bmtIABIuCgtjYWxsX3NpZ25hbBgLIAEoCzIXLnBpbmdkb3N0LnYxLkNhbGxTaWduYWxIABIyCg1zZXNzaW9uX3Jlc2V0GAwgASgLMhkucGluZ2Rvc3QudjEuU2Vzc2lvblJlc2V0SAASLAoKa2V5X2NoYW5nZRgNIAEoCzIWLnBpbmdkb3N0LnYxLktleUNoYW5nZUgAEjcKEHJvb21fa2V5X3JlcXVlc3QYDiABKAsyGy5waW5nZG9zdC52MS5Sb29tS2V5UmVxdWVzdEgAEiEKBGdhbWUYECABKAsyES5waW5nZG9zdC52MS5HYW1lSAASOAoNZmlsZV90cmFuc2ZlchgRIAEoCzIfLnBpbmdkb3N0LnYxLkZpbGVUcmFuc2ZlclNpZ25hbEgAEg8KB3BhZGRpbmcYDyABKAxCBgoEYm9keSIUCgRUZXh0EgwKBGJvZHkYASABKAkiRAoIUmVhY3Rpb24SGQoRdGFyZ2V0X21lc3NhZ2VfaWQYASABKAwSDQoFZW1vamkYAiABKAkSDgoGcmVtb3ZlGAMgASgIIi8KBEVkaXQSGQoRdGFyZ2V0X21lc3NhZ2VfaWQYASABKAwSDAoEYm9keRgCIAEoCSIjCgZEZWxldGUSGQoRdGFyZ2V0X21lc3NhZ2VfaWQYASABKAwirgEKB1JlY2VpcHQSJwoEdHlwZRgBIAEoDjIZLnBpbmdkb3N0LnYxLlJlY2VpcHQuVHlwZRITCgttZXNzYWdlX2lkcxgCIAMoDBIWCglob3BfY291bnQYAyABKA1IAIgBASI/CgRUeXBlEhQKEFRZUEVfVU5TUEVDSUZJRUQQABISCg5UWVBFX0RFTElWRVJFRBABEg0KCVRZUEVfUkVBRBACQgwKCl9ob3BfY291bnQi1gMKEkF0dGFjaG1lbnRNYW5pZmVzdBIVCg1hdHRhY2htZW50X2lkGAEgASgMEg4KBnNjaGVtZRgCIAEoCRILCgNrZXkYAyABKAwSFAoMbm9uY2VfcHJlZml4GAQgASgMEhYKDnBsYWludGV4dF9zaXplGAUgASgEEhIKCmNodW5rX3NpemUYBiABKA0SEwoLY2h1bmtfY291bnQYByABKA0SEQoJbWltZV90eXBlGAggASgJEhYKCWZpbGVfbmFtZRgJIAEoCUgAiAEBEhkKEWNpcGhlcnRleHRfc2hhMjU2GAogASgMEh4KFmNodW5rX2hhc2hfbGlzdF9zaGEyNTYYCyABKAwSMgoJdGh1bWJuYWlsGAwgASgLMh8ucGluZ2Rvc3QudjEuQXR0YWNobWVudE1hbmlmZXN0Eg8KB2NhcHRpb24YDSABKAkSDQoFd2lkdGgYDiABKA0SDgoGaGVpZ2h0GA8gASgNEhMKC2R1cmF0aW9uX21zGBAgASgNEhAKCHdhdmVmb3JtGBEgASgMEgwKBG1lc2gYEiABKAgSDgoGZGlyZWN0GBMgASgIEhgKEHNvdXJjZV9kZXZpY2VfaWQYFCABKAxCDAoKX2ZpbGVfbmFtZSKaAwoMR3JvdXBDb250cm9sEhAKCGdyb3VwX2lkGAEgASgMEjAKBmFjdGlvbhgCIAEoDjIgLnBpbmdkb3N0LnYxLkdyb3VwQ29udHJvbC5BY3Rpb24SFwoPbWVtYmVyX3VzZXJfaWRzGAMgAygMEgwKBG5hbWUYBCABKAkSDwoHdmVyc2lvbhgFIAEoBBIpCgdtZW1iZXJzGAYgAygLMhgucGluZ2Rvc3QudjEuR3JvdXBNZW1iZXISEwoLZGVzY3JpcHRpb24YByABKAkSDgoGYXZhdGFyGAggASgMIr0BCgZBY3Rpb24SFgoSQUNUSU9OX1VOU1BFQ0lGSUVEEAASEQoNQUNUSU9OX0NSRUFURRABEhYKEkFDVElPTl9BRERfTUVNQkVSUxACEhkKFUFDVElPTl9SRU1PVkVfTUVNQkVSUxADEhAKDEFDVElPTl9MRUFWRRAEEhYKEkFDVElPTl9VUERBVEVfSU5GTxAFEhYKEkFDVElPTl9DSEFOR0VfUk9MRRAGEhMKD0FDVElPTl9TTkFQU0hPVBAHIpoBCgtHcm91cE1lbWJlchIPCgd1c2VyX2lkGAEgASgMEisKBHJvbGUYAiABKA4yHS5waW5nZG9zdC52MS5Hcm91cE1lbWJlci5Sb2xlIk0KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg4KClJPTEVfT1dORVIQARIOCgpST0xFX0FETUlOEAISDwoLUk9MRV9NRU1CRVIQAyJWCgdSb29tS2V5EhAKCGdyb3VwX2lkGAEgASgMEhIKCnNlc3Npb25faWQYAiABKAkSEwoLc2Vzc2lvbl9rZXkYAyABKAkSEAoIZXhwb3J0ZWQYBCABKAgiSgoOUm9vbUtleVJlcXVlc3QSEAoIZ3JvdXBfaWQYASABKAwSEgoKc2Vzc2lvbl9pZBgCIAEoCRISCgpmcm9tX2luZGV4GAMgASgNIvMCCglTeW5jQ2h1bmsSDwoHc3luY19pZBgBIAEoDBIQCghzZXF1ZW5jZRgCIAEoDRIMCgRsYXN0GAMgASgIEgwKBGRhdGEYBCABKAwSEwoLZGF0YV9zaGEyNTYYBSABKAwSKwoHcmVxdWVzdBgGIAEoCzIYLnBpbmdkb3N0LnYxLlN5bmNSZXF1ZXN0SAASIwoDYWNrGAcgASgLMhQucGluZ2Rvc3QudjEuU3luY0Fja0gAEi0KCG1hbmlmZXN0GAggASgLMhkucGluZ2Rvc3QudjEuU3luY01hbmlmZXN0SAASJQoEc3RvcBgJIAEoCzIVLnBpbmdkb3N0LnYxLlN5bmNTdG9wSAASNAoMZmlsZV9yZXF1ZXN0GAogASgLMhwucGluZ2Rvc3QudjEuU3luY0ZpbGVSZXF1ZXN0SAASLgoJZmlsZV9wYXJ0GAsgASgLMhkucGluZ2Rvc3QudjEuU3luY0ZpbGVQYXJ0SABCBAoCb3AingEKC1N5bmNSZXF1ZXN0EgwKBGRheXMYASABKA0SHAoUbWF4X3Blcl9jb252ZXJzYXRpb24YAiABKA0SFwoPY29udmVyc2F0aW9uX2lkGAMgASgMEhkKEWJlZm9yZV9zb3J0X2F0X21zGAQgASgDEhkKEWJlZm9yZV9tZXNzYWdlX2lkGAUgASgMEhQKDHJlc3VtZV9hZnRlchgGIAEoDSIkCgdTeW5jQWNrEgoKAm9rGAEgASgIEg0KBXBhdXNlGAIgASgIIkcKDFN5bmNNYW5pZmVzdBIPCgdiYXRjaGVzGAEgASgNEiYKBmNvdW50cxgCIAMoCzIWLnBpbmdkb3N0LnYxLlN5bmNDb3VudCI2CglTeW5jQ291bnQSFwoPY29udmVyc2F0aW9uX2lkGAEgASgMEhAKCG1lc3NhZ2VzGAIgASgNIpUBCghTeW5jU3RvcBIsCgZyZWFzb24YASABKA4yHC5waW5nZG9zdC52MS5TeW5jU3RvcC5SZWFzb24iWwoGUmVhc29uEhYKElJFQVNPTl9VTlNQRUNJRklFRBAAEg8KC1JFQVNPTl9CVVNZEAESFAoQUkVBU09OX0NBTkNFTExFRBACEhIKDlJFQVNPTl9SRUZVU0VEEAMiSAoPU3luY0ZpbGVSZXF1ZXN0EhUKDWF0dGFjaG1lbnRfaWQYASABKAwSDgoGb2Zmc2V0GAIgASgEEg4KBmxlbmd0aBgDIAEoDSJoCgxTeW5jRmlsZVBhcnQSFQoNYXR0YWNobWVudF9pZBgBIAEoDBIOCgZvZmZzZXQYAiABKAQSDAoEZGF0YRgDIAEoDBIPCgdtaXNzaW5nGAQgASgIEhIKCnRvdGFsX3NpemUYBSABKAQizgEKCVN5bmNCYXRjaBI0Cg1jb252ZXJzYXRpb25zGAEgAygLMh0ucGluZ2Rvc3QudjEuU3luY0NvbnZlcnNhdGlvbhImCgZncm91cHMYAiADKAsyFi5waW5nZG9zdC52MS5TeW5jR3JvdXASKgoIbWVzc2FnZXMYAyADKAsyGC5waW5nZG9zdC52MS5TeW5jTWVzc2FnZRIaChJjb252ZXJzYXRpb25zX2RvbmUYBCABKA0SGwoTY29udmVyc2F0aW9uc190b3RhbBgFIAEoDSJ+ChBTeW5jQ29udmVyc2F0aW9uEhcKD2NvbnZlcnNhdGlvbl9pZBgBIAEoDBINCgVncm91cBgCIAEoCBIUCgxwZWVyX3VzZXJfaWQYAyABKAwSFQoNY3JlYXRlZF9hdF9tcxgEIAEoAxIVCg11cGRhdGVkX2F0X21zGAUgASgDIqACCglTeW5jR3JvdXASEAoIZ3JvdXBfaWQYASABKAwSDwoHdmVyc2lvbhgCIAEoBBIpCgdtZW1iZXJzGAMgAygLMhgucGluZ2Rvc3QudjEuR3JvdXBNZW1iZXISFgoOc2VydmVyX3ZlcnNpb24YBCABKAQSMAoOc2VydmVyX21lbWJlcnMYBSADKAsyGC5waW5nZG9zdC52MS5Hcm91cE1lbWJlchIMCgRuYW1lGAYgASgJEhMKC2Rlc2NyaXB0aW9uGAcgASgJEg4KBmF2YXRhchgIIAEoDBISCgppbmZvX2F0X21zGAkgASgDEg8KB2luZm9faWQYCiABKAwSDAoEbGVmdBgLIAEoCBIVCg1jcmVhdGVkX2F0X21zGAwgASgDIrIECgtTeW5jTWVzc2FnZRISCgptZXNzYWdlX2lkGAEgASgMEhcKD2NvbnZlcnNhdGlvbl9pZBgCIAEoDBIWCg5zZW5kZXJfdXNlcl9pZBgDIAEoDBIYChBzZW5kZXJfZGV2aWNlX2lkGAQgASgMEisKBGtpbmQYBSABKA4yHS5waW5nZG9zdC52MS5TeW5jTWVzc2FnZS5LaW5kEgwKBGJvZHkYBiABKAkSMwoKYXR0YWNobWVudBgHIAEoCzIfLnBpbmdkb3N0LnYxLkF0dGFjaG1lbnRNYW5pZmVzdBIVCghyZXBseV90bxgIIAEoDEgAiAEBEhIKCnNlbnRfYXRfbXMYCSABKAMSEgoKc29ydF9hdF9tcxgKIAEoAxINCgVzdGF0ZRgLIAEoCRIUCgxlZGl0ZWRfYXRfbXMYDCABKAMSDwoHZWRpdF9pZBgNIAEoDBIVCg1kZWxldGVkX2F0X21zGA4gASgDEhIKCnJlYWRfYXRfbXMYDyABKAMSLAoJcmVhY3Rpb25zGBAgAygLMhkucGluZ2Rvc3QudjEuU3luY1JlYWN0aW9uInkKBEtpbmQSFAoQS0lORF9VTlNQRUNJRklFRBAAEg0KCUtJTkRfVEVYVBABEhMKD0tJTkRfQVRUQUNITUVOVBACEg8KC0tJTkRfU1lTVEVNEAMSFAoQS0lORF9VTlNVUFBPUlRFRBAEEhAKDEtJTkRfREVMRVRFRBAFQgsKCV9yZXBseV90byJaCgxTeW5jUmVhY3Rpb24SDwoHdXNlcl9pZBgBIAEoDBINCgVlbW9qaRgCIAEoCRIPCgdyZW1vdmVkGAMgASgIEg0KBWF0X21zGAQgASgDEgoKAmlkGAUgASgMItgHCgpDYWxsU2lnbmFsEg8KB2NhbGxfaWQYASABKAwSKgoEdHlwZRgCIAEoDjIcLnBpbmdkb3N0LnYxLkNhbGxTaWduYWwuVHlwZRINCgV2aWRlbxgDIAEoCBILCgNzZHAYBCABKAkSFQoNaWNlX2NhbmRpZGF0ZRgFIAEoCRIYChBjYWxsZXJfZGV2aWNlX2lkGAYgASgMEhgKEGNhbGxlZV9kZXZpY2VfaWQYByABKAwSFQoNZXhwaXJlc19hdF9tcxgIIAEoAxIWCg5pY2VfY2FuZGlkYXRlcxgJIAMoCRITCgtpY2VfcmVzdGFydBgKIAEoCBIuCgZyZWFzb24YCyABKA4yHi5waW5nZG9zdC52MS5DYWxsU2lnbmFsLlJlYXNvbhINCgVtdXRlZBgMIAEoCBISCgpjYW1lcmFfb2ZmGA0gASgIEjcKC21vZGVfY2hhbmdlGA4gASgOMiIucGluZ2Rvc3QudjEuQ2FsbFNpZ25hbC5Nb2RlQ2hhbmdlEhcKD21vZGVfcmVxdWVzdF9pZBgPIAEoDRIWCg5zY3JlZW5fc2hhcmluZxgQIAEoCCLTAQoEVHlwZRIUChBUWVBFX1VOU1BFQ0lGSUVEEAASDgoKVFlQRV9PRkZFUhABEg8KC1RZUEVfQU5TV0VSEAISFgoSVFlQRV9JQ0VfQ0FORElEQVRFEAMSDwoLVFlQRV9IQU5HVVAQBBIPCgtUWVBFX1JFSkVDVBAFEg0KCVRZUEVfQlVTWRAGEhQKEFRZUEVfUkVORUdPVElBVEUQBxIQCgxUWVBFX1JJTkdJTkcQCBIUChBUWVBFX01FRElBX1NUQVRFEAkSDQoJVFlQRV9NT0RFEAoinAEKCk1vZGVDaGFuZ2USGwoXTU9ERV9DSEFOR0VfVU5TUEVDSUZJRUQQABIdChlNT0RFX0NIQU5HRV9WSURFT19SRVFVRVNUEAESHAoYTU9ERV9DSEFOR0VfVklERU9fQUNDRVBUEAISHQoZTU9ERV9DSEFOR0VfVklERU9fREVDTElORRADEhUKEU1PREVfQ0hBTkdFX1ZPSUNFEAQirwEKBlJlYXNvbhIWChJSRUFTT05fVU5TUEVDSUZJRUQQABIRCg1SRUFTT05fTk9STUFMEAESHQoZUkVBU09OX0FOU1dFUkVEX0VMU0VXSEVSRRACEhQKEFJFQVNPTl9OT19BTlNXRVIQAxIRCg1SRUFTT05fRkFJTEVEEAQSEwoPUkVBU09OX1JFUExBQ0VEEAUSHQoZUkVBU09OX0RFQ0xJTkVEX0VMU0VXSEVSRRAGIvIFChJGaWxlVHJhbnNmZXJTaWduYWwSEwoLdHJhbnNmZXJfaWQYASABKAwSMgoEdHlwZRgCIAEoDjIkLnBpbmdkb3N0LnYxLkZpbGVUcmFuc2ZlclNpZ25hbC5UeXBlEhIKCm1lc3NhZ2VfaWQYAyABKAwSFwoPY29udmVyc2F0aW9uX2lkGAQgASgMEhUKDWF0dGFjaG1lbnRfaWQYBSABKAwSGwoTcmVxdWVzdGVyX2RldmljZV9pZBgGIAEoDBIYChBzb3VyY2VfZGV2aWNlX2lkGAcgASgMEgsKA3NkcBgIIAEoCRIWCg5pY2VfY2FuZGlkYXRlcxgJIAMoCRI2CgZyZWFzb24YCiABKA4yJi5waW5nZG9zdC52MS5GaWxlVHJhbnNmZXJTaWduYWwuUmVhc29uEhYKDnJldHJ5X2FmdGVyX21zGAsgASgNEhQKDG5ldHdvcmtfbmFtZRgMIAEoCRISCgpwYXNzcGhyYXNlGA0gASgJEgwKBHBvcnQYDiABKA0SDQoFdG9rZW4YDyABKAwihQEKBFR5cGUSFAoQVFlQRV9VTlNQRUNJRklFRBAAEhAKDFRZUEVfUkVRVUVTVBABEg8KC1RZUEVfQU5TV0VSEAISDAoIVFlQRV9JQ0UQAxIPCgtUWVBFX1JFRlVTRRAEEg4KClRZUEVfQ0xPU0UQBRIVChFUWVBFX05FQVJCWV9PRkZFUhAGItMBCgZSZWFzb24SFgoSUkVBU09OX1VOU1BFQ0lGSUVEEAASFAoQUkVBU09OX05PVF9GT1VORBABEhIKDlJFQVNPTl9TVE9QUEVEEAISFwoTUkVBU09OX0ZJTEVfQ0hBTkdFRBADEg8KC1JFQVNPTl9CVVNZEAQSFgoSUkVBU09OX05PVF9BTExPV0VEEAUSHAoYUkVBU09OX1RPT19CSUdfRk9SX1JFTEFZEAYSFAoQUkVBU09OX0NBTkNFTExFRBAHEhEKDVJFQVNPTl9GQUlMRUQQCCIiCgxTZXNzaW9uUmVzZXQSEgoKc2Vzc2lvbl9pZBgBIAEoCSIgCglLZXlDaGFuZ2USEwoLa2V5X3ZlcnNpb24YASABKA1iBnByb3RvMw", [file_pingdost_v1_games]);
 
 /**
  * @generated from message pingdost.v1.ContentHeader
@@ -190,6 +190,14 @@ export type Content = Message<"pingdost.v1.Content"> & {
      */
     value: Game;
     case: "game";
+  } | {
+    /**
+     * Direct file transfer signaling (ADR 0056), ephemeral only.
+     *
+     * @generated from field: pingdost.v1.FileTransferSignal file_transfer = 17;
+     */
+    value: FileTransferSignal;
+    case: "fileTransfer";
   } | { case: undefined; value?: undefined };
 
   /**
@@ -478,6 +486,21 @@ export type AttachmentManifest = Message<"pingdost.v1.AttachmentManifest"> & {
    * @generated from field: bool mesh = 18;
    */
   mesh: boolean;
+
+  /**
+   * The file is not staged: each recipient device pulls it from `source_device_id` over a
+   * direct pipe (WebRTC data channel or Wi-Fi Direct; ADR 0056). Never set with `mesh`.
+   *
+   * @generated from field: bool direct = 19;
+   */
+  direct: boolean;
+
+  /**
+   * Direct files: the sending device that serves it (16 bytes).
+   *
+   * @generated from field: bytes source_device_id = 20;
+   */
+  sourceDeviceId: Uint8Array;
 };
 
 /**
@@ -1718,6 +1741,245 @@ export const CallSignal_ReasonSchema: GenEnum<CallSignal_Reason> = /*@__PURE__*/
   enumDesc(file_pingdost_v1_content, 25, 2);
 
 /**
+ * Direct file transfer signaling (ADR 0056), relayed only as an EPHEMERAL packet over Olm
+ * between the requesting device and the file's source device (or over a proved nearby link):
+ * the server stores none of it. The requester pulls; only the source answers.
+ *
+ * @generated from message pingdost.v1.FileTransferSignal
+ */
+export type FileTransferSignal = Message<"pingdost.v1.FileTransferSignal"> & {
+  /**
+   * UUIDv7, 16 bytes: one pull attempt.
+   *
+   * @generated from field: bytes transfer_id = 1;
+   */
+  transferId: Uint8Array;
+
+  /**
+   * @generated from field: pingdost.v1.FileTransferSignal.Type type = 2;
+   */
+  type: FileTransferSignal_Type;
+
+  /**
+   * The attachment's message, its conversation, and the attachment (16 bytes each).
+   *
+   * @generated from field: bytes message_id = 3;
+   */
+  messageId: Uint8Array;
+
+  /**
+   * @generated from field: bytes conversation_id = 4;
+   */
+  conversationId: Uint8Array;
+
+  /**
+   * @generated from field: bytes attachment_id = 5;
+   */
+  attachmentId: Uint8Array;
+
+  /**
+   * The pulling device and the serving device (16 bytes each); receivers drop a signal whose
+   * pair is not the envelope's sender and this device.
+   *
+   * @generated from field: bytes requester_device_id = 6;
+   */
+  requesterDeviceId: Uint8Array;
+
+  /**
+   * @generated from field: bytes source_device_id = 7;
+   */
+  sourceDeviceId: Uint8Array;
+
+  /**
+   * REQUEST and ANSWER.
+   *
+   * @generated from field: string sdp = 8;
+   */
+  sdp: string;
+
+  /**
+   * ICE: RTCIceCandidateInit JSON strings, in the order gathered.
+   *
+   * @generated from field: repeated string ice_candidates = 9;
+   */
+  iceCandidates: string[];
+
+  /**
+   * REFUSE and CLOSE.
+   *
+   * @generated from field: pingdost.v1.FileTransferSignal.Reason reason = 10;
+   */
+  reason: FileTransferSignal_Reason;
+
+  /**
+   * REFUSE BUSY.
+   *
+   * @generated from field: uint32 retry_after_ms = 11;
+   */
+  retryAfterMs: number;
+
+  /**
+   * NEARBY_OFFER: the Wi-Fi Direct group, its passphrase, the source's TCP port, and the token
+   * the first frame on the socket must carry (32 random bytes).
+   *
+   * @generated from field: string network_name = 12;
+   */
+  networkName: string;
+
+  /**
+   * @generated from field: string passphrase = 13;
+   */
+  passphrase: string;
+
+  /**
+   * @generated from field: uint32 port = 14;
+   */
+  port: number;
+
+  /**
+   * @generated from field: bytes token = 15;
+   */
+  token: Uint8Array;
+};
+
+/**
+ * Describes the message pingdost.v1.FileTransferSignal.
+ * Use `create(FileTransferSignalSchema)` to create a new message.
+ */
+export const FileTransferSignalSchema: GenMessage<FileTransferSignal> = /*@__PURE__*/
+  messageDesc(file_pingdost_v1_content, 26);
+
+/**
+ * @generated from enum pingdost.v1.FileTransferSignal.Type
+ */
+export enum FileTransferSignal_Type {
+  /**
+   * @generated from enum value: TYPE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Requester → source: pull this attachment, with the requester's SDP offer.
+   *
+   * @generated from enum value: TYPE_REQUEST = 1;
+   */
+  REQUEST = 1,
+
+  /**
+   * Source → requester: accepted, with the SDP answer.
+   *
+   * @generated from enum value: TYPE_ANSWER = 2;
+   */
+  ANSWER = 2,
+
+  /**
+   * Either side: ICE candidates.
+   *
+   * @generated from enum value: TYPE_ICE = 3;
+   */
+  ICE = 3,
+
+  /**
+   * Source → requester: not served now (`reason`, `retry_after_ms` for BUSY).
+   *
+   * @generated from enum value: TYPE_REFUSE = 4;
+   */
+  REFUSE = 4,
+
+  /**
+   * Either side: the transfer is over (finished, cancelled or failed).
+   *
+   * @generated from enum value: TYPE_CLOSE = 5;
+   */
+  CLOSE = 5,
+
+  /**
+   * Source → requester over a nearby link: join this Wi-Fi Direct group and pull there.
+   *
+   * @generated from enum value: TYPE_NEARBY_OFFER = 6;
+   */
+  NEARBY_OFFER = 6,
+}
+
+/**
+ * Describes the enum pingdost.v1.FileTransferSignal.Type.
+ */
+export const FileTransferSignal_TypeSchema: GenEnum<FileTransferSignal_Type> = /*@__PURE__*/
+  enumDesc(file_pingdost_v1_content, 26, 0);
+
+/**
+ * @generated from enum pingdost.v1.FileTransferSignal.Reason
+ */
+export enum FileTransferSignal_Reason {
+  /**
+   * @generated from enum value: REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The source has no such file (any more).
+   *
+   * @generated from enum value: REASON_NOT_FOUND = 1;
+   */
+  NOT_FOUND = 1,
+
+  /**
+   * The sender stopped sharing it, or the offer expired.
+   *
+   * @generated from enum value: REASON_STOPPED = 2;
+   */
+  STOPPED = 2,
+
+  /**
+   * The original file changed or moved, so the committed chunks can't be made again.
+   *
+   * @generated from enum value: REASON_FILE_CHANGED = 3;
+   */
+  FILE_CHANGED = 3,
+
+  /**
+   * The source is serving its limit of transfers; try again after `retry_after_ms`.
+   *
+   * @generated from enum value: REASON_BUSY = 4;
+   */
+  BUSY = 4,
+
+  /**
+   * The requesting device may not have this file.
+   *
+   * @generated from enum value: REASON_NOT_ALLOWED = 5;
+   */
+  NOT_ALLOWED = 5,
+
+  /**
+   * A relayed (TURN) pull of a file of 100 MB or more.
+   *
+   * @generated from enum value: REASON_TOO_BIG_FOR_RELAY = 6;
+   */
+  TOO_BIG_FOR_RELAY = 6,
+
+  /**
+   * CLOSE: the requester cancelled.
+   *
+   * @generated from enum value: REASON_CANCELLED = 7;
+   */
+  CANCELLED = 7,
+
+  /**
+   * CLOSE: no connection could be made, or it was lost for good.
+   *
+   * @generated from enum value: REASON_FAILED = 8;
+   */
+  FAILED = 8,
+}
+
+/**
+ * Describes the enum pingdost.v1.FileTransferSignal.Reason.
+ */
+export const FileTransferSignal_ReasonSchema: GenEnum<FileTransferSignal_Reason> = /*@__PURE__*/
+  enumDesc(file_pingdost_v1_content, 26, 1);
+
+/**
  * Asks the peer device to start a new Olm session, e.g. after an undecryptable message.
  *
  * @generated from message pingdost.v1.SessionReset
@@ -1736,7 +1998,7 @@ export type SessionReset = Message<"pingdost.v1.SessionReset"> & {
  * Use `create(SessionResetSchema)` to create a new message.
  */
 export const SessionResetSchema: GenMessage<SessionReset> = /*@__PURE__*/
-  messageDesc(file_pingdost_v1_content, 26);
+  messageDesc(file_pingdost_v1_content, 27);
 
 /**
  * The sender's device list or keys changed: refetch them from the key directory.
@@ -1755,5 +2017,5 @@ export type KeyChange = Message<"pingdost.v1.KeyChange"> & {
  * Use `create(KeyChangeSchema)` to create a new message.
  */
 export const KeyChangeSchema: GenMessage<KeyChange> = /*@__PURE__*/
-  messageDesc(file_pingdost_v1_content, 27);
+  messageDesc(file_pingdost_v1_content, 28);
 

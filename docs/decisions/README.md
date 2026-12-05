@@ -48,6 +48,7 @@ Copy `0000-template.md` to `NNNN-short-title.md`, using the next free number. St
 | [0053](0053-poker.md) | Poker: no-limit Hold'em with play chips, a dealing chain per seat, proved board and showdown, check/fold timers | 47 | Accepted |
 | [0054](0054-card-tables.md) | Card tables in landscape and 3D (shared seats, motion, table art); Call Bridge for 2–4 players with one suit each | 45–47 | Accepted |
 | [0055](0055-twenty-nine.md) | 29: partnership rules, a deal in two halves, a committed trump suit opened when asked | 48 | Accepted |
+| [0056](0056-direct-file-transfer.md) | Direct file transfer: pulled from the sender's device over WebRTC or Wi-Fi Direct, no server storage | 49–52 | Accepted |
 
 Supporting document: [crypto-license-matrix.md](crypto-license-matrix.md) (REQ §7.2 license/dependency matrix).
 

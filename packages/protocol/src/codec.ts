@@ -22,6 +22,7 @@ import {
   type SyncGroup,
   type SyncMessage,
 } from './gen/pingdost/v1/content_pb';
+import { DirectFrameSchema, type DirectFrame } from './gen/pingdost/v1/direct_pb';
 import { CryptoType, EnvelopeSchema, type Envelope } from './gen/pingdost/v1/envelope_pb';
 import { GameSchema, type Game } from './gen/pingdost/v1/games_pb';
 import {
@@ -436,6 +437,76 @@ export function decodeMeshAck(bytes: Uint8Array): MeshAck {
   return ack;
 }
 
+// Direct file pipes (ADR 0056)
+
+/**
+ * Most bytes of a chunk in one `DirectChunk` frame: half a ciphertext chunk, so a chunk is two
+ * frames. Every frame stays well under 64 KiB, the SCTP message size a data channel may assume
+ * when the other side does not say (RFC 8841; werift enforces it).
+ */
+export const DIRECT_PART_BYTES = ATTACHMENT_CHUNK_CIPHERTEXT_BYTES / 2;
+/** Most chunk hashes in one `DirectHashes` frame (32,000 bytes of hashes). */
+export const DIRECT_HASHES_PER_FRAME = 1_000;
+/** Bytes of a token in `DirectHello` and `FileTransferSignal.token`. */
+export const DIRECT_TOKEN_BYTES = 32;
+/** The largest encoded `DirectFrame`: one chunk part plus its framing. */
+export const DIRECT_FRAME_MAX_BYTES = DIRECT_PART_BYTES + 64;
+
+function checkDirectFrame(frame: DirectFrame): void {
+  const { frame: body } = frame;
+  switch (body.case) {
+    case undefined:
+      throw missingBody(frame, 'frame');
+    case 'hello':
+      if (body.value.token.length !== DIRECT_TOKEN_BYTES) {
+        throw invalid('hello.token', `must be ${DIRECT_TOKEN_BYTES} bytes`);
+      }
+      break;
+    case 'want':
+      checkId(body.value.attachmentId, 'want.attachment_id');
+      break;
+    case 'hashes': {
+      const length = body.value.sha256s.length;
+      if (length === 0 && !body.value.last) throw missing('hashes.sha256s');
+      if (length % 32 !== 0) throw invalid('hashes.sha256s', 'must be whole 32-byte hashes');
+      if (length / 32 > DIRECT_HASHES_PER_FRAME) {
+        throw invalid('hashes.sha256s', `must hold at most ${DIRECT_HASHES_PER_FRAME} hashes`);
+      }
+      break;
+    }
+    case 'chunk':
+      if (body.value.data.length === 0) throw missing('chunk.data');
+      if (body.value.data.length > DIRECT_PART_BYTES) {
+        throw new ProtocolError(
+          'OVERSIZED',
+          'a chunk part is half a ciphertext chunk at most',
+          'data',
+        );
+      }
+      if (body.value.offset + body.value.data.length > ATTACHMENT_CHUNK_CIPHERTEXT_BYTES) {
+        throw invalid('chunk.offset', 'the part must lie inside one ciphertext chunk');
+      }
+      break;
+    case 'done':
+      checkId(body.value.attachmentId, 'done.attachment_id');
+      break;
+    case 'stop':
+      break;
+  }
+}
+
+/** One frame on a direct file pipe. */
+export function encodeDirectFrame(frame: DirectFrame): Uint8Array {
+  checkDirectFrame(frame);
+  return serialize(DirectFrameSchema, frame, DIRECT_FRAME_MAX_BYTES);
+}
+
+export function decodeDirectFrame(bytes: Uint8Array): DirectFrame {
+  const frame = parse(DirectFrameSchema, bytes, DIRECT_FRAME_MAX_BYTES);
+  checkDirectFrame(frame);
+  return frame;
+}
+
 // Content
 
 function checkHeader(header: ContentHeader | undefined): void {
@@ -535,6 +606,13 @@ function checkContent(content: Content): void {
       break;
     case 'game':
       checkGame(body.value);
+      break;
+    case 'fileTransfer':
+      checkId(body.value.transferId, 'file_transfer.transfer_id');
+      checkEnumSet(body.value.type, 'file_transfer.type');
+      checkId(body.value.attachmentId, 'file_transfer.attachment_id');
+      checkId(body.value.requesterDeviceId, 'file_transfer.requester_device_id');
+      checkId(body.value.sourceDeviceId, 'file_transfer.source_device_id');
       break;
     case 'text':
     case 'sessionReset':

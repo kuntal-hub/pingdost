@@ -12,8 +12,10 @@ import {
   buildManifest,
   canSend,
   CHUNK_SIZE,
+  chunkCountFor,
   ciphertextSizeFor,
   decryptStream,
+  DIRECT_FILE_MAX_BYTES,
   encryptStream,
   PART_BYTES,
   readManifest,
@@ -125,6 +127,42 @@ describe('manifests', () => {
     expect(() => readManifest(manifest, 999)).toThrow(AttachmentError);
     expect(safeFileName('a\u0000b.txt')).toBe('ab.txt');
     expect(safeFileName('..')).toBeUndefined();
+  });
+
+  it('marks direct files with their source device, without the staging limit (ADR 0056)', async () => {
+    const { result } = await encryptAll(new Uint8Array(randomBytes(1_000)));
+    const source = '0192f1a0-0000-7000-8000-0000000000aa';
+    const manifest = buildManifest({
+      attachmentId: '0192f1a0-0000-7000-8000-000000000003',
+      encrypted: result,
+      mimeType: 'application/zip',
+      sourceDeviceId: source,
+    });
+    expect(manifest.direct).toBe(true);
+    expect(readManifest(manifest).sourceDeviceId).toBe(source);
+    expect(readManifest({ ...manifest, direct: false }).sourceDeviceId).toBeUndefined();
+    expect(() => readManifest({ ...manifest, mesh: true })).toThrow(AttachmentError);
+    expect(() => readManifest({ ...manifest, sourceDeviceId: new Uint8Array(3) })).toThrow(
+      AttachmentError,
+    );
+    expect(() =>
+      buildManifest({
+        attachmentId: '0192f1a0-0000-7000-8000-000000000004',
+        encrypted: result,
+        mimeType: 'application/zip',
+        sourceDeviceId: source,
+        mesh: true,
+      }),
+    ).toThrow(AttachmentError);
+    // A 5 GB direct file passes where a staged one stops at the limit; the cap still holds.
+    const big = (size: number) => ({
+      ...manifest,
+      plaintextSize: BigInt(size),
+      chunkCount: chunkCountFor(size),
+    });
+    expect(readManifest(big(5_000_000_000)).plaintextSize).toBe(5_000_000_000);
+    expect(() => readManifest({ ...big(5_000_000_000), direct: false })).toThrow(AttachmentError);
+    expect(() => readManifest(big(DIRECT_FILE_MAX_BYTES + 1))).toThrow(AttachmentError);
   });
 
   it('carries media details, clamped, and refuses implausible ones', async () => {

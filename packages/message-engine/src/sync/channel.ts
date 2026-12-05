@@ -34,6 +34,7 @@ import type { SendResult } from '@pingdost/transport';
 import { buildContent, checkHeader } from '../content';
 import type { EngineCore } from '../core';
 import { claimedKeySigned, errorCode } from '../directory';
+import { isMember } from '../groups/state';
 import type { RemoteDevice } from '../sessions';
 import type { DirectoryDeviceRecord } from '../store';
 
@@ -213,8 +214,11 @@ export class EphemeralChannel {
     const owner = await core.ownerOf(senderDeviceId);
     if (owner.status !== 'ok') return undefined;
     if (owner.userId !== core.self.userId && core.isBlocked(owner.userId)) return undefined;
-    // Calls come only from the circle (Phase 37); this user's own devices always pass.
-    if (core.outsideCircle(owner.userId)) return undefined;
+    // Calls come only from the circle (Phase 37); this user's own devices always pass. A group
+    // member outside the circle may only signal for a group's direct file (ADR 0056), checked
+    // again by the file signals against the group the signal names.
+    const outside = core.outsideCircle(owner.userId);
+    if (outside && !(await this.#sharesGroup(owner.userId))) return undefined;
     const sender = {
       deviceId: senderDeviceId,
       userId: owner.userId,
@@ -251,7 +255,13 @@ export class EphemeralChannel {
       return undefined;
     }
     if (!content.header || !checkHeader(content.header, sender, core.self.userId)) return undefined;
+    if (outside && content.body.case !== 'fileTransfer') return undefined;
     return { content, sender };
+  }
+
+  async #sharesGroup(userId: string): Promise<boolean> {
+    const groups = await this.core.store.listGroups();
+    return groups.some((group) => !group.left && isMember(group, userId));
   }
 }
 

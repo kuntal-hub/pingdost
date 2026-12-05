@@ -272,8 +272,9 @@ describe('Content', () => {
   it('reports a body from a newer version as UNKNOWN_BODY', () => {
     const noBody = textContent('x');
     noBody.body = { case: undefined };
-    // Field 17 is not defined in v1 (16 is a game, Phase 42): a newer peer's body type.
-    const bytes = Uint8Array.from([...toBinary(ContentSchema, noBody), 0x8a, 0x01, 0x01, 0x00]);
+    // Field 18 is not defined in v1 (17 is a file transfer signal, Phase 49): a newer peer's
+    // body type.
+    const bytes = Uint8Array.from([...toBinary(ContentSchema, noBody), 0x92, 0x01, 0x01, 0x00]);
     expectProtocolError(() => decodeContent(bytes), 'UNKNOWN_BODY', 'body');
     // The header alone still decodes, for an "update needed" placeholder.
     expect(decodeContentHeader(bytes)).toEqual(noBody.header);

@@ -1,0 +1,35 @@
+# Phase 51 — Direct files C: web
+
+**Depends on:** 18, 25, 49 · **Platforms:** web
+
+## Goal
+The browser sends and receives direct files like the phone (ADR 0056): any size, nothing stored on the server, the same bubbles, Retry and a Transfers page. Two devices on the same Wi-Fi use the local path that WebRTC finds by itself.
+
+## Read first
+- ADR 0056, 0020 (web chat, leader tab), 0021 (web files, `FileCache`)
+- ARCHITECTURE A7
+- Code: `apps/web/src/attachments/transfers.ts`, `src/chat/leader.ts`, `src/features/calls/*` (browser WebRTC)
+
+## From Phase 49 (handoff)
+- The browser platform for `DirectTransfers` adapts `RTCPeerConnection`/`RTCDataChannel` to `DirectPeer`/`DataChannelLike` (`@pingdost/file-transfer` `webrtc.ts`). Set `binaryType = 'arraybuffer'`, map `bufferedamountlow` to `low()` and `bufferedAmountLowThreshold` to `setLowThreshold`. `route()` can read the selected candidate pair from `getStats()` (local candidate type `relay`). `tools/sim-client/src/direct.ts` is the werift version.
+- `relayOnly` is Settings → Calls → Force relay and covers serving too. A big file is then neither pulled nor served.
+- `plaintextSource` takes `read(offset, length)`, which maps to `File.slice(...).arrayBuffer()`. The crypto bindings copy each input (a Node `Buffer` view used to leak its whole backing store; fixed in Phase 49).
+
+## Tasks
+- [ ] **Leader tab** runs `DirectTransfers` on browser `RTCPeerConnection` data channels; other tabs use it over the bus.
+- [ ] **Sending:** `File.slice` for on-demand encryption (no copy). Big files can be served only while the tab is open; the sender's bubble says so. Chrome/Edge can keep sharing after a reload when the file came from `showOpenFilePicker` (its handle stored in IndexedDB, permission asked again); other browsers stop sharing when the tab closes.
+- [ ] **Receiving:**
+  - under 100 MB into `FileCache` as now;
+  - 100 MB and up as STREAM ciphertext in OPFS (outside Dexie);
+  - **Save** decrypts in chunks to `showSaveFilePicker` (Chrome/Edge), or to an OPFS plaintext temp file that is then downloaded and deleted (other browsers);
+  - a storage-estimate check before starting.
+- [ ] **UI:** the same bubble states and wording as the phone (shared strings in `@pingdost/chat-core`); a Transfers page (`/transfers`) with speed, time left, pause, cancel, Retry and Stop sharing.
+- [ ] **Tests:** unit tests for the OPFS sink (Node: a fake), the save path, and the leader/bus calls. A browser run against the sim peer (a 200 MB file both ways, a cut, Retry).
+- [ ] **Device check:** phone ↔ browser on the same Wi-Fi: a big file goes over the LAN (check the candidate pair type is `host`).
+
+## Out of scope
+Browser ↔ phone with no Internet at all (signaling needs the server); Bluetooth/Wi-Fi Direct (browsers can't).
+
+## Done when
+- A 500 MB file goes browser ↔ sim peer and browser ↔ phone with nothing stored on the server.
+- `pnpm lint typecheck test` passes; the browser run is recorded.

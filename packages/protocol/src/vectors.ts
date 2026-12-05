@@ -25,6 +25,7 @@ import {
 } from './codec';
 import {
   CallSignal_Type,
+  FileTransferSignal_Type,
   ContentSchema,
   GroupControl_Action,
   GroupMember_Role,
@@ -419,6 +420,24 @@ export function createVectors(): ProtocolVectors {
       content({
         case: 'callSignal',
         value: { callId: id(0x91), type: CallSignal_Type.OFFER, video: true, sdp: 'v=0\r\n' },
+      }),
+    ),
+    // Direct files (Phase 49, ADR 0056): a pull request.
+    vector(
+      'content/file-transfer',
+      ContentSchema,
+      content({
+        case: 'fileTransfer',
+        value: {
+          transferId: id(0xa1),
+          type: FileTransferSignal_Type.REQUEST,
+          messageId: id(0xa2),
+          conversationId: id(0xa3),
+          attachmentId: id(0xa4),
+          requesterDeviceId: id(0xa5),
+          sourceDeviceId: id(0xa6),
+          sdp: 'v=0\r\n',
+        },
       }),
     ),
     vector(

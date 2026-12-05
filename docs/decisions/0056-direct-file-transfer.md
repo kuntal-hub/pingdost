@@ -1,0 +1,122 @@
+# 0056 — Direct file transfer: files pulled from the sender's device, over WebRTC or Wi-Fi Direct
+
+- **Status:** Accepted
+- **Date:** 2026-12-05
+- **Phase:** 49 (protocol and engine), 50 (Android), 51 (web), 52 (Wi-Fi Direct nearby)
+- **Approved by user:** yes, 2026-12-05 (the options below were discussed in the session; the user chose each recommended one)
+
+## Context
+The user wants PingDost to work like a file-sharing app with a chat UI (CHANGES 2026-12-05):
+- files of **any size** between people who are both online, **with nothing stored on the server**;
+- **fast nearby transfer** without the Internet between two or more phones, started from the chat with a contact.
+
+What exists:
+- Every file is uploaded to the server's staging store first (ADR 0017), up to `attachmentMaxBytes` (100 MB).
+- Without the Internet, files go over BLE (ADR 0027), at about 50–150 KB/s, in direct chats only. The default limit is 25 MB.
+- Calls already run WebRTC with E2EE signaling over the ephemeral Olm channel (ADR 0028) and the dev/staging coturn (ADR 0047).
+- The STREAM format (ADR 0004) decrypts any 64 KiB chunk by its index. The manifest commits to the ciphertext (`ciphertextSha256`, `chunkHashListSha256`).
+- Google Nearby Connections is out (licence; CHANGES 2026-10-31). ADR 0027 evaluated Wi-Fi Direct and Wi-Fi Aware but built neither.
+
+## Options considered
+**Online path (no server storage)**
+| Option | Pros | Cons | License | Cost |
+|---|---|---|---|---|
+| **WebRTC data channel, signaled like calls (chosen)** | Already in both apps (react-native-webrtc, browsers) and the sim client (werift). Peer to peer, DTLS, NAT traversal. The server relays only signals, never file bytes. | Both devices must be online with the app open. Strict NATs block direct paths. react-native-webrtc base64-encodes binary messages across the bridge (speed to measure). | BSD/MIT (in use) | free |
+| The same, relayed through coturn | Works through any NAT | Every byte crosses the VPS twice (bandwidth) | in use | VPS bandwidth |
+| Server streaming (bytes forwarded live) | Simple clients | Same bandwidth cost as TURN, new server code | own | VPS bandwidth |
+
+**Who sends what (delivery model)**
+| Option | Pros | Cons |
+|---|---|---|
+| **Receivers pull (chosen)** | The manifest message reaches every device as usual (mailbox, offline delivery). Each device downloads when it and the sender are online: by itself for small files, on tap for big ones. Works for several devices and groups; Retry is just another pull. | The sender's app must be open while someone downloads. |
+| The sender pushes to the devices online at send time | No waiting state on the sender | Devices offline at that moment miss the file |
+
+**Nearby fast path**
+| Option | Pros | Cons |
+|---|---|---|
+| **Wi-Fi Direct; the group name and passphrase sent over the proved BLE link, inside E2EE (chosen)** | Android's own API, on nearly every phone; tens of MB/s; with `WifiP2pConfig.Builder` (API 29+) there is no invitation dialog. The sender is the group owner, so several receivers join one group. | Android only. Some phones drop their normal Wi-Fi meanwhile. Vendor quirks. Needs `NEARBY_WIFI_DEVICES` (13+) or location (10–12). |
+| Wi-Fi Aware | iOS 26 too | Hardware support varies widely |
+| Local-only hotspot | Android 8+ | The joining phone loses its Internet; a system "connect" dialog |
+| Nearby Connections | Ready-made | Rejected (licence, Play services) |
+
+**Sender's copy of a big file**
+| Option | Pros | Cons |
+|---|---|---|
+| **No copy over 100 MB: encrypt chunks on demand from the original file (chosen)** | No extra space. STREAM encryption is deterministic per (key, nonce prefix, index), so a re-encrypted chunk equals the one the manifest committed to. | A file moved, deleted or edited before everyone has it can't be served ("The file changed or was moved"). Needs a by-index encrypt call in the Rust crate. |
+| Always copy the ciphertext into the vault | Survives the original going away | A 3 GB file costs 3 GB more until everyone has it |
+
+## Decision
+**1. When a file goes direct** (phone and web, at send time; `@pingdost/file-transfer` `chooseRoute`):
+- **≥ 100 MB** (`attachmentMaxBytes`): always direct, in any chat. Nothing is staged. If the other side is offline, the message is still delivered and the file waits ("Waiting for Alice to be online").
+- **< 100 MB**:
+  - every device of the *other* users in the chat is online now (presence) → direct;
+  - otherwise → today's staged upload (ADR 0017), unchanged.
+- **Nearby (Phase 52):** with no Internet, a contact in BLE range gets the file over Wi-Fi Direct, any size. With the Internet, the chat offers **Send nearby (faster, no data)** while the contact is in range. Wi-Fi Direct unavailable (Android < 10, unsupported, refused) → the BLE mesh path of ADR 0027 within its limit, else "Can't send this nearby".
+- **Groups:** direct files go to at most **16 recipient devices** (`DIRECT_MAX_RECIPIENT_DEVICES`). A bigger group sends < 100 MB files by upload and refuses direct ones ("Too many people for a direct file; send it in smaller groups or 1:1").
+- **Size:** no product limit. Technical cap 64 GiB (`DIRECT_FILE_MAX_BYTES`). Receivers check free space before they start.
+
+**2. Wire (add-only, v1):**
+- `AttachmentManifest.direct` (19): the file is served by the sending device, not staged. `AttachmentManifest.source_device_id` (20): that device. A direct file's thumbnail is direct too.
+- `Content.file_transfer` (17) = `FileTransferSignal`, ephemeral over Olm like `CallSignal`, never stored. Fields: `transfer_id` (UUIDv7), `type` (REQUEST, ANSWER, ICE, REFUSE, CLOSE, NEARBY_OFFER), `message_id`, `conversation_id`, `attachment_id`, `requester_device_id`, `source_device_id`, `sdp`, `ice_candidates`, `reason` (NOT_FOUND, STOPPED, FILE_CHANGED, BUSY, NOT_ALLOWED, TOO_BIG_FOR_RELAY), `retry_after_ms`, and for NEARBY_OFFER the Wi-Fi Direct `network_name`, `passphrase`, `port`, `token` (32 random bytes).
+- `DirectFrame` (new `direct.proto`), the bytes on a data channel or Wi-Fi Direct socket:
+  - `hello{token}`: the first frame on a socket (Wi-Fi Direct only; a data channel is already bound by the DTLS fingerprints in the Olm-signed SDP);
+  - `want{attachment_id, from_index}`: the receiver asks for chunks from `from_index` on;
+  - `hashes{first_index, sha256s, last}`: the chunk-hash list, at most 1,000 hashes per frame, sent before the chunks;
+  - `chunk{index, offset, data}`: part of one STREAM ciphertext chunk, at most 32,776 bytes (half a chunk), so a 65,552-byte chunk travels as two frames, in order;
+  - every frame stays under 64 KiB, the SCTP message size a data channel may assume when the other side doesn't state one (RFC 8841). werift enforces exactly that limit (Phase 49 found it: whole-chunk frames failed `max-message-size exceeded: 65616 > 65536`);
+  - `done{attachment_id}`: the receiver has the whole file and verified it;
+  - `stop{reason}`.
+- Signal authorization: the receiver of a REQUEST serves only an attachment it shares, for a device of a user who may see the message: the peer of a 1:1 chat, a current member of the group, or this user's own other device. Blocked users never. File signals from a group member outside the circle are accepted when they name a group both are in (calls stay circle-only).
+- Server (Phase 49): the ephemeral relay lets group co-members outside each other's circle exchange ephemeral envelopes, as one-to-one envelopes already could. A packet with the RING flag still needs the circle, and apps drop other call signals from outside it (`delivery/service.ts`, `circles.int.test.ts`).
+
+**3. Protocol** (`@pingdost/file-transfer`, the same over every pipe):
+1. The receiver sends REQUEST (with its SDP offer for WebRTC) to the manifest's `source_device_id`.
+2. The source answers ANSWER, or REFUSE with a reason (BUSY carries `retry_after_ms`).
+3. On the pipe: `want` → `hashes` (the receiver checks the list against `chunkHashListSha256`) → `chunk`s in order, each checked against its hash and written → `done`.
+4. Resume: a new pull with `from_index` = the first chunk the receiver lacks. The hash list is resent (32 bytes per chunk).
+5. Backpressure: the sender waits while the data channel's `bufferedAmount` is above 1 MiB (or the socket's queue is full).
+5a. Last word: closing a data channel drops what is still in flight. So the side that sent the final frame (`done`, or a `stop`) waits up to 3 s for the other side to close first.
+6. The receiver's stored file is the same STREAM ciphertext as any attachment (phone vault; web cache or OPFS), so viewing and saving work as they do now. The AEAD tag of each chunk is checked when it is decrypted.
+
+**4. Routes and relay** (the user's rule):
+- Direct first. ICE gets STUN, plus TURN **only when the ciphertext is under 100 MB**. Both sides apply the rule, the source checks the size again, and REFUSE `TOO_BIG_FOR_RELAY` answers a relayed big pull.
+- A big file whose direct path fails shows **"Couldn't connect directly"** with a **Retry** button. Retry fetches fresh ICE and pulls again.
+- The ICE timeout is 20 s, then `no_route`. A data channel that drops mid-file resumes automatically up to three times (backoff 2 s, 5 s, 15 s), then waits for Retry. A pull that stored new chunks before it dropped earns three fresh resumes.
+- Force relay (Settings → Calls) applies to both pulling and serving. With it on, a device neither pulls nor serves a file of 100 MB or more: pulls fail at once as `no_route`, and serving answers REFUSE `TOO_BIG_FOR_RELAY`, since a direct path would reveal the address the setting hides. A TURN server refuses to relay to private addresses, so on a LAN both ends must relay for a relayed path to exist (Phase 49, coturn's `denied-peer-ip`).
+
+**5. Sender's side:**
+- An **offer** per direct attachment: the source (vault ciphertext under 100 MB, or the original file's URI or handle with its chunk-hash list for on-demand encryption), the devices allowed when it was sent, the devices that finished, and the expiry.
+- The offer ends when every allowed device is done, after **7 days** (`DIRECT_OFFER_TTL_DAYS`), or on **Stop sharing**. Later pulls get REFUSE `STOPPED`.
+- At most **3 downloads at once** per sending device; more get BUSY with a retry time.
+- On-demand encryption: `attachment_encrypt_chunk(key, prefix, index, last, plaintext)` is added to the Rust crate (same STREAM, by index). Each re-encrypted chunk is compared with the stored hash before it is sent; a mismatch ends the offer as FILE_CHANGED. So no nonce ever covers two different plaintexts on the wire.
+- Bubble line for the sender: "Waiting for Bob to download · keep PingDost open", "Sending to Bob · 42% · 3.1 MB/s", "Downloaded by 2 of 3".
+
+**6. Receiver's side:**
+- Under 100 MB, auto-download follows the existing per-network preferences. 100 MB and up waits for a tap.
+- Waiting states: "Waiting for Alice to be online" (retries by itself when her presence comes back), "Couldn't connect directly · Retry", "Alice stopped sharing", "The file changed or was moved on Alice's phone".
+- The engine's normal delivery and read receipts are unchanged (they track the message). The file's own completion goes back to the sender as `done` on the pipe.
+
+**7. Background (Android):** a running transfer keeps going with the screen off through a foreground service (type picked in Phase 50 under Android 14/15 rules), with wake and Wi-Fi locks. An idle offer does not keep the app alive. A receiver that wants a file from an offline sender can nudge them with a content-free push (`{"t":"file"}`: "Someone is waiting for a file you shared"; Phase 50).
+
+**8. Nearby Wi-Fi Direct (Phase 52):**
+- The sender's phone creates a group with a random `DIRECT-PD-xxxxxx` name and a 16-character passphrase (API 29+), listens on a TCP port, and sends each receiver a NEARBY_OFFER over the proved BLE link, inside Olm.
+- Each receiver joins the group, connects to the group owner, sends `hello{token}`, and pulls with the same frames. Several receivers share one group.
+- The group closes 60 s after the last transfer.
+
+## Consequences
+- Four phases (49–52, ROADMAP). 49 is shared code plus server integration tests, with no UI. 50 needs a new Android build: the Rust function, react-native-webrtc data channels and a foreground service type. 52 needs two phones.
+- The Rust crate gains one function. WASM and native bindings are regenerated, and the attachment test vectors gain by-index encryption cases (the format is unchanged).
+- For 49 the server only widens the ephemeral relay to group co-members (rings excepted; §2). Phase 50 adds the `file` push kind. TURN use for small files is bounded by the 100 MB rule (clients enforce it; a modified client could already abuse TURN through calls).
+- Old app versions see a direct manifest as an attachment they can't download (the staged download answers `ATTACHMENT_NOT_FOUND`). Both sides need the update.
+- Browsers can't use Bluetooth or Wi-Fi Direct. On the same Wi-Fi, WebRTC finds the local path by itself, but signaling still needs the Internet. A browser ↔ phone path with no Internet at all is out of scope.
+- iOS (deferred) would need Wi-Fi Aware for the nearby path. The online path is cross-platform.
+- Updated: CHANGES 2026-12-05, ROADMAP (49–52), ARCHITECTURE A4/A6/A7, phase files 49–52.
+
+## Evidence
+- `expo-file-system` 58.0.10 reads `content://` URIs through `ContentProviderFile` (`node_modules/expo-file-system/android/.../unifiedfile/ContentProviderFile.kt`, checked 2026-12-05). Random-access reads from a content URI are to be confirmed in Phase 50.
+- react-native-webrtc 155.0.1 `RTCDataChannel.send` base64-encodes binary data for the native module (`src/RTCDataChannel.ts` lines 151–162, checked 2026-12-05). Throughput is measured in Phase 50.
+- `crates/pingdost-crypto/src/attachment.rs`: `AttachmentEncryptor` encrypts only in order; `attachment_decrypt_chunk` is already by index (checked 2026-12-05).
+- Wi-Fi Direct API levels (`WifiP2pConfig.Builder`, API 29; `NEARBY_WIFI_DEVICES`, API 33) are as recorded in ADR 0023/0027; re-check them in Phase 52 before coding.
+- Phase 49 (`apps/server/test/direct-files.int.test.ts`, werift 0.25.2 on both ends in one Node process on this PC):
+  - 150 MB direct in 60.6 s (2.4 MiB/s, `DIRECT_SPIKE`). That is werift's pure-TypeScript SCTP, not a target: phones and browsers use libwebrtc (measured in Phases 50 and 51).
+  - The frame scan found no SDP, ICE or file plaintext on the WebSocket, and Mongo saw no attachment write.

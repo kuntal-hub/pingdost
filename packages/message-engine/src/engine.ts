@@ -23,7 +23,9 @@ import {
   uuidv7,
   type AttachmentManifest,
   type CallSignalData,
+  type FileSignalData,
   type IncomingCallSignal,
+  type IncomingFileSignal,
   type MessageInitShape,
 } from '@pingdost/protocol';
 import { MessageState } from '@pingdost/shared-types';
@@ -42,6 +44,7 @@ import {
   isValidReaction,
   type Op,
 } from './features/ops';
+import { FileSignals } from './files';
 import { gameCardBody, nextGameRecord } from './games';
 import { GroupManager, type GroupInfo } from './groups/manager';
 import { FALLBACK_KEY_MAX_AGE_MS, publishKeys, type PublishKeysResult } from './keys';
@@ -114,6 +117,7 @@ export class MessageEngine {
   readonly #groups: GroupManager;
   readonly #sync: HistorySync;
   readonly #calls: CallSignals;
+  readonly #files: FileSignals;
   readonly #unsubscribe: (() => void)[] = [];
   #sweepTimer: ReturnType<typeof setInterval> | undefined;
   readonly #typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -134,6 +138,7 @@ export class MessageEngine {
       },
     });
     this.#calls = new CallSignals(this.#core, this.#sync.channel);
+    this.#files = new FileSignals(this.#core, this.#sync.channel);
   }
 
   get self(): EngineOptions['self'] {
@@ -161,7 +166,10 @@ export class MessageEngine {
     if (transport.onEphemeral) {
       this.#unsubscribe.push(
         transport.onEphemeral((packet) =>
-          this.#sync.receive(packet, (received) => this.#calls.handle(received)),
+          this.#sync.receive(packet, async (received) => {
+            if (received.content.body.case === 'fileTransfer') await this.#files.handle(received);
+            else await this.#calls.handle(received);
+          }),
         ),
       );
     }
@@ -291,6 +299,44 @@ export class MessageEngine {
 
   clearCallHistory(): Promise<void> {
     return this.#calls.clearHistory();
+  }
+
+  // Direct files (ADR 0056)
+
+  /** E2EE file signaling to one device of a user in the signal's conversation, relayed only. */
+  sendFileSignal(userId: string, deviceId: string, signal: FileSignalData): Promise<SendResult> {
+    return this.#files.send(userId, deviceId, signal);
+  }
+
+  /** Signals bound to this device, from a member of the conversation they name. */
+  onFileSignal(listener: (signal: IncomingFileSignal) => void): () => void {
+    return this.#files.on(listener);
+  }
+
+  /** Whether `userId` belongs to `conversationId` (own user, the direct peer, a member). */
+  mayShareFile(userId: string, conversationId: string): Promise<boolean> {
+    return this.#files.mayShare(userId, conversationId);
+  }
+
+  /**
+   * The users and their verified devices that may pull a direct file sent in this chat now
+   * (this user's other devices included), for the source's offer.
+   */
+  async directRecipients(conversationId: string): Promise<{ userId: string; deviceId: string }[]> {
+    const core = this.#core;
+    const conversation = await core.store.getConversation(conversationId);
+    if (!conversation) throw new MessageActionError('not_found', 'unknown conversation');
+    const audience = await this.#audience(conversation);
+    const out: { userId: string; deviceId: string }[] = [];
+    for (const userId of audience.recipientUserIds) {
+      const lookup = await core.directoryFor(userId, core.settings.directoryMaxAgeMs);
+      if (lookup.status === 'unavailable') throw new Error('key directory unavailable');
+      if (lookup.status === 'not_found') continue;
+      for (const device of lookup.record.devices) {
+        if (device.deviceId !== core.self.deviceId) out.push({ userId, deviceId: device.deviceId });
+      }
+    }
+    return out;
   }
 
   // Games (ADR 0049)
@@ -583,6 +629,11 @@ export class MessageEngine {
   ): Promise<MessageRecord> {
     const read = readAttachment(manifest);
     if (!read) throw new MessageActionError('invalid', 'invalid attachment manifest');
+    // A direct file is served by this device and never waits for an upload (ADR 0056).
+    const source = read.info.sourceDeviceId;
+    if (source !== undefined && (source !== this.#core.self.deviceId || options.held)) {
+      throw new MessageActionError('invalid', 'a direct file is served by this device, unheld');
+    }
     return this.#send(
       conversationId,
       { kind: 'attachment', body: read.caption, attachment: read.info },

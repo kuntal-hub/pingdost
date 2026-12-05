@@ -12,6 +12,7 @@ import {
   CryptoType,
   decodeEnvelope,
   encodeTransportPacket,
+  PacketFlag,
   ProtocolError,
   type TransportPacket,
 } from '@pingdost/protocol';
@@ -144,12 +145,14 @@ export class DeliveryService {
       ((await this.d.isBlocked?.(recipientUserId, sender.userId)) ?? false);
     // One-to-one envelopes need a circle link (Phase 37). Co-members of a group also pass:
     // group receipts, room-key requests and session repair travel one-to-one over Olm, and
-    // their apps drop direct content from outside the circle. Calls need the circle itself.
+    // their apps drop direct content from outside the circle. So do ephemeral signals for a
+    // group's direct files (ADR 0056), but never a call's ring: calls need the circle itself
+    // (the apps drop other call signals from outside it).
     if (!blocked && groupId === undefined && recipientUserId !== sender.userId && this.d.inCircle) {
+      const ring = options.ephemeral === true && (packet.flags & PacketFlag.RING) !== 0;
       const allowed =
         (await this.d.inCircle(sender.userId, recipientUserId)) ||
-        (!options.ephemeral &&
-          ((await this.d.sharesGroup?.(sender.userId, recipientUserId)) ?? false));
+        (!ring && ((await this.d.sharesGroup?.(sender.userId, recipientUserId)) ?? false));
       if (!allowed) throw new DeliveryError('NOT_IN_CIRCLE', 'not in the circle');
     }
     return {

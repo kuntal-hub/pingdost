@@ -34,7 +34,13 @@
  * `!lastcard [2-4]`, `!bridge [2-4]` (one suit per player), `!poker [2-6]` and `!29 [2|4|6]` (game points to win;
  * four players, so a group) start the other games.
  * `--games false` turns this off.
+ *
+ * Direct files (Phase 49, ADR 0056): it pulls every direct file you send it straight from your
+ * device over a werift data channel (`--relay` forces TURN, which only files under 100 MB may
+ * use), then checks and answers like above. `!direct [MB]` makes it send you a direct file of
+ * that size (default 150 MB), served from memory without a copy. `--direct false` turns this off.
  */
+import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 
 import { attachmentsApi, circlesApi } from '@pingdost/api-client';
@@ -44,6 +50,7 @@ import { attachmentDecryptInput, type MessageRecord } from '@pingdost/message-en
 
 import { simCalls } from './calls';
 import { SimClient } from './client';
+import { simDirect, type SimDirect } from './direct';
 import { simGames, type SimGames } from './games';
 
 const QUICK_GAMES: Record<
@@ -76,6 +83,7 @@ const { values } = parseArgs({
     'dial-user': { type: 'string' },
     video: { type: 'boolean', default: false },
     games: { type: 'string', default: 'true' },
+    direct: { type: 'string', default: 'true' },
   },
 });
 const api = values.api.replace(/\/+$/, '');
@@ -139,7 +147,35 @@ async function main(): Promise<void> {
     );
   }
 
+  let direct: SimDirect | undefined;
+  if (values.direct !== 'false') {
+    direct = simDirect(peer, crypto, { relayOnly: values.relay });
+    console.log('direct files: pulls the ones you send; `!direct [MB]` sends you one');
+  }
+
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /** The file's plaintext: pulled from the sender's device, or downloaded from the server. */
+  async function fileBytes(message: MessageRecord): Promise<Uint8Array> {
+    const info = message.attachment!;
+    if (info.sourceDeviceId) {
+      if (!direct) throw new Error('direct files are off (--direct false)');
+      return direct.fetch(message);
+    }
+    const files = attachmentsApi(peer.api);
+    const { url } = await files.downloadUrl(info.attachmentId);
+    const staged = new Uint8Array(await (await fetch(url)).arrayBuffer());
+    const pieces: Uint8Array[] = [];
+    const source = (async function* () {
+      await Promise.resolve();
+      yield staged;
+    })();
+    for await (const piece of decryptStream(crypto, attachmentDecryptInput(info), source)) {
+      pieces.push(piece);
+    }
+    await files.ack(info.attachmentId);
+    return Buffer.concat(pieces);
+  }
 
   /** Fetches, decrypts and checks a file from the user, then replies with what arrived. */
   async function openFile(conversationId: string, message: MessageRecord): Promise<void> {
@@ -148,23 +184,11 @@ async function main(): Promise<void> {
     const bars = info.waveform ? Buffer.from(info.waveform, 'base64').length : 0;
     const seconds = info.durationMs ? `${(info.durationMs / 1_000).toFixed(1)} s` : 'no duration';
     console.log(
-      `← file ${info.mimeType}, ${info.plaintextSize} bytes, ${seconds}, waveform ${bars} bars`,
+      `← ${info.sourceDeviceId ? 'direct ' : ''}file ${info.mimeType}, ${info.plaintextSize} bytes, ${seconds}, waveform ${bars} bars`,
     );
     let verdict: string;
     try {
-      const files = attachmentsApi(peer.api);
-      const { url } = await files.downloadUrl(info.attachmentId);
-      const staged = new Uint8Array(await (await fetch(url)).arrayBuffer());
-      const pieces: Uint8Array[] = [];
-      const source = (async function* () {
-        await Promise.resolve();
-        yield staged;
-      })();
-      for await (const piece of decryptStream(crypto, attachmentDecryptInput(info), source)) {
-        pieces.push(piece);
-      }
-      await files.ack(info.attachmentId);
-      const plain = Buffer.concat(pieces);
+      const plain = Buffer.from(await fileBytes(message));
       // An MP4 file (AAC voice notes from Android) starts with a box whose type is "ftyp".
       const mp4 = plain.subarray(4, 8).toString('latin1') === 'ftyp';
       verdict =
@@ -174,7 +198,10 @@ async function main(): Promise<void> {
             ? mp4
               ? 'playable MP4 audio'
               : 'audio, but not MP4'
-            : 'opened';
+            : // Direct files (Phase 49): the name, size and a hash prefix, to compare by eye.
+              info.sourceDeviceId
+              ? `${info.fileName ?? 'unnamed'}, ${plain.length} bytes, SHA-256 ${createHash('sha256').update(plain).digest('hex').slice(0, 8)}`
+              : 'opened';
     } catch (error) {
       verdict = `could not open it: ${String(error)}`;
     }
@@ -238,6 +265,19 @@ async function main(): Promise<void> {
               () => console.log(`  in call: ${inCall}`),
               (error: unknown) => console.log(`  in call: ${inCall} failed: ${String(error)}`),
             );
+          }
+          // Phase 49: `!direct [MB]` sends a direct file of that size (default 150 MB).
+          const directSize = /^!direct(?:\s+(\d+(?:\.\d+)?))?/.exec(message.body);
+          if (directSize && direct) {
+            const megabytes = Number(directSize[1] ?? 150);
+            const bytes = Buffer.alloc(Math.round(megabytes * 1_000_000));
+            for (let i = 0; i < bytes.length; i += 4_096) bytes[i] = i & 255;
+            const sent = await direct.sendFile(conversationId, bytes, {
+              fileName: `direct-${megabytes}MB.bin`,
+              caption: `${megabytes} MB, straight from my device`,
+            });
+            console.log(`→ sent a direct file of ${megabytes} MB (${sent.messageId})`);
+            continue;
           }
           const ludo = /^!ludo(?:\s+([2-4]))?/.exec(message.body);
           if (ludo && games) {
