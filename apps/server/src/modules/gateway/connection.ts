@@ -604,6 +604,10 @@ export class Connection implements PresencePeer {
         if (!blocked && (packet.flags & PacketFlag.RING) !== 0) {
           this.d.push.ring(record.recipientDeviceId);
         }
+        // A direct-file pull (ADR 0056): the source's user learns someone waits for a file.
+        if (!blocked && (packet.flags & PacketFlag.FILE) !== 0) {
+          this.d.push.file(record.recipientDeviceId);
+        }
         this.#error(requestId, 'RECIPIENT_OFFLINE', 'the recipient device is offline');
         return;
       }

@@ -55,7 +55,7 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
 | 47 | [Games G: Poker (Texas Hold'em, chips only)](phases/phase-47-games-poker.md) | 45 | 🔄 |
 | 48 | [Games H: 29 (Twenty-Nine), partnerships and hidden trumps](phases/phase-48-games-twenty-nine.md) | 45, 46 | 🔄 |
 | 49 | [Direct files A: protocol, transfer engine, sim clients](phases/phase-49-direct-files-core.md) | 14, 25, 37 | ✅ |
-| 50 | [Direct files B: Android (any size, bubbles, Transfers screen)](phases/phase-50-direct-files-android.md) | 15, 26, 49 | ⬜ |
+| 50 | [Direct files B: Android (any size, bubbles, Transfers screen)](phases/phase-50-direct-files-android.md) | 15, 26, 49 | 🔄 |
 | 51 | [Direct files C: web](phases/phase-51-direct-files-web.md) | 18, 25, 49 | ⬜ |
 | 52 | [Nearby sharing over Wi-Fi Direct (two or more phones)](phases/phase-52-nearby-wifi-direct.md) | 22, 24, 50 | ⬜ |
 

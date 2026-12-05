@@ -12,6 +12,7 @@ import { File } from 'expo-file-system';
 import * as Network from 'expo-network';
 import { create } from 'zustand';
 
+import { collectOffers, kickDirect, stopDirect } from '@/direct/runtime';
 import { AttachmentError, downloadCiphertext, uploadAttachment } from '@pingdost/attachments';
 import type { MessageEngine, MessageRecord } from '@pingdost/message-engine';
 import { fromBase64 } from '@pingdost/protocol';
@@ -26,7 +27,7 @@ import { Appender, readRange, removeFile, vaultDir, vaultFile } from './files';
 import { verifyVaultFile } from './pipeline';
 import { currentNetwork, networkKindOf, useAttachmentPrefs } from './prefs';
 import type { AttachmentRow, TransferError, TransferRole } from './repo';
-import { autoFetch, transferErrorFor, type NetworkKind } from './rules';
+import { autoFetch, directAutoFetch, transferErrorFor, type NetworkKind } from './rules';
 
 interface TransferStore {
   /** Bytes moved so far per attachment while its transfer runs. */
@@ -43,7 +44,8 @@ export function touched(messageId: string): void {
   }));
 }
 
-function setProgress(attachmentId: string, bytes: number | undefined): void {
+/** Bytes moved so far of a transfer (the direct runtime reports its downloads here too). */
+export function setProgress(attachmentId: string, bytes: number | undefined): void {
   useTransferStore.setState((state) => {
     const progress = { ...state.progress };
     if (bytes === undefined) delete progress[attachmentId];
@@ -255,13 +257,14 @@ async function fill(): Promise<void> {
   const rows = await context.repo.inStates(['transferring']);
   const uploads = new Map<string, AttachmentRow[]>();
   for (const row of rows) {
-    if (row.via === 'mesh') continue;
+    if (row.via === 'mesh' || row.via === 'direct') continue;
     if (row.direction === 'up')
       uploads.set(row.messageId, [...(uploads.get(row.messageId) ?? []), row]);
   }
   for (const row of rows) {
-    // Files over the nearby mesh move in `nearby/files.ts` (ADR 0027).
-    if (row.via === 'mesh') continue;
+    // Files over the nearby mesh move in `nearby/files.ts` (ADR 0027), direct files in
+    // `direct/runtime.ts` (ADR 0056).
+    if (row.via === 'mesh' || row.via === 'direct') continue;
     const key = keyOf(row);
     if (jobs.has(key)) continue;
     const ids =
@@ -284,6 +287,7 @@ export function kick(): Promise<void> {
         kickAgain = false;
         await fill();
       } while (kickAgain);
+      void kickDirect();
     } catch {
       // The database is closing (sign-out); the next start picks the work up.
     } finally {
@@ -295,6 +299,7 @@ export function kick(): Promise<void> {
 
 /** Aborts a job; resolves once it has let go of its files. Set the rows' state first. */
 async function stop(key: string): Promise<void> {
+  if (key.startsWith('down:')) await stopDirect(key.slice('down:'.length));
   const job = jobs.get(key);
   if (!job) return;
   job.controller.abort();
@@ -314,18 +319,27 @@ async function newRows(message: MessageRecord): Promise<AttachmentRow[]> {
   const policy = (await useAttachmentPrefs.getState().load()).autoDownload;
   const network = await currentNetwork();
   const now = Date.now();
+  const direct = info.sourceDeviceId !== undefined;
   const row = (
     role: TransferRole,
     ciphertextSize: number,
     attachmentId: string,
+    plaintextSize: number,
   ): AttachmentRow => ({
     attachmentId,
     messageId: message.messageId,
     conversationId: message.conversationId,
     role,
     direction: 'down',
-    // Over the mesh it comes when it comes (no data cost): take it as it arrives.
-    state: info.mesh || autoFetch(role, policy, network) ? 'transferring' : 'pending',
+    // Over the mesh it comes when it comes (no data cost): take it as it arrives. A direct file
+    // of 100 MB or more waits for a tap (ADR 0056).
+    state: (
+      direct
+        ? directAutoFetch(role, plaintextSize, policy, network)
+        : info.mesh || autoFetch(role, policy, network)
+    )
+      ? 'transferring'
+      : 'pending',
     ciphertextSize,
     transferred: 0,
     localPath: null,
@@ -333,11 +347,13 @@ async function newRows(message: MessageRecord): Promise<AttachmentRow[]> {
     recipients: null,
     createdAt: now,
     updatedAt: now,
-    via: info.mesh ? 'mesh' : null,
+    via: direct ? 'direct' : info.mesh ? 'mesh' : null,
   });
-  const rows = [row('file', info.ciphertextSize, info.attachmentId)];
-  if (info.thumbnail)
-    rows.push(row('thumbnail', info.thumbnail.ciphertextSize, info.thumbnail.attachmentId));
+  const rows = [row('file', info.ciphertextSize, info.attachmentId, info.plaintextSize)];
+  if (info.thumbnail) {
+    const thumb = info.thumbnail;
+    rows.push(row('thumbnail', thumb.ciphertextSize, thumb.attachmentId, thumb.plaintextSize));
+  }
   return rows;
 }
 
@@ -406,6 +422,7 @@ export async function cancelUpload(messageId: string): Promise<void> {
 export async function collectGarbage(): Promise<void> {
   const context = maybeAttachmentContext();
   if (!context) return;
+  await collectOffers().catch(() => undefined);
   const orphans = await context.repo.orphans();
   if (orphans.length === 0) return;
   for (const row of orphans) {
@@ -438,11 +455,12 @@ async function reconnected(engine: MessageEngine): Promise<void> {
   const network = await currentNetwork();
   const recent = Date.now() - 7 * 86_400_000;
   for (const row of await context.repo.inStates(['pending'])) {
-    if (
-      row.direction === 'down' &&
-      row.createdAt > recent &&
-      autoFetch(row.role, policy, network)
-    ) {
+    const auto =
+      row.via === 'direct'
+        ? // The row knows the ciphertext size only: a little over the file's.
+          directAutoFetch(row.role, row.ciphertextSize, policy, network)
+        : autoFetch(row.role, policy, network);
+    if (row.direction === 'down' && row.createdAt > recent && auto) {
       await update(row, { state: 'transferring' });
     }
   }

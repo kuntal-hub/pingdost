@@ -11,6 +11,7 @@ export interface AttachmentContext {
   provider: CryptoProvider;
   repo: AttachmentRepo;
   api: AttachmentsApi;
+  userId: string;
   deviceId: string;
 }
 

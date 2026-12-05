@@ -42,6 +42,7 @@ export const APNS_ALERT_TEXT = {
   wake: 'New message',
   call: 'Incoming call',
   circle: 'Circle update',
+  file: 'Someone is waiting for a file you shared',
 } as const;
 
 export interface ApnsSenderOptions {

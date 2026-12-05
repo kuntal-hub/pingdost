@@ -172,7 +172,8 @@ const PICK_ACTIONS: { source: PickSource; label: string; detail: string; icon: L
   { source: 'library', label: 'Gallery', detail: 'Photo or video', icon: ImageIcon },
   { source: 'photo', label: 'Photo', detail: 'Take one now', icon: CameraIcon },
   { source: 'video', label: 'Video', detail: 'Record one now', icon: VideoIcon },
-  { source: 'document', label: 'Document', detail: 'Any file up to 100 MB', icon: FileTextIcon },
+  // 100 MB and up go straight to the other person's phone (ADR 0056).
+  { source: 'document', label: 'Document', detail: 'Any file, any size', icon: FileTextIcon },
 ];
 
 /** Who may delete what for everyone, for the reasons shown (the engine checks again). */
@@ -1342,6 +1343,12 @@ function ComposerView({
               detail: 'Ludo, Tic-Tac-Toe, Connect Four and more',
               icon: DicesIcon,
               onPress: () => router.push({ pathname: '/game/start', params: { conversationId } }),
+            },
+            {
+              label: 'Transfers',
+              detail: 'Files going straight between phones',
+              icon: ArrowDownIcon,
+              onPress: () => router.push('/transfers'),
             },
           ]}
         />

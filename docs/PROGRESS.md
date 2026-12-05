@@ -17,6 +17,33 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-06 — Phase 50: Direct files B: Android — 🔄 partial (code done; device build and checks open)
+**Done:**
+- Phone direct files (ADR 0056 §9): `src/direct/*`, the `pingdost-files` native module (reads in place, Save to Downloads, the `dataSync` service), the react-native-webrtc patch, migration 012, `planSend` in `send.ts` (documents picked without a copy; a Preparing pass for files of 100 MB and up), `via = 'direct'` rows through the existing controls, bubbles from the chat-core wording, the Transfers screen (attach sheet + Settings → Storage).
+- Server `file` push (`PACKET_FLAG_FILE`, 10 min per device, never for blocked senders); the web service worker shows it.
+- The draft limit is now the direct maximum (64 GiB) where the module exists; the Document tile says "Any file, any size".
+**Remaining:**
+- [ ] A dev build with the user's phone attached (`pnpm --filter @pingdost/mobile android`, local Gradle; the installed build is stale since Phase 49). Ask before any EAS build.
+- [ ] Device checks with `sim-client peer` (`!direct 20`, `!direct 1000`): 20 MB both ways; 1 GB with Wi-Fi off and on mid-way and the screen off; Retry after "Couldn't connect directly" (peer `--relay`, coturn stopped); Stop sharing; Save to Downloads; a `content://` document of 100 MB or more (random access).
+- [ ] Record throughput over the base64 bridge in ADR 0056 Evidence. Below 5 MB/s, list the options (bigger frames, a native data path).
+**Deviations / decisions:** ADR 0056 §9:
+- `dataSync`, not `connectedDevice`.
+- Presence decides direct vs staged for small files, so groups stay staged.
+- Big received files are saved, not opened.
+- A sender can't open a big file it sent.
+- Big files with no Internet are refused.
+**Verification results:**
+- `pnpm turbo run lint typecheck test` passes for mobile, chat-core, protocol, shared-types, message-engine, server and web.
+- New unit tests: `direct/offers.test.ts`, `direct/route.test.ts`, `attachments/direct-status.test.ts`, chat-core `direct-files.test.ts`. The log-hygiene tests are green.
+- `push.int.test.ts` (with the new file-push cases) and `direct-files.int.test.ts` pass (16 tests).
+- Gradle `:pingdost-files:compileDebugKotlin` and `:react-native-webrtc:compileDebugJavaWithJavac` pass.
+- No phone was attached, so no device checks have run.
+**Known issues / tech debt:**
+- `apps/mobile/.expo/types/router.d.ts` was hand-edited for `/transfers` (git-ignored; `expo start` regenerates it).
+- `reconnected()` judges a direct row's size by its ciphertext size (a file just under 100 MB may wait for a tap).
+- Data-channel flow control polls every 15 ms; check CPU use on the device.
+**Next:** finish Phase 50's device items, then Phase 51 (web), which has handoff notes from this phase.
+
 ## 2026-12-05 — Phase 49: Direct files A: protocol, transfer engine, sim clients — ✅ done
 **Done:** the user's request: share files of any size with no server storage, nearby and online (CHANGES 2026-12-05, ADR 0056; phases 49–52 planned with the user's choices).
 - Rust `attachment_encrypt_chunk` (STREAM by index). WASM and native bindings regenerated. `encryptAttachmentChunk` added to `CryptoProvider`.

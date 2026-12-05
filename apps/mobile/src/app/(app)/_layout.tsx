@@ -18,6 +18,12 @@ function useNotificationTaps(): void {
   const router = useRouter();
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
+    // "Someone is waiting for a file you shared" (ADR 0056): the Transfers screen.
+    if (response?.notification.request.content.data?.transfers === true) {
+      router.push('/transfers');
+      void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
+      return;
+    }
     const conversationId = conversationOf(response);
     if (!conversationId) return;
     router.push({ pathname: '/chat/[conversationId]', params: { conversationId } });
@@ -132,6 +138,7 @@ function Screens() {
         options={{ title: 'Forward to', presentation: 'modal', ...MODAL }}
       />
       <Stack.Screen name="media/[messageId]" options={{ title: '' }} />
+      <Stack.Screen name="transfers" options={{ title: 'Transfers' }} />
       <Stack.Screen name="game/ludo-setup" options={{ title: 'Play Ludo' }} />
       <Stack.Screen name="game/ludo" options={{ title: 'Ludo' }} />
       <Stack.Screen name="game/[gameId]" options={{ title: 'Ludo' }} />

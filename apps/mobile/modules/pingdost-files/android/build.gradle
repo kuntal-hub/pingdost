@@ -1,0 +1,19 @@
+// Direct files on Android (Phase 50, ADR 0056): random-access reads of picked files in place
+// (`content://`, no copy), saving decrypted files to Downloads through MediaStore, and the
+// `dataSync` foreground service that keeps a transfer running with the screen off. Android's
+// own APIs only. Local module: autolinked from apps/mobile/modules.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.pingdost.files'
+version = '0.1.0'
+
+android {
+  namespace "com.pingdost.files"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}

@@ -41,7 +41,7 @@ self.addEventListener('push', (event) => {
       } catch {
         // Not JSON: treat it as a wake.
       }
-      if (kind !== 'wake' && kind !== 'call' && kind !== 'circle') return;
+      if (kind !== 'wake' && kind !== 'call' && kind !== 'circle' && kind !== 'file') return;
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       // A visible tab gets the message (or the call invite) over its own connection.
       if (windows.some((client) => client.visibilityState === 'visible')) return;
@@ -69,6 +69,17 @@ self.addEventListener('push', (event) => {
           tag: 'pingdost-circle',
           icon: '/icons/icon-192.png',
           data: { url: '/circle' },
+        });
+        return;
+      }
+      if (kind === 'file') {
+        // Someone tried to pull a direct file this browser shares (ADR 0056); it is served once
+        // PingDost is open again.
+        await self.registration.showNotification('PingDost', {
+          body: 'Someone is waiting for a file you shared',
+          tag: 'pingdost-file',
+          icon: '/icons/icon-192.png',
+          data: { url: '/' },
         });
         return;
       }

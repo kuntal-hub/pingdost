@@ -4,6 +4,7 @@
 import type { File } from 'expo-file-system';
 import { FileMode } from 'expo-file-system';
 
+import { readSourceChunks } from '@/direct/source';
 import {
   decryptStream,
   encryptStream,
@@ -22,8 +23,14 @@ export interface VaultEntry {
   file: File;
 }
 
-/** Encrypts `source` into a new vault file under a fresh attachment ID. */
-export async function encryptToVault(provider: CryptoProvider, source: File): Promise<VaultEntry> {
+/**
+ * Encrypts `source` into a new vault file under a fresh attachment ID. A string is a picked
+ * document's URI, read where it is (`content://` through PingdostFiles).
+ */
+export async function encryptToVault(
+  provider: CryptoProvider,
+  source: File | string,
+): Promise<VaultEntry> {
   const attachmentId = uuidv7();
   const file = vaultFile(attachmentId);
   removeFile(file);
@@ -31,7 +38,10 @@ export async function encryptToVault(provider: CryptoProvider, source: File): Pr
   const handle = file.open(FileMode.Truncate);
   let complete = false;
   try {
-    const stream = encryptStream(provider, readChunks(source));
+    const stream = encryptStream(
+      provider,
+      typeof source === 'string' ? readSourceChunks(source) : readChunks(source),
+    );
     let pending: Uint8Array[] = [];
     let pendingBytes = 0;
     const flush = async () => {

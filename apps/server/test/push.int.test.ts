@@ -8,7 +8,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { CryptoProvider } from '@pingdost/crypto';
-import { Accepted_Status } from '@pingdost/protocol';
+import { Accepted_Status, PacketFlag, PacketKind } from '@pingdost/protocol';
 
 import { cryptoProvider } from './devices';
 import { apnsKeyPair, startFakeApns, type FakeApns } from './fake-apns';
@@ -241,6 +241,81 @@ describe('push wakes', () => {
       expect(await tokens().countDocuments({ _id: gone.deviceId })).toBe(0),
     );
     expect(fcmBodies.length).toBe(before + 1);
+    socket.close();
+  });
+});
+
+describe('file pushes (direct files, ADR 0056)', () => {
+  async function ephemeral(
+    socket: TestSocket,
+    from: TestDeviceSession,
+    to: TestDeviceSession,
+    flags: number,
+  ) {
+    const built = envelopePacket(server, from.deviceId, to.deviceId, {
+      kind: PacketKind.EPHEMERAL,
+      ttlMs: 60_000,
+      ciphertext: new TextEncoder().encode('FILE-MARKER v=0 a=candidate'),
+    });
+    built.packet.flags = flags;
+    return socket.reply(
+      socket.send({ body: { case: 'ephemeral', value: { packet: built.packet } } }),
+    );
+  }
+
+  it('tells an offline source once per 10 minutes, with nothing about the file', async () => {
+    const alice = await deviceSession(server, crypto);
+    const bob = await deviceSession(server, crypto);
+    const carol = await deviceSession(server, crypto);
+    await linkUsers(server, alice, bob);
+    await linkUsers(server, alice, carol);
+    await putToken(bob, 'token-file-bob');
+    await putToken(carol, 'token-file-carol');
+    const socket = await TestSocket.connect(server, alice);
+    const before = fcmBodies.length;
+
+    // Alice pulls a file Bob's offline phone shares.
+    expect(await ephemeral(socket, alice, bob, PacketFlag.FILE)).toMatchObject({
+      case: 'error',
+      value: { code: 'RECIPIENT_OFFLINE' },
+    });
+    await vi.waitFor(() => expect(fcmBodies.length).toBe(before + 1));
+    const body = fcmBodies[before] ?? '';
+    expect(JSON.parse(body)).toEqual({
+      message: {
+        token: 'token-file-bob',
+        data: { t: 'file' },
+        android: { priority: 'HIGH', collapse_key: 'file', ttl: '3600s' },
+      },
+    });
+    for (const secret of ['FILE-MARKER', alice.userId, alice.deviceId, bob.deviceId]) {
+      expect(body).not.toContain(secret);
+    }
+
+    // Retries inside the window, and file signals without the flag (ICE, answers), push nothing.
+    await ephemeral(socket, alice, bob, PacketFlag.FILE);
+    await ephemeral(socket, alice, carol, 0);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(fcmBodies.length).toBe(before + 1);
+    socket.close();
+  });
+
+  it('never tells a source about a sender it blocked', async () => {
+    const alice = await deviceSession(server, crypto);
+    const bob = await deviceSession(server, crypto);
+    await linkUsers(server, alice, bob);
+    await putToken(bob, 'token-file-blocker');
+    const blocked = await server.app.inject({
+      method: 'PUT',
+      url: `/v1/blocks/${alice.userId}`,
+      headers: bearer(bob.accessToken),
+    });
+    expect(blocked.statusCode).toBeLessThan(300);
+    const socket = await TestSocket.connect(server, alice);
+    const before = fcmBodies.length;
+    await ephemeral(socket, alice, bob, PacketFlag.FILE);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(fcmBodies.length).toBe(before);
     socket.close();
   });
 });

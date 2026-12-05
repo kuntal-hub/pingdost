@@ -43,6 +43,13 @@ auditConfig:
     - GHSA-gcqx-w48m-w2h4 # deepmerge inside @expo/config (no fixed version)
     - GHSA-g7r4-m6w7-qqqr # esbuild dev server inside tsup (we never run its server)
 
+# Local fixes to dependencies (`pnpm patch <pkg>@<version>`, then `pnpm patch-commit`; restore
+# this file's comments afterwards).
+patchedDependencies:
+  # Android data channels (ADR 0056): a real bufferedAmount query and no silently dropped
+  # messages. Re-make the patch when react-native-webrtc is upgraded.
+  react-native-webrtc@155.0.1: patches/react-native-webrtc@155.0.1.patch
+
 # Shared exact versions; packages reference them as "catalog:".
 catalog:
   '@types/node': 24.19.2

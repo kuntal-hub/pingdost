@@ -22,6 +22,8 @@ export const MESSAGES_CHANNEL = 'messages';
 export const MISSED_CALLS_CHANNEL = 'missed_calls';
 /** Circle requests and accepts (Phase 37). */
 export const CIRCLE_CHANNEL = 'circle';
+/** Direct files: someone waits for a file this phone shares (ADR 0056). */
+export const FILES_CHANNEL = 'files';
 /** Phase 12's placeholder for calls, replaced by the native channels: removed. */
 const OLD_CALLS_CHANNEL = 'calls';
 
@@ -72,6 +74,12 @@ export function ensureChannels(): Promise<void> {
     await Notifications.setNotificationChannelAsync(CIRCLE_CHANNEL, {
       name: 'Circle requests',
       description: 'Someone asks to join your circle, or accepts your request',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+    });
+    await Notifications.setNotificationChannelAsync(FILES_CHANNEL, {
+      name: 'Shared files',
+      description: 'Someone is waiting for a file you shared',
       importance: Notifications.AndroidImportance.DEFAULT,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
     });

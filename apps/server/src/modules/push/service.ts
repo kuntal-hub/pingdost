@@ -18,6 +18,7 @@ import type { Logger } from 'pino';
 import {
   PUSH_CALL,
   PUSH_CIRCLE,
+  PUSH_FILE,
   PUSH_WAKE,
   type PushPayload,
   type PushProvider,
@@ -65,6 +66,8 @@ const MAX_BACKOFF_MS = 30_000;
 const CALL_THROTTLE_MS = 15_000;
 /** At most one circle push per device in this window (Phase 37); the app fetches the lists. */
 const CIRCLE_THROTTLE_MS = 60_000;
+/** At most one file push per device in this window (ADR 0056); requesters retry far more often. */
+export const FILE_THROTTLE_MS = 10 * 60_000;
 
 export class PushService implements PushNotifier {
   readonly #devices = new Map<string, DeviceState>();
@@ -72,6 +75,8 @@ export class PushService implements PushNotifier {
   readonly #rings = new Map<string, number>();
   /** Device ID → when its last circle push went out. */
   readonly #circles = new Map<string, number>();
+  /** Device ID → when its last file push went out. */
+  readonly #files = new Map<string, number>();
   readonly #inflight = new Set<Promise<void>>();
   readonly #abort = new AbortController();
 
@@ -124,17 +129,28 @@ export class PushService implements PushNotifier {
   }
 
   circle(deviceId: string): void {
-    if (this.#abort.signal.aborted) return;
-    const now = this.o.clock.now();
-    const last = this.#circles.get(deviceId);
-    if (last !== undefined && now - last < CIRCLE_THROTTLE_MS) return;
-    this.#circles.set(deviceId, now);
-    if (this.#circles.size >= PRUNE_AT) {
-      for (const [id, at] of this.#circles) {
-        if (now - at >= CIRCLE_THROTTLE_MS) this.#circles.delete(id);
-      }
+    if (this.#once(this.#circles, deviceId, CIRCLE_THROTTLE_MS)) {
+      this.#track(this.#deliver(deviceId, PUSH_CIRCLE));
     }
-    this.#track(this.#deliver(deviceId, PUSH_CIRCLE));
+  }
+
+  file(deviceId: string): void {
+    if (this.#once(this.#files, deviceId, FILE_THROTTLE_MS)) {
+      this.#track(this.#deliver(deviceId, PUSH_FILE));
+    }
+  }
+
+  /** Whether a push for `deviceId` may go now, at most once per `window`; records it if so. */
+  #once(times: Map<string, number>, deviceId: string, window: number): boolean {
+    if (this.#abort.signal.aborted) return false;
+    const now = this.o.clock.now();
+    const last = times.get(deviceId);
+    if (last !== undefined && now - last < window) return false;
+    times.set(deviceId, now);
+    if (times.size >= PRUNE_AT) {
+      for (const [id, at] of times) if (now - at >= window) times.delete(id);
+    }
+    return true;
   }
 
   /** Cancels deferred wakes and retries, then waits for sends in flight. */
@@ -144,6 +160,7 @@ export class PushService implements PushNotifier {
     this.#devices.clear();
     this.#rings.clear();
     this.#circles.clear();
+    this.#files.clear();
     await Promise.allSettled([...this.#inflight]);
     await Promise.allSettled(
       Object.values(this.o.senders).map((sender) => sender.close?.() ?? Promise.resolve()),

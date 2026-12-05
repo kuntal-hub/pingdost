@@ -32,6 +32,9 @@ import {
   VideoIcon,
 } from '@/components/icon';
 import { Text } from '@/components/text';
+import { useDirectLive } from '@/direct/hooks';
+import { stopSharing } from '@/direct/runtime';
+import { saveToDownloads, useSaves } from '@/direct/save';
 import { attachmentType } from '@/engine/labels';
 import { cancelMesh, pauseMesh, resumeMesh, useMeshFiles } from '@/nearby/files';
 import { formatSize } from '@pingdost/attachments';
@@ -46,9 +49,47 @@ const ACTION_LABELS: Record<TransferAction, string> = {
   resume: 'Resume',
   cancel: 'Cancel',
   retry: 'Retry',
+  stop_sharing: 'Stop sharing',
+  save: 'Save to Downloads',
 };
 
-async function act(action: TransferAction, row: AttachmentRow): Promise<void> {
+/** Direct files' own buttons (ADR 0056); the others go through the usual controls. */
+async function actDirect(
+  action: 'stop_sharing' | 'save',
+  row: AttachmentRow,
+  info: AttachmentInfo,
+): Promise<void> {
+  if (action === 'save') {
+    try {
+      await saveToDownloads(info);
+      Alert.alert('Saved', `${displayName(info)} is in your Downloads folder.`);
+    } catch {
+      Alert.alert('Could not save the file', 'Check that the phone has space, then try again.');
+    }
+    return;
+  }
+  return new Promise((resolve) =>
+    Alert.alert(
+      'Stop sharing?',
+      "Devices that haven't downloaded this file yet won't be able to. The message stays in the chat.",
+      [
+        { text: 'Keep sharing', style: 'cancel', onPress: () => resolve() },
+        {
+          text: 'Stop sharing',
+          style: 'destructive',
+          onPress: () => void stopSharing(row.attachmentId).finally(resolve),
+        },
+      ],
+    ),
+  );
+}
+
+async function act(
+  action: TransferAction,
+  row: AttachmentRow,
+  info: AttachmentInfo,
+): Promise<void> {
+  if (action === 'stop_sharing' || action === 'save') return actDirect(action, row, info);
   // Files over the nearby mesh (ADR 0027) have their own controls.
   if (row.via === 'mesh') {
     if (action === 'pause') return pauseMesh(row);
@@ -112,12 +153,14 @@ export function exportFile(info: AttachmentInfo): void {
   );
 }
 
-function Controls({
+export function Controls({
   row,
+  info,
   actions,
   outgoing,
 }: {
   row: AttachmentRow | undefined;
+  info: AttachmentInfo;
   actions: TransferAction[];
   outgoing: boolean;
 }) {
@@ -129,7 +172,7 @@ function Controls({
           key={action}
           accessibilityRole="button"
           accessibilityLabel={ACTION_LABELS[action]}
-          onPress={() => void act(action, row).catch(() => undefined)}
+          onPress={() => void act(action, row, info).catch(() => undefined)}
           className={`min-h-[36px] justify-center rounded-full px-4 active:opacity-70 ${
             outgoing ? 'bg-on-primary/15' : 'bg-accent/15'
           }`}
@@ -143,7 +186,7 @@ function Controls({
   );
 }
 
-function ProgressBar({ value, outgoing }: { value: number; outgoing: boolean }) {
+export function ProgressBar({ value, outgoing }: { value: number; outgoing: boolean }) {
   return (
     <View
       accessibilityRole="progressbar"
@@ -402,11 +445,20 @@ export function AttachmentContent({
         : state.incoming[rows.file.attachmentId]
       : undefined,
   );
+  const direct = useDirectLive(rows.file);
+  const saving = useSaves((state) => (info ? state.saving[info.attachmentId] : undefined));
   if (!info) return null;
-  const status = transferStatus(rows.file, rows.fileProgress, info.plaintextSize, mesh);
+  const status = transferStatus(rows.file, rows.fileProgress, info.plaintextSize, mesh, direct);
   const media = info.mimeType.startsWith('image/') || info.mimeType.startsWith('video/');
   const audio = info.mimeType.startsWith('audio/');
   const busy = rows.file?.state === 'transferring' && rows.file.direction === 'down';
+  // A big received file is saved rather than opened (no temporary copy of gigabytes).
+  const saveFirst = status.actions.includes('save');
+  if (saving !== undefined) {
+    status.text = `Saving to Downloads ${Math.floor(saving * 100)}%`;
+    status.progress = saving;
+    status.actions = [];
+  }
 
   return (
     <View className="gap-2">
@@ -415,7 +467,7 @@ export function AttachmentContent({
           message={message}
           info={info}
           thumbnail={thumbnail}
-          available={status.available}
+          available={status.available && !saveFirst}
           busy={busy}
           onOpen={() =>
             router.push({
@@ -430,7 +482,7 @@ export function AttachmentContent({
       ) : (
         <FileCard
           info={info}
-          available={status.available}
+          available={status.available && !saveFirst}
           outgoing={outgoing}
           onLongPress={onLongPress}
         />
@@ -444,7 +496,7 @@ export function AttachmentContent({
           {status.text}
         </Text>
       )}
-      <Controls row={rows.file} actions={status.actions} outgoing={outgoing} />
+      <Controls row={rows.file} info={info} actions={status.actions} outgoing={outgoing} />
     </View>
   );
 }

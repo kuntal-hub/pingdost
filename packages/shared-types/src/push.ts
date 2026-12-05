@@ -51,8 +51,13 @@ export type PushTokenRequest = z.infer<typeof PushTokenRequestSchema>;
  * when the invite arrives. No caller, no SDP. Nothing else may be added. (On iOS the APNs
  * request adds a constant `aps` dictionary around it so iOS shows "New message"; ADR 0032.)
  */
-export type PushPayload = { t: 'wake' } | { t: 'call' } | { t: 'circle' };
+export type PushPayload = { t: 'wake' } | { t: 'call' } | { t: 'circle' } | { t: 'file' };
 export const PUSH_WAKE: PushPayload = Object.freeze({ t: 'wake' });
 export const PUSH_CALL: PushPayload = Object.freeze({ t: 'call' });
 /** A circle request arrived or was accepted (Phase 37): the app fetches the lists itself. */
 export const PUSH_CIRCLE: PushPayload = Object.freeze({ t: 'circle' });
+/**
+ * Someone tried to pull a direct file this device shares while it was offline (ADR 0056): the
+ * app says "Someone is waiting for a file you shared". It names no file and no person.
+ */
+export const PUSH_FILE: PushPayload = Object.freeze({ t: 'file' });

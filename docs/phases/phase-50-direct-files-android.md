@@ -21,22 +21,22 @@ On the phone, a file of any size goes straight to the other person's devices whi
 - Frames are at most 32,840 bytes (`DIRECT_FRAME_MAX_BYTES`), so the data channel needs no larger `max-message-size`. Base64 over the bridge is still the open speed question.
 
 ## Tasks
-- [ ] **WebRTC data channel platform** on react-native-webrtc (the `Pipe` of 49). Measure throughput phone ↔ sim peer on Wi-Fi. If base64 over the bridge caps it badly (< 5 MB/s), record the numbers and options (larger messages, a native data path) in ADR 0056.
-- [ ] **Sending:**
+- [ ] **WebRTC data channel platform** on react-native-webrtc (the `Pipe` of 49). *Code done (`src/direct/platform.ts` + the react-native-webrtc patch); the throughput measurement needs a device.* Measure throughput phone ↔ sim peer on Wi-Fi. If base64 over the bridge caps it badly (< 5 MB/s), record the numbers and options (larger messages, a native data path) in ADR 0056.
+- [x] **Sending:**
   - `chooseRoute` in `send.ts` (presence of the recipients; the 16-device cap);
-  - big files read in place (`content://` with random access; the picker without copying to the cache). Confirm random access on a device;
+  - big files read in place (`content://` with random access; the picker without copying to the cache). Confirm random access on a device (pending);
   - the "Preparing…" pass for the manifest's hashes, with progress and cancel;
   - the chunk-hash list kept with the offer;
   - migration 012: `direct_offers` (source, allowed and done devices, expiry), `attachments.via = 'direct'`.
-- [ ] **Receiving:** auto-download under 100 MB by the existing preferences; a tap for 100 MB and up; a free-space check; the vault copy; **Save to device** (decrypt to Downloads via MediaStore) for files too big to preview.
-- [ ] **Bubbles** (ui-tokens, primitives, no hardcoded colors):
+- [x] **Receiving:** auto-download under 100 MB by the existing preferences; a tap for 100 MB and up; a free-space check; the vault copy; **Save to device** (decrypt to Downloads via MediaStore) for files too big to preview.
+- [x] **Bubbles** (ui-tokens, primitives, no hardcoded colors):
   - sender: waiting, sending with % and speed, "Downloaded by N of M", **Stop sharing**;
   - receiver: waiting for the sender, downloading with % / speed / time left, pause, cancel, "Couldn't connect directly" + **Retry**, stopped, file changed.
-- [ ] **Transfers screen** (from the chat menu and Settings → Storage): every direct transfer in and out, grouped by state, with speed, time left and the same actions. It reads like a file-sharing app.
-- [ ] **Background:** a foreground service while a transfer runs (pick the type under Android 14/15 rules, e.g. `dataSync`'s daily limit vs `connectedDevice`; record it in ADR 0056), with wake and Wi-Fi locks; it stops when idle.
-- [ ] **Nudge:** server push kind `file` (content-free, "Someone is waiting for a file you shared"), sent when a REQUEST gets `RECIPIENT_OFFLINE`, at most once per file per 10 min. `push.int.test.ts` case.
-- [ ] **Native build:** the Rust function (49) and any new service: `build:android`, then a dev build (local Gradle, or EAS: ask the user first, it uses the monthly quota).
-- [ ] **Tests:** unit tests for routing, offer storage (migration 012), bubble wording and the receiver state machine; the log-hygiene test stays green.
+- [x] **Transfers screen** (from the chat menu and Settings → Storage): every direct transfer in and out, grouped by state, with speed, time left and the same actions. It reads like a file-sharing app.
+- [x] **Background:** a foreground service while a transfer runs (pick the type under Android 14/15 rules, e.g. `dataSync`'s daily limit vs `connectedDevice`; record it in ADR 0056), with wake and Wi-Fi locks; it stops when idle.
+- [x] **Nudge:** server push kind `file` (content-free, "Someone is waiting for a file you shared"), sent when a REQUEST gets `RECIPIENT_OFFLINE`, at most once per file per 10 min. `push.int.test.ts` case.
+- [ ] **Native build:** *`build:android` done in 49; the new module and the patched WebRTC code compile (Gradle). The dev build itself waits for the user's phone.* the Rust function (49) and any new service: `build:android`, then a dev build (local Gradle, or EAS: ask the user first, it uses the monthly quota).
+- [x] **Tests:** unit tests for routing, offer storage (migration 012), bubble wording and the receiver state machine; the log-hygiene test stays green.
 - [ ] **Device checks** (one phone is enough):
   - phone ↔ `sim-client peer`: a 20 MB direct file both ways, a 1 GB file with Wi-Fi off and back on mid-way, Retry after "Couldn't connect directly" (peer with `--relay`, no coturn), and Stop sharing;
   - phone ↔ web after Phase 51.

@@ -1,9 +1,12 @@
 // Picking something to send (Phase 15): photos and videos from the gallery (the system photo
-// picker; no storage permission), the camera, or any document. Each picker hands back its own
-// copy in the app cache, which the send flow deletes once the file is encrypted.
+// picker; no storage permission), the camera, or any document. The image pickers hand back
+// their own copy in the app cache, which the send flow deletes once the file is encrypted (or
+// keeps while a big one is shared, ADR 0056); documents are read in place.
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { create } from 'zustand';
+
+import { PingdostFiles } from '@/direct/native';
 
 import { makeDraft, type Draft } from './send';
 
@@ -32,14 +35,17 @@ async function fromImagePicker(result: ImagePicker.ImagePickerResult): Promise<D
 /** Opens a picker; null when the user backed out. */
 export async function pick(source: PickSource): Promise<Draft | null> {
   if (source === 'document') {
+    // Documents are read where they are (ADR 0056): a 4 GB video is never copied before it is
+    // sent. Builds without the PingdostFiles module still take the picker's copy.
+    const copy = !PingdostFiles;
     const result = await DocumentPicker.getDocumentAsync({
       type: '*/*',
-      copyToCacheDirectory: true,
+      copyToCacheDirectory: copy,
       multiple: false,
     });
     const asset = result.canceled ? undefined : result.assets[0];
     if (!asset) return null;
-    return makeDraft({ uri: asset.uri, name: asset.name, temporary: true });
+    return makeDraft({ uri: asset.uri, name: asset.name, temporary: copy });
   }
   if (source === 'library') {
     return fromImagePicker(

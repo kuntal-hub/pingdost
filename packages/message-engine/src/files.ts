@@ -13,6 +13,7 @@
 import {
   fileSignalFromProto,
   fileSignalToProto,
+  PacketFlag,
   type FileSignalData,
   type IncomingFileSignal,
 } from '@pingdost/protocol';
@@ -62,10 +63,13 @@ export class FileSignals {
         ? lookup.record.devices.find((d) => d.deviceId === deviceId)
         : undefined;
     if (!device) return { ok: false, code: 'UNKNOWN_DEVICE', retryable: false };
-    return this.channel.sendTo(userId, device, {
-      case: 'fileTransfer',
-      value: fileSignalToProto(signal),
-    });
+    // A request to an offline source gets its user a content-free `file` push.
+    return this.channel.sendTo(
+      userId,
+      device,
+      { case: 'fileTransfer', value: fileSignalToProto(signal) },
+      signal.type === 'request' ? PacketFlag.FILE : 0,
+    );
   }
 
   on(listener: (signal: IncomingFileSignal) => void): () => void {

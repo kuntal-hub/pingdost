@@ -41,6 +41,10 @@ enum PacketFlag {
   // An EPHEMERAL call invite (ADR 0028): when the recipient device is offline, the server
   // sends it a content-free `call` push, so it connects and gets the next copy of the invite.
   PACKET_FLAG_RING = 2;
+  // An EPHEMERAL direct-file pull request (ADR 0056): when the source device is offline, the
+  // server sends it a content-free `file` push (at most one per device per 10 minutes), so its
+  // user can open the app and share the file.
+  PACKET_FLAG_FILE = 4;
 }
 
 message TransportPacket {

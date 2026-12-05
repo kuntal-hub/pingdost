@@ -1,11 +1,96 @@
 // What an attachment bubble says and offers, from its transfer rows (ADR 0018). Pure, so the
 // wording and the offered actions are unit-tested.
 import { formatSize, meshTimeEstimate } from '@pingdost/attachments';
+import { directDownStatus, directUpStatus, type DirectFailure } from '@pingdost/chat-core';
 
 import type { AttachmentRow } from './repo';
 import { transferErrorText } from './rules';
 
-export type TransferAction = 'download' | 'pause' | 'resume' | 'cancel' | 'retry';
+export type TransferAction =
+  | 'download'
+  | 'pause'
+  | 'resume'
+  | 'cancel'
+  | 'retry'
+  /** Direct files (ADR 0056): the sender ends sharing; the receiver saves to Downloads. */
+  | 'stop_sharing'
+  | 'save';
+
+/** What the direct runtime knows about a direct file right now (ADR 0056). */
+export interface DirectLive {
+  /** A download running now. */
+  down?: {
+    state: 'connecting' | 'transferring' | 'waiting';
+    bytes: number;
+    bytesPerSecond: number;
+  };
+  /** Pulls of this file running now, summed. */
+  up?: { count: number; bytes: number; total: number; bytesPerSecond: number };
+  /** This phone's offer, when it sent the file. */
+  offer?: { allowed: number; done: number; stopped: boolean; expiresAt: number };
+  fileChanged?: boolean;
+  now: number;
+}
+
+/** Files this big are saved to Downloads rather than opened through a temporary copy. */
+export const SAVE_FIRST_BYTES = 100 * 1_048_576;
+
+/** A direct file's bubble: shared wording from @pingdost/chat-core plus what opens here. */
+function directStatus(
+  row: AttachmentRow,
+  plaintextSize: number,
+  held: number,
+  live: DirectLive,
+): TransferStatus {
+  if (row.direction === 'up') {
+    const offer = live.offer;
+    const status = directUpStatus({
+      allowed: offer?.allowed ?? 0,
+      done: offer?.done ?? 0,
+      stopped: offer?.stopped ?? false,
+      expired: offer ? offer.expiresAt <= live.now : true,
+      fileChanged: live.fileChanged ?? false,
+      active: live.up,
+    });
+    // Big files were never copied: the phone shows them from where they were picked.
+    return { available: row.localPath !== null, ...status };
+  }
+  if (row.state === 'gone' || row.state === 'removed') {
+    return transferStatus({ ...row, via: null }, undefined, plaintextSize);
+  }
+  const state = row.state === 'transferring' ? (live.down?.state ?? 'connecting') : row.state;
+  const status = directDownStatus({
+    state,
+    failure: row.state === 'failed' ? directFailureFor(row.error) : undefined,
+    bytes: live.down?.bytes ?? held,
+    total: row.ciphertextSize,
+    bytesPerSecond: live.down?.bytesPerSecond ?? 0,
+    size: plaintextSize,
+  });
+  const done = row.state === 'done';
+  return {
+    available: done,
+    ...status,
+    actions:
+      done && row.role === 'file' && plaintextSize >= SAVE_FIRST_BYTES ? ['save'] : status.actions,
+  };
+}
+
+function directFailureFor(error: AttachmentRow['error']): DirectFailure {
+  switch (error) {
+    case 'source_offline':
+    case 'no_route':
+    case 'lost':
+    case 'stopped':
+    case 'file_changed':
+    case 'not_allowed':
+    case 'no_space':
+    case 'invalid':
+      return error;
+    default:
+      return 'error';
+  }
+}
 
 export interface TransferStatus {
   /** The file can be opened from this phone. */
@@ -83,10 +168,14 @@ export function transferStatus(
   live: number | undefined,
   plaintextSize: number,
   mesh?: MeshProgress,
+  direct?: DirectLive,
 ): TransferStatus {
   const size = formatSize(plaintextSize);
   if (!row) return { available: false, progress: undefined, text: '', actions: [] };
   if (row.via === 'mesh' && row.state !== 'done') return meshStatus(row, plaintextSize, mesh);
+  if (row.via === 'direct') {
+    return directStatus(row, plaintextSize, live ?? row.transferred, direct ?? { now: Date.now() });
+  }
   const moved = live ?? row.transferred;
   const fraction = row.ciphertextSize > 0 ? Math.min(1, moved / row.ciphertextSize) : 0;
   const percent = `${Math.floor(fraction * 100)}%`;

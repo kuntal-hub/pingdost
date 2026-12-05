@@ -146,6 +146,8 @@ function OptionRow({
 function stageText(stage: SendStage | undefined): string {
   if (!stage) return '';
   if (stage.stage === 'encrypting') return 'Encrypting on this phone…';
+  // A big direct file: one read through it to seal its fingerprints (nothing is copied).
+  if (stage.stage === 'preparing') return `Preparing… ${stage.percent}%`;
   return stage.percent === undefined
     ? 'Compressing…'
     : `Compressing… ${Math.round(stage.percent)}%`;

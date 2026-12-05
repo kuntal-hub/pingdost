@@ -17,12 +17,18 @@ export interface PushNotifier {
   ring(deviceId: string): void;
   /** A circle request arrived or was accepted (Phase 37): a content-free `circle` push. */
   circle(deviceId: string): void;
+  /**
+   * A direct-file pull request could not reach this offline source device (ADR 0056): a
+   * content-free `file` push, at most one per device per 10 minutes.
+   */
+  file(deviceId: string): void;
 }
 
 export const noopPushNotifier: PushNotifier = {
   wake: () => undefined,
   ring: () => undefined,
   circle: () => undefined,
+  file: () => undefined,
 };
 
 export type SendOutcome =

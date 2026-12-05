@@ -28,6 +28,8 @@ import { getCryptoContext } from '@/crypto/bootstrap';
 import { getOrCreateSecret, SECRET_ITEMS, SECURE_STORE_OPTIONS } from '@/crypto/secrets';
 import { readSetting, SETTING_KEYS, writeSetting } from '@/db/settings';
 import { syncSql } from '@/db/sync-sql';
+import { OfferRepo } from '@/direct/offers';
+import { directInProgress, startDirect } from '@/direct/runtime';
 import { startMeshFiles } from '@/nearby/files';
 import { createNearby, disposeNearby, startNearby } from '@/nearby/service';
 import { installNotifier } from '@/push/notifications';
@@ -216,9 +218,10 @@ async function boot(): Promise<ChatRuntime> {
   const background = () => {
     transport.setPresence(false);
     clearTimeout(backgroundTimer);
-    // A ringing or live call keeps the socket (signaling, ICE restarts; ADR 0029).
+    // A ringing or live call keeps the socket (signaling, ICE restarts; ADR 0029), and so does a
+    // direct file on the move (resumes and new pulls need the signaling; ADR 0056).
     const stopUnlessInCall = () => {
-      if (callInProgress()) {
+      if (callInProgress() || directInProgress()) {
         backgroundTimer = setTimeout(stopUnlessInCall, BACKGROUND_GRACE_MS);
         return;
       }
@@ -334,14 +337,23 @@ async function boot(): Promise<ChatRuntime> {
   // transfers resume and new messages' previews download.
   clearPlaintext();
   clearFolder(workDir());
+  const attachments = {
+    engine,
+    provider: context.provider,
+    repo,
+    api: api.attachments,
+    userId,
+    deviceId,
+  };
   cleanup.push(
     watchPlaintext(),
-    startTransfers({
-      engine,
-      provider: context.provider,
-      repo,
-      api: api.attachments,
-      deviceId,
+    startTransfers(attachments),
+    // Direct files (ADR 0056): pulled from and served by devices over data channels.
+    startDirect({
+      context: attachments,
+      offers: new OfferRepo(fastDb, (work) => store.exclusive(work)),
+      userId,
+      iceServers: async () => (await api.calls.turnCredentials()).iceServers,
     }),
     // Files over the nearby mesh (ADR 0027), after the attachment context exists.
     startMeshFiles(db, nearby),

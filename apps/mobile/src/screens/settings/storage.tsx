@@ -195,6 +195,14 @@ export function StorageScreen() {
         </ListSection>
       )}
 
+      <ListSection title="Direct files">
+        <ListRow
+          title="Transfers"
+          subtitle="Files sent straight from phone to phone: progress, retries and what you share"
+          onPress={() => router.push('/transfers')}
+        />
+      </ListSection>
+
       <ListSection title="Nearby relay cache">
         <ListRow
           title={

@@ -22,17 +22,22 @@ export function callActionsFor(
 }
 
 /**
- * The kind of a push (`{"t":"wake"}`, `{"t":"call"}` or `{"t":"circle"}`), however the
- * platform hands it over. Anything else is a wake.
+ * The kind of a push (`{"t":"wake"}`, `{"t":"call"}`, `{"t":"circle"}` or `{"t":"file"}`),
+ * however the platform hands it over. Anything else is a wake.
  */
-export function pushKind(data: unknown, depth = 0): 'wake' | 'call' | 'circle' {
+export type PushKind = 'wake' | 'call' | 'circle' | 'file';
+
+const isKind = (t: unknown): t is Exclude<PushKind, 'wake'> =>
+  t === 'call' || t === 'circle' || t === 'file';
+
+export function pushKind(data: unknown, depth = 0): PushKind {
   if (!data || typeof data !== 'object') return 'wake';
   const record = data as Record<string, unknown>;
-  if (record.t === 'call' || record.t === 'circle') return record.t;
+  if (isKind(record.t)) return record.t;
   if (typeof record.dataString === 'string') {
     try {
       const t = (JSON.parse(record.dataString) as { t?: unknown }).t;
-      if (t === 'call' || t === 'circle') return t;
+      if (isKind(t)) return t;
     } catch {
       // Not JSON: a wake.
     }

@@ -4,26 +4,44 @@
 // plaintext copies the app made (picker copies, compression output) are deleted afterwards.
 import { File } from 'expo-file-system';
 
+import { PingdostFiles } from '@/direct/native';
+import { planSend, refusalText } from '@/direct/route';
+import { directOffers } from '@/direct/runtime';
+import {
+  isContentUri,
+  joinHashes,
+  keptOriginalsDir,
+  prepareDirect,
+  PrepareCancelled,
+  readSourceAt,
+  sourceSize,
+} from '@/direct/source';
+import { useChatStore } from '@/engine/runtime';
 import { meshRecipients, sendMeshRows } from '@/nearby/files';
 import { useNearby } from '@/nearby/service';
 import {
   asRecordedAudio,
   buildManifest,
   canSend,
+  ciphertextSizeFor,
+  DIRECT_FILE_MAX_BYTES,
   formatSize,
   IMAGE_PRESETS,
   SNIFF_BYTES,
   sniffMime,
   THUMBNAIL_MAX_BYTES,
+  type EncryptedAttachment,
   type ImageQuality,
   type MediaDetails,
   type SniffedType,
 } from '@pingdost/attachments';
 import { DEFAULT_LIMITS } from '@pingdost/config/public';
+import { DIRECT_OFFER_TTL_MS, DIRECT_ONLY_BYTES } from '@pingdost/file-transfer';
 import type { MessageRecord } from '@pingdost/message-engine';
+import { uuidv7 } from '@pingdost/protocol';
 
 import { attachmentContext } from './context';
-import { readHead, removeFile } from './files';
+import { removeFile } from './files';
 import {
   compressImage,
   compressVideo,
@@ -49,7 +67,10 @@ export interface Draft {
   durationMs: number | undefined;
   /** A voice note recorded in the app. */
   voice: { waveform: Uint8Array } | undefined;
-  /** The app made this copy (picker cache, recorder): delete it when done. */
+  /**
+   * The app made this copy (picker cache, recorder): delete it when done. A document picked in
+   * place (`content://`) is the user's own file and never deleted.
+   */
   temporary: boolean;
   plan: DraftPlan;
 }
@@ -71,10 +92,10 @@ export async function makeDraft(input: {
   voice?: { waveform: Uint8Array; durationMs: number };
   temporary: boolean;
 }): Promise<Draft> {
-  const file = new File(input.uri);
-  if (!file.exists) throw new SendError('The file could not be read.');
-  const size = file.size;
-  let sniffed = sniffMime(await readHead(file, SNIFF_BYTES));
+  // A picked document is read where it is (`content://`, no copy; ADR 0056).
+  const size = await sourceSize(input.uri).catch(() => -1);
+  if (size < 0) throw new SendError('The file could not be read.');
+  let sniffed = sniffMime(await readSourceAt(input.uri, 0, Math.min(SNIFF_BYTES, size)));
   if (input.voice) sniffed = asRecordedAudio(sniffed);
   let { width, height } = input;
   let durationMs = input.voice?.durationMs ?? input.durationMs ?? undefined;
@@ -95,7 +116,8 @@ export async function makeDraft(input: {
       ...(width ? { width } : {}),
       ...(height ? { height } : {}),
     },
-    undefined,
+    // Any size where files can go straight to the other phone (ADR 0056); 100 MB otherwise.
+    PingdostFiles ? DIRECT_FILE_MAX_BYTES : undefined,
     { videoCompression: videoToolsAvailable },
   );
   return {
@@ -127,7 +149,10 @@ export interface SendChoice {
 }
 
 export type SendStage =
-  { stage: 'compressing'; percent: number | undefined } | { stage: 'encrypting' };
+  | { stage: 'compressing'; percent: number | undefined }
+  /** A big direct file: one pass through the original to commit its chunk hashes. */
+  | { stage: 'preparing'; percent: number }
+  | { stage: 'encrypting' };
 
 export interface SendJob {
   result: Promise<MessageRecord>;
@@ -144,12 +169,18 @@ export function sendDraft(
   let cancelled = false;
   let cancelVideo: (() => void) | undefined;
   const result = (async () => {
-    const { engine, provider, repo } = attachmentContext();
+    const { engine, provider, repo, userId, deviceId } = attachmentContext();
     const made: File[] = [];
     const vault: VaultEntry[] = [];
+    /** A big app-made copy moved aside to be served from; cleared once the send succeeded. */
+    let kept: string | undefined;
+    let moved: string | undefined;
     try {
       const category = draft.sniffed.category;
-      let final = new File(draft.uri);
+      // What is sent: the picked file where it is, or the app's compressed copy.
+      let source = draft.uri;
+      let size = draft.size;
+      let appCopy = draft.temporary;
       let mimeType = draft.sniffed.mimeType;
       let media: Partial<MediaDetails> = {
         ...(draft.width ? { width: draft.width } : {}),
@@ -162,7 +193,9 @@ export function sendDraft(
         onStage({ stage: 'compressing', percent: undefined });
         const out = await compressImage(draft.uri, IMAGE_PRESETS[choice.imageQuality]);
         made.push(out.file);
-        final = out.file;
+        source = out.file.uri;
+        size = out.file.size;
+        appCopy = true;
         mimeType = 'image/jpeg';
         media = { width: out.width, height: out.height };
       } else if (choice.compress && category === 'video' && draft.plan.video) {
@@ -171,10 +204,13 @@ export function sendDraft(
           onStage({ stage: 'compressing', percent }),
         );
         cancelVideo = job.cancel;
-        final = await job.result;
-        made.push(final);
+        const out = await job.result;
+        made.push(out);
+        source = out.uri;
+        size = out.size;
+        appCopy = true;
         mimeType = 'video/mp4';
-        const info = await videoInfo(final.uri).catch(() => undefined);
+        const info = await videoInfo(out.uri).catch(() => undefined);
         media = {
           ...(info?.width ? { width: info.width } : {}),
           ...(info?.height ? { height: info.height } : {}),
@@ -185,18 +221,44 @@ export function sendDraft(
       }
       if (cancelled) throw new SendError('Cancelled.');
 
-      const check = canSend({ size: final.size, category: 'document' });
-      if (check.result !== 'ok') {
+      // How it goes (ADR 0056): over the mesh with no Internet (ADR 0027), straight from this
+      // phone when it is big or everyone is online, else staged on the server.
+      const meshDevices =
+        size < DIRECT_ONLY_BYTES
+          ? await meshRecipients(
+              conversationId,
+              ciphertextSizeFor(size),
+              useNearby.getState().fileMaxMb * 1_048_576,
+            ).catch(() => null)
+          : null;
+      const recipients =
+        meshDevices === null
+          ? await engine.directRecipients(conversationId).catch(() => null)
+          : null;
+      const presence = useChatStore.getState().presence;
+      const plan = planSend({
+        size,
+        mesh: meshDevices !== null,
+        recipients,
+        selfUserId: userId,
+        online: (id) => presence[id] === true,
+      });
+      if (plan.route === 'refused') throw new SendError(refusalText(plan.reason));
+      if (plan.route !== 'direct' && canSend({ size, category: 'document' }).result !== 'ok') {
         throw new SendError(
-          `Even compressed, this is ${formatSize(final.size)}, over the ${formatSize(DEFAULT_LIMITS.attachmentMaxBytes)} limit. It can't be sent.`,
+          `Even compressed, this is ${formatSize(size)}, over the ${formatSize(DEFAULT_LIMITS.attachmentMaxBytes)} limit. It can't be sent.`,
         );
       }
+      const direct = plan.route === 'direct';
+      const mesh = plan.route === 'mesh';
+      const offers = directOffers();
+      if (direct && !offers) throw new SendError('PingDost is still starting. Try again.');
 
       // The preview, made here before encryption (REQ §10.2); a failed one is just left out.
       let preview: ImageOutput | undefined;
       try {
-        if (category === 'image') preview = await imageThumbnail(final.uri);
-        else if (category === 'video') preview = await videoThumbnail(final.uri);
+        if (category === 'image') preview = await imageThumbnail(source);
+        else if (category === 'video') preview = await videoThumbnail(source);
       } catch {
         preview = undefined;
       }
@@ -209,19 +271,42 @@ export function sendDraft(
       onStage({ stage: 'encrypting' });
       const thumb = preview ? await encryptToVault(provider, preview.file) : undefined;
       if (thumb) vault.push(thumb);
-      const main = await encryptToVault(provider, final);
-      vault.push(main);
+      let main: { attachmentId: string; encrypted: EncryptedAttachment; inVault: boolean };
+      if (direct && plan.original) {
+        // 100 MB and up: no copy. One pass commits the chunk hashes; pulls re-encrypt each chunk
+        // from the original with the same key.
+        onStage({ stage: 'preparing', percent: 0 });
+        const encrypted = await prepareDirect(
+          provider,
+          source,
+          size,
+          (fraction) => onStage({ stage: 'preparing', percent: Math.floor(fraction * 100) }),
+          () => cancelled,
+        );
+        main = { attachmentId: uuidv7(), encrypted, inVault: false };
+        if (appCopy) {
+          // A picker or compression copy lives in the cache, which Android may clear: keep it
+          // with the documents until sharing ends.
+          const target = new File(keptOriginalsDir(), main.attachmentId);
+          await new File(source).move(target);
+          source = target.uri;
+          kept = target.uri;
+          moved = target.uri;
+        } else if (isContentUri(source)) {
+          // Readable after a restart too, where the picker's grant allows it.
+          PingdostFiles?.keepAccess(source);
+        }
+      } else {
+        const entry = await encryptToVault(provider, source);
+        vault.push(entry);
+        main = { ...entry, inVault: true };
+      }
+      if (cancelled) throw new SendError('Cancelled.');
+
       const isDocument = category === 'document' || (category === 'audio' && !draft.voice);
-      // No Internet and the contact reachable over nearby: the file goes over the mesh, with no
-      // staged upload (ADR 0027).
-      const meshDevices = await meshRecipients(
-        conversationId,
-        main.encrypted.ciphertextSize,
-        useNearby.getState().fileMaxMb * 1_048_576,
-      ).catch(() => null);
-      const mesh = meshDevices !== null;
+      const route = direct ? { sourceDeviceId: deviceId } : { mesh };
       const manifest = buildManifest({
-        mesh,
+        ...route,
         attachmentId: main.attachmentId,
         encrypted: main.encrypted,
         mimeType,
@@ -229,52 +314,89 @@ export function sendDraft(
         ...(thumb && preview
           ? {
               thumbnail: buildManifest({
+                ...route,
                 attachmentId: thumb.attachmentId,
                 encrypted: thumb.encrypted,
                 mimeType: 'image/jpeg',
                 media: { width: preview.width, height: preview.height },
-                mesh,
               }),
             }
           : {}),
         ...(choice.caption.trim() ? { caption: choice.caption.trim() } : {}),
         media,
       });
-      if (cancelled) throw new SendError('Cancelled.');
 
       const message = await engine.sendAttachment(conversationId, manifest, {
-        // Staged uploads hold the message until the file is on the server; the mesh does not.
-        held: !mesh,
+        // Staged uploads hold the message until the file is on the server; the mesh and direct
+        // files do not.
+        held: plan.route === 'staged',
         ...(choice.replyTo ? { replyTo: choice.replyTo } : {}),
         ...(choice.forwarded ? { forwarded: true } : {}),
       });
       const now = Date.now();
-      const row = (entry: VaultEntry, role: AttachmentRow['role']): AttachmentRow => ({
+      const row = (
+        entry: { attachmentId: string; encrypted: EncryptedAttachment },
+        role: AttachmentRow['role'],
+        inVault: boolean,
+      ): AttachmentRow => ({
         attachmentId: entry.attachmentId,
         messageId: message.messageId,
         conversationId,
         role,
         direction: 'up',
-        state: 'transferring',
+        // A direct file is sent once its message is: the devices pull it from here.
+        state: direct ? 'done' : 'transferring',
         ciphertextSize: entry.encrypted.ciphertextSize,
-        transferred: 0,
-        localPath: entry.attachmentId,
+        transferred: direct ? entry.encrypted.ciphertextSize : 0,
+        localPath: inVault ? entry.attachmentId : null,
         error: null,
         recipients: meshDevices,
         createdAt: now,
         updatedAt: now,
-        via: mesh ? 'mesh' : null,
+        via: direct ? 'direct' : mesh ? 'mesh' : null,
       });
-      const rows = [row(main, 'file'), ...(thumb ? [row(thumb, 'thumbnail')] : [])];
+      const rows = [
+        row(main, 'file', main.inVault),
+        ...(thumb ? [row(thumb, 'thumbnail', true)] : []),
+      ];
       await repo.insert(rows);
+      if (direct && offers && recipients) {
+        const expiresAt = Math.min(now + DIRECT_OFFER_TTL_MS, message.expiresAt ?? Infinity);
+        const offer = (
+          entry: { attachmentId: string; encrypted: EncryptedAttachment },
+          original: boolean,
+        ) => ({
+          attachmentId: entry.attachmentId,
+          messageId: message.messageId,
+          conversationId,
+          plaintextSize: entry.encrypted.plaintextSize,
+          source: original ? ('original' as const) : ('vault' as const),
+          sourceUri: original ? source : null,
+          chunkHashes: joinHashes(entry.encrypted.chunkHashes),
+          allowed: recipients,
+          doneDeviceIds: [],
+          expiresAt,
+          stopped: false,
+          createdAt: now,
+        });
+        await offers.insert(offer(main, !main.inVault));
+        if (thumb) await offers.insert(offer(thumb, false));
+      }
       if (mesh) await sendMeshRows(rows);
       vault.length = 0; // kept: the rows point at them now
+      kept = undefined;
       discardDraft(draft);
       void kick();
       return message;
+    } catch (error) {
+      if (error instanceof PrepareCancelled) throw new SendError('Cancelled.');
+      throw error;
     } finally {
-      for (const file of made) removeFile(file);
+      // `move` points the File at its new place: the kept copy is never in this sweep.
+      for (const file of made) if (file.uri !== moved) removeFile(file);
       for (const entry of vault) removeFile(entry.file);
+      // A kept copy whose send failed is not shared after all.
+      if (kept) removeFile(kept);
     }
   })();
   return {

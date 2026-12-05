@@ -28,7 +28,17 @@ export type TransferError =
   | 'not_allowed'
   | 'error'
   /** Downloaded and checked, but the server has not heard yet (retried later). */
-  | 'ack';
+  | 'ack'
+  // Direct files (ADR 0056; `DirectFailure` in @pingdost/chat-core).
+  /** The sending device is offline; asked again while the app is open. */
+  | 'source_offline'
+  /** No direct connection, and no relay may carry the file. */
+  | 'no_route'
+  | 'lost'
+  | 'stopped'
+  | 'file_changed'
+  | 'no_space'
+  | 'invalid';
 
 export interface AttachmentRow {
   attachmentId: string;
@@ -46,8 +56,11 @@ export interface AttachmentRow {
   recipients: string[] | null;
   createdAt: number;
   updatedAt: number;
-  /** Migration 009: `mesh` when the file goes over the nearby mesh (ADR 0027). */
-  via?: 'mesh' | null;
+  /**
+   * Migration 009: `mesh` when the file goes over the nearby mesh (ADR 0027); `direct` when it
+   * is pulled from (or served by) a device over a data channel (ADR 0056).
+   */
+  via?: 'mesh' | 'direct' | null;
 }
 
 interface Row {
@@ -81,7 +94,7 @@ const fromRow = (r: Row): AttachmentRow => ({
   recipients: r.recipients ? (JSON.parse(r.recipients) as string[]) : null,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
-  via: r.via === 'mesh' ? 'mesh' : null,
+  via: r.via === 'mesh' || r.via === 'direct' ? r.via : null,
 });
 
 const COLUMNS: Record<keyof AttachmentRow, string> = {
@@ -197,6 +210,16 @@ export class AttachmentRepo {
       `SELECT * FROM attachments WHERE state IN (${placeholders(states.length)})
        ORDER BY role = 'file', created_at`,
       [...states],
+    );
+    return rows.map(fromRow);
+  }
+
+  /** Direct files (not their previews), newest first: the Transfers screen (ADR 0056). */
+  async directFiles(limit = 200): Promise<AttachmentRow[]> {
+    const rows = await this.db.getAllAsync<Row>(
+      `SELECT * FROM attachments WHERE via = 'direct' AND role = 'file'
+       ORDER BY created_at DESC LIMIT ?`,
+      [limit],
     );
     return rows.map(fromRow);
   }

@@ -15,6 +15,16 @@ The browser sends and receives direct files like the phone (ADR 0056): any size,
 - `relayOnly` is Settings → Calls → Force relay and covers serving too. A big file is then neither pulled nor served.
 - `plaintextSource` takes `read(offset, length)`, which maps to `File.slice(...).arrayBuffer()`. The crypto bindings copy each input (a Node `Buffer` view used to leak its whole backing store; fixed in Phase 49).
 
+## From Phase 50 (handoff)
+- Match the phone's rules (ADR 0056 §9):
+  - `planSend` (`apps/mobile/src/direct/route.ts`) chooses mesh, staged, direct from the vault copy, or direct from the original. Move it to `@pingdost/chat-core` or `file-transfer` and share it; it is pure.
+  - Big received files offer **Save** rather than opening (`SAVE_FIRST_BYTES`).
+  - Retry `source_offline` every minute while open.
+- The wording is ready in `@pingdost/chat-core` (`directDownStatus`, `directUpStatus`, `directFailureOf`, `formatSpeed`, `timeLeft`; tested). The phone maps rows to it in `apps/mobile/src/attachments/status.ts` `directStatus`.
+- The service worker already shows the `file` push ("Someone is waiting for a file you shared", tag `pingdost-file`). Make a click on it open `/transfers`.
+- The phone's Transfers screen has two sections, "Coming to this phone" and "Shared from this phone". Each row opens its chat. It is reached from the chat's attach sheet ("Transfers") and Settings → Storage → Direct files. Mirror that on the web.
+- `PACKET_FLAG_FILE` is set by the engine on REQUEST signals (`files.ts`), so a browser's pulls nudge the phone too, with no extra code.
+
 ## Tasks
 - [ ] **Leader tab** runs `DirectTransfers` on browser `RTCPeerConnection` data channels; other tabs use it over the bus.
 - [ ] **Sending:** `File.slice` for on-demand encryption (no copy). Big files can be served only while the tab is open; the sender's bubble says so. Chrome/Edge can keep sharing after a reload when the file came from `showOpenFilePicker` (its handle stored in IndexedDB, permission asked again); other browsers stop sharing when the tab closes.

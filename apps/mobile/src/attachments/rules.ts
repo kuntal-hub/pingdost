@@ -28,6 +28,20 @@ export function autoFetch(role: TransferRole, policy: AutoDownload, network: Net
   return policy === 'wifi' && network === 'wifi';
 }
 
+/**
+ * Whether a direct file (ADR 0056) downloads by itself: its preview always, the file by the
+ * auto-download setting, but never 100 MB and up (those wait for a tap).
+ */
+export function directAutoFetch(
+  role: TransferRole,
+  plaintextSize: number,
+  policy: AutoDownload,
+  network: NetworkKind,
+): boolean {
+  if (role === 'file' && plaintextSize >= DEFAULT_LIMITS.attachmentMaxBytes) return false;
+  return autoFetch(role, policy, network);
+}
+
 /** What is known about a picked file before anything is encoded. */
 export interface DraftFacts {
   category: AttachmentCategory;
@@ -149,6 +163,14 @@ export function transferErrorText(error: TransferError | null, direction: 'up' |
       return 'Not available on this device';
     case 'ack':
       return '';
+    // Direct files word their failures with `directDownStatus` (@pingdost/chat-core).
+    case 'source_offline':
+    case 'no_route':
+    case 'lost':
+    case 'stopped':
+    case 'file_changed':
+    case 'no_space':
+    case 'invalid':
     case 'error':
     case null:
       return direction === 'down'
