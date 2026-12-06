@@ -37,10 +37,23 @@ export interface FrameSocket {
 }
 
 /**
- * A `Pipe` over a `FrameSocket`. Frames sent in one turn go out as one write; `bufferedAmount`
- * counts what the OS has not taken yet.
+ * A write the OS has not taken for this long means the other phone is gone without closing
+ * (Wi-Fi off, out of range: TCP sends no FIN): the socket is closed. A receiver that is only
+ * slow takes a batch well within it.
  */
-export function socketPipe(socket: FrameSocket): Pipe {
+export const NEARBY_STALL_MS = 30_000;
+
+export interface SocketPipeOptions {
+  stallMs?: number;
+}
+
+/**
+ * A `Pipe` over a `FrameSocket`. Frames sent in one turn go out as one write; `bufferedAmount`
+ * counts what the OS has not taken yet. While the consumer asks (`pauseReading`), nothing more
+ * is read, so TCP holds the sender back.
+ */
+export function socketPipe(socket: FrameSocket, options: SocketPipeOptions = {}): Pipe {
+  const stallMs = options.stallMs ?? NEARBY_STALL_MS;
   const frames = new Set<(frame: Uint8Array) => void>();
   const closes = new Set<() => void>();
   let drainers: { below: number; resolve: () => void }[] = [];
@@ -48,6 +61,8 @@ export function socketPipe(socket: FrameSocket): Pipe {
   let buffered = 0;
   let batch: Uint8Array[] = [];
   let writing: Promise<void> = Promise.resolve();
+  let resumeReading: (() => void) | undefined;
+  let paused = false;
 
   const settle = () => {
     const amount = closed ? 0 : buffered;
@@ -62,6 +77,7 @@ export function socketPipe(socket: FrameSocket): Pipe {
     buffered = 0;
     batch = [];
     socket.close();
+    resumeReading?.();
     settle();
     for (const listener of [...closes]) listener();
     closes.clear();
@@ -70,6 +86,9 @@ export function socketPipe(socket: FrameSocket): Pipe {
   void (async () => {
     try {
       for (;;) {
+        if (paused) await new Promise<void>((resolve) => (resumeReading = resolve));
+        resumeReading = undefined;
+        if (closed) break;
         const got = await socket.read();
         if (got === null || closed) break;
         for (const frame of got) for (const listener of [...frames]) listener(frame);
@@ -99,12 +118,15 @@ export function socketPipe(socket: FrameSocket): Pipe {
         const bytes = out.reduce((sum, f) => sum + f.length, 0);
         writing = writing.then(async () => {
           if (closed) return;
+          const stall = setTimeout(shut, stallMs);
           try {
             await socket.write(out);
             buffered -= bytes;
             settle();
           } catch {
             shut();
+          } finally {
+            clearTimeout(stall);
           }
         });
       });
@@ -126,8 +148,12 @@ export function socketPipe(socket: FrameSocket): Pipe {
       return () => closes.delete(listener);
     },
     close() {
-      // Let what was queued leave first, as a data channel would.
+      // Let what was queued leave first, as a data channel would (a stalled write gives up).
       void writing.then(shut);
+    },
+    pauseReading(pause) {
+      paused = pause;
+      if (!pause) resumeReading?.();
     },
   };
 }
@@ -261,7 +287,31 @@ export class NearbyShareHost {
   }
 
   add(offer: NearbyOffer): void {
-    this.#offers.set(key(offer.token), offer);
+    this.#offers.set(key(offer.token), { ...offer });
+  }
+
+  /** Whether this device holds a token for this file that still works. */
+  offering(attachmentId: string, deviceId: string): boolean {
+    const now = (this.options.now ?? Date.now)();
+    for (const offer of this.#offers.values()) {
+      if (
+        offer.attachmentId === attachmentId &&
+        offer.deviceId === deviceId &&
+        offer.expiresAt > now
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** A pull of this offer moved: its token works until `expiresAt` at least. */
+  renew(attachmentId: string, deviceId: string, expiresAt: number): void {
+    for (const offer of this.#offers.values()) {
+      if (offer.attachmentId === attachmentId && offer.deviceId === deviceId) {
+        offer.expiresAt = Math.max(offer.expiresAt, expiresAt);
+      }
+    }
   }
 
   /** Stop sharing (or the receiver has it): its token stops working. */

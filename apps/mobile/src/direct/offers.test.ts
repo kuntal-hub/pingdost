@@ -26,6 +26,7 @@ function offer(
     expiresAt: NOW + 86_400_000,
     stopped: false,
     createdAt: NOW,
+    nearby: false,
     ...patch,
   };
 }
@@ -48,6 +49,14 @@ describe('OfferRepo (migration 012)', () => {
     // A second insert of the same file changes nothing.
     await repo.insert(offer('a', { plaintextSize: 1 }));
     expect((await repo.get('a'))?.plaintextSize).toBe(150_000_000);
+  });
+
+  it('keeps whether the file was shared nearby (migration 013)', async () => {
+    const repo = new OfferRepo(await migratedDatabase());
+    await repo.insert(offer('far'));
+    await repo.insert(offer('near', { nearby: true }));
+    expect((await repo.get('far'))?.nearby).toBe(false);
+    expect((await repo.get('near'))?.nearby).toBe(true);
   });
 
   it('records each device once, and stops', async () => {

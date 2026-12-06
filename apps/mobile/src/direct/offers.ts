@@ -22,6 +22,8 @@ export interface StoredOffer extends Offer {
   /** Who may pull it, with their users (the bubble counts people, not devices). */
   allowed: Recipient[];
   createdAt: number;
+  /** Shared over Wi-Fi Direct: a phone in range that asks again gets a new offer. */
+  nearby: boolean;
 }
 
 interface Row {
@@ -37,6 +39,7 @@ interface Row {
   expires_at: number;
   stopped: number;
   created_at: number;
+  nearby: number;
 }
 
 const fromRow = (r: Row): StoredOffer => {
@@ -56,6 +59,7 @@ const fromRow = (r: Row): StoredOffer => {
     expiresAt: r.expires_at,
     stopped: r.stopped !== 0,
     createdAt: r.created_at,
+    nearby: r.nearby !== 0,
   };
 };
 
@@ -70,8 +74,8 @@ export class OfferRepo {
       await this.db.runAsync(
         `INSERT INTO direct_offers (attachment_id, message_id, conversation_id, plaintext_size,
            source, source_uri, chunk_hashes, allowed_devices, done_devices, expires_at, stopped,
-           created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (attachment_id) DO NOTHING`,
+           created_at, nearby)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (attachment_id) DO NOTHING`,
         [
           offer.attachmentId,
           offer.messageId,
@@ -85,6 +89,7 @@ export class OfferRepo {
           offer.expiresAt,
           offer.stopped ? 1 : 0,
           offer.createdAt,
+          offer.nearby ? 1 : 0,
         ],
       );
     });

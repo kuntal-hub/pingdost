@@ -170,6 +170,12 @@ export interface StartWifiInput {
   onEvent: (event: NearbyServeEvent) => void;
   /** A NEARBY_OFFER for this file arrived (the download may start or switch over). */
   onOffer: (attachmentId: string) => void;
+  /**
+   * A phone in Bluetooth range asked for a file this phone serves (a REQUEST that came over
+   * the nearby link, or with the Internet): it may get a new NEARBY_OFFER, since its old one
+   * may be gone (this app restarted, the token ran out, the send was queued).
+   */
+  onNearbyRequest: (attachmentId: string, fromDeviceId: string) => void;
 }
 
 /** Starts Wi-Fi Direct with the direct runtime; returns its stop. */
@@ -187,6 +193,16 @@ export function startWifiDirect(input: StartWifiInput): () => void {
   const running: Running = { context, share, joins: new WifiJoins(port), port };
   current = running;
   const off = context.engine.onFileSignal(({ fromDeviceId, signal }) => {
+    if (
+      signal.type === 'request' &&
+      signal.sourceDeviceId === context.deviceId &&
+      signal.requesterDeviceId === fromDeviceId &&
+      nearbyReaches(fromDeviceId) &&
+      wifiSupported()
+    ) {
+      input.onNearbyRequest(signal.attachmentId, fromDeviceId);
+      return;
+    }
     if (signal.type !== 'nearby_offer' || !signal.nearby) return;
     // Only the device that serves the file may point this phone at a group.
     if (signal.sourceDeviceId !== fromDeviceId || signal.requesterDeviceId !== context.deviceId) {

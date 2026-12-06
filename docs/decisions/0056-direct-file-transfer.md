@@ -76,6 +76,9 @@ What exists:
 4. Resume: a new pull with `from_index` = the first chunk the receiver lacks. The hash list is resent (32 bytes per chunk).
 5. Backpressure: the sender waits while the data channel's `bufferedAmount` is above 1 MiB (or the socket's queue is full).
 5a. Last word: closing a data channel drops what is still in flight. So the side that sent the final frame (`done`, or a `stop`) waits up to 3 s for the other side to close first.
+5b. **Ack window (device checks, 2026-12-06).** The receiver acks after every 16 stored chunks by sending `want{from_index}` again, with its next chunk. The sender never gets more than 128 chunks (8 MiB) ahead of the last ack (`ACK_WINDOW_CHUNKS`), and takes any later `want` as an ack. Why: a data channel can't be paused. Over a LAN a browser sent 157 MB in a minute, the phone queued it in memory and stored it at about 1.3 MB/s, and the browser gave up waiting for `done` minutes before it came. A socket pipe (Wi-Fi Direct) also stops reading while more than 4 MiB of frames wait to be stored (`READ_AHEAD_BYTES`). A `want` from `chunk_count` (every chunk stored, `done` lost) gets the hashes and no chunks.
+5c. **Opening `want` repeated** every 2 s until the source answers (`WANT_REPEAT_MS`). On Android, react-native-webrtc registers its native observer for a channel the other side opened before it tells JS about the channel. libwebrtc then hands over the buffered first message, and JS drops it, because it doesn't know the channel yet. A phone serving a browser over a LAN lost the browser's `want` this way every time, and both sides waited for each other. `channelPipe` also keeps frames that arrive before its first listener.
+5d. A Wi-Fi Direct socket whose write makes no progress for 30 s (`NEARBY_STALL_MS`) is closed: a receiver that vanished without a FIN otherwise held the sender's slot and its "Sending" line forever.
 6. The receiver's stored file is the same STREAM ciphertext as any attachment (phone vault; web cache or OPFS), so viewing and saving work as they do now. The AEAD tag of each chunk is checked when it is decrypted.
 
 **4. Routes and relay** (the user's rule):
@@ -139,6 +142,11 @@ What exists:
   - With no Internet and a recipient phone in range, the file goes direct with `wifi` = the phones in range, at any size, before the mesh. The offer's `allowed` is those phones, because the key directory is out of reach.
   - With the Internet, **Send nearby (faster, no data)** appears next to Send while a recipient phone is in range (`offerSendNearby`). It sends direct with `wifi` = the recipient phones in range; everyone else pulls over the Internet as usual (groups included).
   - The group is opened before the message is sent (`prepareWifi`). If that fails, the plan is made again without Wi-Fi Direct: the mesh within its limit, otherwise the usual refusal. When the user chose Send nearby, the send fails with "Can't send this nearby" instead of quietly using data.
+- **Offering again (device checks, 2026-12-06).**
+  - A token is renewed for another 10 minutes at every step of a pull with it, so a long pull that is cut can still resume (a 1 GB pull outlived its first 10 minutes).
+  - The offer row records whether the file was shared nearby (phone migration 013, `direct_offers.nearby`).
+  - When a phone in Bluetooth range sends a REQUEST for such a file (over BLE or the Internet), the sender sends its NEARBY_OFFER again. It reuses that phone's token while the token still works, and otherwise makes a new one and reopens the group if needed. This covers an app restart on the sender, a closed group, an expired token, and a receiver that dropped its offer after a failed join.
+  - A file sent over the Internet is never moved to Wi-Fi Direct this way: Send nearby stays the user's choice.
 - **Receiving.** A NEARBY_OFFER is kept only when it comes from the manifest's source device and names this device. The download runner tries Wi-Fi Direct first while an offer is waiting. It falls back to the WebRTC pull when the Internet is up. With no Internet, it fails, except that a cut (`lost`) keeps the offer, so Retry resumes over Wi-Fi Direct. An offer that arrives during a WebRTC pull switches it over (it resumes from the stored chunks).
 - **UI.** Bubbles and the Transfers screen say "Nearby · Wi-Fi Direct · …" while a Wi-Fi Direct pull runs (chat-core `NEARBY_ROUTE_LABELS`). The mesh lines now start "Nearby · Bluetooth · …". The chat's attach sheet shows a nearby strip with the people in range.
 - **Limits.**
@@ -172,3 +180,25 @@ What exists:
 - Phase 51, Chrome on this PC (2026-12-06). `src/direct/dev-check.ts` `checkDirectInBrowser`: two `WebDirect`s in one tab, real `RTCPeerConnection`s, OPFS, the in-memory signaling hub.
   - 200 MB from a picked `File`, with the sender's connections closed at 40%: the pull resumed by itself, landed as 13 segments, and Save (scratch path) produced plaintext whose SHA-256 matches. ICE chose `host`/`host`. Encryption took 13.7 s, Save 21.1 s.
   - The pull ran at 0.7–0.9 MB/s. A bare loopback `RTCDataChannel` in the same tab, with none of our code, managed 1.14 MB/s, so this setup measures Chrome's in-tab loopback. Browser ↔ phone and browser ↔ browser throughput is a device check (phase 51).
+- **Device checks, 2026-12-06** (dev builds with dev JS over Metro):
+  - Setup: phone A is a vivo V2437 (Android 16; the test account runs in its App clone, user 999), phone B a vivo V2069 (Android 11). Chrome is on the PC. All three share one home Wi-Fi, with the phones on USB.
+  - Phone ↔ phone over WebRTC (20 MB, relay through the dev coturn over `adb reverse`): 0.43–0.44 MB/s. Retry after "Couldn't connect directly", Stop sharing, and a recipient offline (the file is staged) work.
+  - Phone B serving phone A, 20 MB: delivered (A switched to a Wi-Fi Direct offer that B sent while A was in Bluetooth range; that re-offer for an Internet send was then removed, §11).
+  - **Browser → phone B, 150 MB, direct on the LAN:**
+    - the first try stalled at 1% and failed after 324 s (the missing ack window, §3.5b);
+    - with the window it took 315 s (0.48 MB/s) and saved with a SHA-256 match;
+    - a pull whose chunks were all stored but whose `done` was lost finishes at once on Retry.
+  - **Phone B → browser, 150 MB, direct:** every try failed with "the other side went quiet" (§3.5c). After the fix it took 164 s (0.92 MB/s), and every chunk was checked.
+  - **Wi-Fi Direct A → B:**
+    - joining takes about 12 s;
+    - B stores 1.0–1.15 MB/s, while A's socket writes run at 2–3 MB/s, so the Android 11 receiver (JS hashing and vault writes) sets the pace;
+    - 300 MB took about 274 s, and B's screen off didn't stop it;
+    - each phone keeps its normal Wi-Fi (`wlan0`) next to the P2P group (`p2p0`, 192.168.49.x);
+    - **1 GB:** before the fixes, the 1 GB pull failed at 98% (§3.5b) and B's Retry had nothing to join once the group closed (§11).
+  - **1 GB, after the fixes:**
+    - A's app was killed and restarted at 409 MB, and B's Retry resumed through the re-offer;
+    - at 705 MB B's Wi-Fi was off for 25 s, and B resumed by itself 25 s after it came back;
+    - 1,074,003,984 bytes arrived, every chunk checked against the manifest's hash list, and the file saved to Downloads has the same SHA-256 as A's original.
+  - **300 MB with A killed at 142 MB:** resumed through the re-offer, and the saved copy's SHA-256 matches A's original.
+  - Throughput everywhere stays far below the 5 MB/s question of §9. Phones on WebRTC (base64 over the bridge) manage 0.4–0.9 MB/s, and Wi-Fi Direct (no base64) about 1.1 MB/s, bound by the receiver. A native data path (chunk hashing and vault writes in Kotlin) is the next step if speed matters; see the Phase 52 handoff.
+  - Not run: no-Internet (airplane) Wi-Fi Direct, since the phones rejoin the router; three phones; dev JS vs release speed.

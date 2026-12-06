@@ -271,6 +271,12 @@ export class DirectTransfers {
             error instanceof TransferError
               ? error
               : new TransferError('lost', undefined, String(error));
+          this.#options.log?.('info', 'a pull attempt failed', {
+            attachmentId: input.attachmentId,
+            code: failure.code,
+            reason: failure.reason ?? '',
+            detail: failure.message,
+          });
           if (abort.signal.aborted || failure.code === 'cancelled')
             throw new TransferError('cancelled');
           let wait: number | undefined;
@@ -635,7 +641,9 @@ export class DirectTransfers {
       const answer = await peer.createAnswer();
       await peer.setLocalDescription(answer);
       const sent = await send({ ...base, type: 'answer', sdp: answer.sdp ?? '' });
-      if (!sent.ok) throw new TransferError('lost');
+      if (!sent.ok) {
+        throw new TransferError('lost', undefined, `lost: the answer was not sent (${sent.code})`);
+      }
       answerSent = true;
       flushCandidates();
 

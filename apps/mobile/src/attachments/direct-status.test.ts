@@ -122,11 +122,11 @@ describe('direct file bubbles (sending)', () => {
     expect(
       transferStatus(sent, undefined, 1, undefined, live({ offer: { ...offer, stopped: true } }))
         .text,
-    ).toBe('Sharing stopped · Downloaded by 0 of 2 devices');
+    ).toBe('Sharing stopped · Not downloaded');
     expect(
       transferStatus(sent, undefined, 1, undefined, live({ offer: { ...offer, expiresAt: NOW } }))
         .text,
-    ).toBe('Sharing ended · Downloaded by 0 of 2 devices');
+    ).toBe('Sharing ended · Not downloaded');
     expect(
       transferStatus(sent, undefined, 1, undefined, live({ offer, fileChanged: true })).actions,
     ).toEqual([]);

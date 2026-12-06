@@ -27,7 +27,7 @@ import { Text, TextInput } from '@/components/text';
 import { useOnline, useWifiRecipients } from '@/nearby/wifi-hooks';
 import { usePalette } from '@/theme/theme-root';
 import { CAPTION_MAX, formatSize, IMAGE_PRESETS, type ImageQuality } from '@pingdost/attachments';
-import { offerSendNearby } from '@pingdost/file-transfer';
+import { DIRECT_ONLY_BYTES, offerSendNearby } from '@pingdost/file-transfer';
 
 type Choice = ImageQuality | 'original' | 'compressed';
 
@@ -310,8 +310,9 @@ export function SendAttachmentScreen() {
               className="max-h-[140px] min-h-[48px] rounded-lg border border-border bg-surface px-3 py-2 text-base text-foreground"
             />
             <Text className="text-muted">
-              Encrypted on this phone before it leaves. The server only passes it on and deletes it
-              once it is delivered.
+              {draft.size >= DIRECT_ONLY_BYTES
+                ? "Encrypted on this phone and sent straight to your contact's devices: nothing is stored on the server. Keep PingDost open until they've downloaded it."
+                : "Encrypted on this phone before it leaves. If everyone is online it goes straight to their devices; otherwise the server keeps the encrypted file only until your contact's devices have it."}
             </Text>
             {inRange.length > 0 && !online ? (
               <Text className="text-muted">

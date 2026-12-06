@@ -35,7 +35,7 @@ export interface WifiPort {
   onSocket(listener: (socket: FrameSocket) => void): () => void;
 }
 
-/** A NEARBY_OFFER's token works this long. */
+/** A NEARBY_OFFER's token works this long, counted again from each step of a pull with it. */
 export const WIFI_OFFER_TTL_MS = 10 * 60_000;
 /** The group closes after this long with nothing moving and no live offer. */
 export const WIFI_GROUP_IDLE_MS = 60_000;
@@ -68,6 +68,8 @@ export class WifiShare {
   #timer: ReturnType<typeof setInterval> | undefined;
   #lastUse = 0;
   #liveUntil = 0;
+  /** The token each phone was sent, by `attachmentId:deviceId`. */
+  readonly #tokens = new Map<string, Uint8Array>();
 
   constructor(options: WifiShareOptions) {
     this.#options = options;
@@ -75,7 +77,14 @@ export class WifiShare {
     this.#host = new NearbyShareHost({
       now: this.#now,
       onEvent: (event) => {
-        this.#lastUse = this.#now();
+        const now = this.#now();
+        this.#lastUse = now;
+        if (event.state !== 'done') {
+          // A pull that moved (or was cut) can come back for TTL more: Retry resumes it here.
+          const until = now + WIFI_OFFER_TTL_MS;
+          this.#host.renew(event.attachmentId, event.deviceId, until);
+          this.#liveUntil = Math.max(this.#liveUntil, until);
+        }
         options.onEvent?.(event);
       },
     });
@@ -103,15 +112,27 @@ export class WifiShare {
     const random = this.#options.random ?? ((n) => crypto.getRandomValues(new Uint8Array(n)));
     const reached: Recipient[] = [];
     for (const to of input.to) {
-      const token = random(NEARBY_TOKEN_BYTES);
-      this.#host.remove(input.attachmentId, to.deviceId);
-      this.#host.add({
-        token,
-        attachmentId: input.attachmentId,
-        deviceId: to.deviceId,
-        expiresAt,
-        source: () => this.#options.source(input.attachmentId),
-      });
+      const key = `${input.attachmentId}:${to.deviceId}`;
+      // A phone that asks again gets its working token again (a new one would refuse a pull it
+      // may be starting with the old): found when a retry right after a Wi-Fi cut failed to
+      // join, dropped the offer, and the sender, still holding a live token, sent nothing.
+      const kept = this.#host.offering(input.attachmentId, to.deviceId)
+        ? this.#tokens.get(key)
+        : undefined;
+      const token = kept ?? random(NEARBY_TOKEN_BYTES);
+      if (kept) {
+        this.#host.renew(input.attachmentId, to.deviceId, expiresAt);
+      } else {
+        this.#host.remove(input.attachmentId, to.deviceId);
+        this.#host.add({
+          token,
+          attachmentId: input.attachmentId,
+          deviceId: to.deviceId,
+          expiresAt,
+          source: () => this.#options.source(input.attachmentId),
+        });
+      }
+      this.#tokens.set(key, token);
       const result = await this.#options
         .send(to.userId, to.deviceId, {
           transferId: uuidv7(),
@@ -124,8 +145,12 @@ export class WifiShare {
           nearby: { ...group, token },
         })
         .catch(() => ({ ok: false }));
-      if (result.ok) reached.push(to);
-      else this.#host.remove(input.attachmentId, to.deviceId);
+      if (result.ok) {
+        reached.push(to);
+      } else if (!kept) {
+        this.#host.remove(input.attachmentId, to.deviceId);
+        this.#tokens.delete(key);
+      }
     }
     if (reached.length === 0) await this.checkIdle();
     return reached;
@@ -137,9 +162,17 @@ export class WifiShare {
     this.#lastUse = this.#now();
   }
 
+  /** Whether the group is open and this phone holds a working token for this file. */
+  offering(attachmentId: string, deviceId: string): boolean {
+    return this.#group !== undefined && this.#host.offering(attachmentId, deviceId);
+  }
+
   /** Stop sharing: later sockets for it are refused. */
   stop(attachmentId: string): void {
     this.#host.remove(attachmentId);
+    for (const key of [...this.#tokens.keys()]) {
+      if (key.startsWith(`${attachmentId}:`)) this.#tokens.delete(key);
+    }
   }
 
   /** Closes the group once nothing moves, no offer is live, and a minute passed. */
@@ -159,6 +192,7 @@ export class WifiShare {
     this.#offSocket?.();
     this.#offSocket = undefined;
     this.#host.close();
+    this.#tokens.clear();
     this.#liveUntil = 0;
     if (group) await this.#options.port.closeGroup().catch(() => undefined);
   }

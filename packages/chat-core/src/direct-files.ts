@@ -237,6 +237,7 @@ export interface DirectUpInput {
 function downloadedBy(done: number, allowed: number): string {
   if (allowed <= 0) return '';
   if (done >= allowed) return allowed === 1 ? 'Downloaded' : 'Downloaded by everyone';
+  if (done === 0) return 'Not downloaded';
   return `Downloaded by ${done} of ${allowed} devices`;
 }
 

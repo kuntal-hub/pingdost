@@ -17,6 +17,34 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-06 — Phases 50–52: device checks on two phones and Chrome — 🔄 partial (most checks done; four fixes)
+**Done:**
+- Device runs (phone A: vivo V2437, Android 16, App clone, @kuntal2; phone B: vivo V2069, Android 11, @phoneb_test; Chrome signed in as the user's @kuntalmaity). Numbers are in ADR 0056 Evidence.
+  - Wi-Fi Direct: 1 GB A → B with A's app killed mid-way and B's Wi-Fi cut, both resumed (SHA-256 matches); 300 MB with the screen off; join takes about 12 s; about 1.1 MB/s.
+  - WebRTC: phone ↔ phone 20 MB both ways, Retry, Stop sharing, an offline recipient, Save to Downloads and `content://` reads.
+  - Browser ↔ phone: 150 MB each way, direct on the LAN.
+- Fixes, each with a test that fails without it:
+  - **Ack window** (`ACK_WINDOW_CHUNKS` 128, an ack every 16 chunks) plus socket read-ahead pausing. A fast sender no longer runs ahead of a slow phone and then gives up waiting for `done`; this was the 1 GB failure at 98% and the browser → phone stall. A pull with every chunk stored now finishes on Retry.
+  - **Opening `want` repeated** every 2 s, and `channelPipe` keeps early frames. react-native-webrtc on Android dropped the first message on a channel the other side opened, so a phone could never serve a browser.
+  - **Wi-Fi Direct re-offer:** tokens are renewed while a pull moves; a write stall watchdog (30 s); migration 013 `direct_offers.nearby`. A REQUEST from a phone in range for a file shared nearby gets the NEARBY_OFFER again, with the same token while it works.
+  - Web: Pause and Cancel work during a download.
+  - Wording: "Not downloaded" instead of "Downloaded by 0 of N"; the phone's send screen says big files never touch the server (the same text as the web).
+**Remaining:**
+- [ ] 52: no Internet at all (airplane mode with Wi-Fi on but not joined to the router: the user must forget or turn off the home Wi-Fi), the Bluetooth fallback when Wi-Fi Direct is unavailable, and A → B and C (a third phone).
+- [ ] 50: a 1 GB WebRTC pull with Wi-Fi off and on (phone B has under 1 GB free).
+- [ ] 51: 500 MB browser ↔ sim peer (it needs a sim contact in the browser account's Circle: ask the user, it is their own account).
+**Deviations / decisions:** ADR 0056 §3 5b–5d and §11 "Offering again". Senders now expect acks: a receiver older than this commit stalls at 8 MiB (nothing is released yet).
+**Verification results:**
+- `pnpm turbo run typecheck lint test` for file-transfer (43), mobile (228), web (39) and chat-core (70) passes.
+- `apps/server test/direct-files.int.test.ts` passes (5).
+- Device checks as above.
+**Known issues / tech debt:**
+- Speed: every phone path runs at 0.4–1.1 MB/s (dev JS). The receiver's JS hashing and vault writes are the bottleneck. A native data path (Kotlin hashing and writes, and a native pump for Wi-Fi Direct) is the likely next step. Measure a release build first.
+- After a Bluetooth toggle the BLE engine may not recover until the app restarts. A suspect is `BleEngine.kt`'s `bluetoothState` STATE_ON early return, unconfirmed; fixing it needs a native build.
+- Metro Fast Refresh during a transfer often kills the dev client (`shim.cpp:457`): don't edit code while devices transfer.
+- B's Save to Downloads button stays after a save (minor).
+**Next:** the remaining device checks above (the user arranges no-Internet and a third phone), then decide on the native data path. Test files are left on the phones (see the session's final message).
+
 ## 2026-12-06 — Phase 52: Nearby sharing over Wi-Fi Direct — 🔄 partial (code and tests done; device checks open)
 **Done:**
 - Native module `apps/mobile/modules/wifi-direct` (Kotlin, `WifiP2pManager`, no library): the group owner with a random `DIRECT-PD-` name, passphrase and TCP server; join via `connect` and `requestConnectionInfo` polling; sockets; error codes; permissions (`NEARBY_WIFI_DEVICES` 13+, location 10–12; the BLE module's location entry now stops at 32 as well).

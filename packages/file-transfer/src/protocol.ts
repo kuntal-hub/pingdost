@@ -33,6 +33,23 @@ import { TransferError, type FileSink, type FileSource, type Pipe, type Sha256 }
 export const PIPE_HIGH_WATER = 1_048_576;
 /** How long either side waits for the other's next frame before giving up. */
 export const FRAME_TIMEOUT_MS = 30_000;
+/**
+ * Received bytes a `FrameReader` holds before it asks the pipe to stop reading. Without it a
+ * receiver that stores slower than the link takes in (a 1 GB pull over Wi-Fi Direct: 2.5 MB/s
+ * in, 1.1 MB/s stored) filled memory, and the sender, done early, gave up waiting for `done`.
+ */
+export const READ_AHEAD_BYTES = 4 * 1_048_576;
+/**
+ * Chunks (64 KiB each) a sender may have out beyond the receiver's last ack: 8 MiB. Found on
+ * two phones and a browser: over a LAN the browser sent 157 MB in a minute, the phone queued
+ * it all in memory (a data channel can't be paused), stored it at 1.3 MB/s, and the browser
+ * gave up waiting for `done` long before it came.
+ */
+export const ACK_WINDOW_CHUNKS = 128;
+/** The receiver acks (`want` from its next chunk) after every this many stored chunks. */
+export const ACK_EVERY_CHUNKS = 16;
+/** How often the receiver repeats its opening `want` until the source answers. */
+export const WANT_REPEAT_MS = 2_000;
 
 type FrameBody = MessageInitShape<typeof DirectFrameSchema>['frame'];
 
@@ -69,7 +86,9 @@ export function sendStop(pipe: Pipe, reason: FileTransferReason): void {
 
 /** Frames in arrival order; `next()` rejects once the pipe closes or a frame is malformed. */
 export class FrameReader {
-  readonly #queue: DirectFrame[] = [];
+  readonly #queue: { frame: DirectFrame; size: number }[] = [];
+  #queued = 0;
+  #paused = false;
   #waiter: { resolve: (frame: DirectFrame) => void; reject: (error: Error) => void } | undefined;
   #error: TransferError | undefined;
   readonly #off: (() => void)[];
@@ -89,7 +108,13 @@ export class FrameReader {
           this.#waiter = undefined;
           waiter.resolve(frame);
         } else {
-          this.#queue.push(frame);
+          this.#queue.push({ frame, size: bytes.length });
+          this.#queued += bytes.length;
+          if (!this.#paused && this.#queued > READ_AHEAD_BYTES) {
+            // Hashing and storing are slower than the link: let the transport hold the sender.
+            this.#paused = true;
+            pipe.pauseReading?.(true);
+          }
         }
       }),
       pipe.onClose(() => this.#fail(new TransferError('lost'))),
@@ -106,7 +131,14 @@ export class FrameReader {
 
   next(timeoutMs = FRAME_TIMEOUT_MS): Promise<DirectFrame> {
     const queued = this.#queue.shift();
-    if (queued) return Promise.resolve(queued);
+    if (queued) {
+      this.#queued -= queued.size;
+      if (this.#paused && this.#queued <= READ_AHEAD_BYTES / 2) {
+        this.#paused = false;
+        this.pipe.pauseReading?.(false);
+      }
+      return Promise.resolve(queued.frame);
+    }
     if (this.#error) return Promise.reject(this.#error);
     return new Promise<DirectFrame>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -128,6 +160,10 @@ export class FrameReader {
 
   dispose(): void {
     for (const off of this.#off.splice(0)) off();
+    if (this.#paused) {
+      this.#paused = false;
+      this.pipe.pauseReading?.(false);
+    }
   }
 }
 
@@ -165,10 +201,28 @@ export async function serveFile(pipe: Pipe, options: ServeOptions): Promise<void
       sendStop(pipe, 'not_found');
       throw new TransferError('refused', 'not_found');
     }
-    if (want.fromIndex >= source.chunkCount) {
+    // `fromIndex === chunkCount`: the receiver stored every chunk, but its `done` never arrived
+    // (the connection went first). Only the hashes and its `done` are left.
+    if (want.fromIndex > source.chunkCount) {
       sendStop(pipe, 'failed');
       throw new TransferError('invalid', undefined, 'want beyond the last chunk');
     }
+    let acked = want.fromIndex;
+    /** The receiver's next word: an ack (`want` with the chunks it stored) or `done`. */
+    const nextWord = async (): Promise<'ack' | 'done'> => {
+      const frame = await reader.next();
+      const stop = stopped(frame);
+      if (stop) throw stop;
+      if (frame.frame.case === 'done') return 'done';
+      if (
+        frame.frame.case === 'want' &&
+        bytesToUuid(frame.frame.value.attachmentId) === options.attachmentId
+      ) {
+        acked = Math.max(acked, frame.frame.value.fromIndex);
+        return 'ack';
+      }
+      throw new TransferError('invalid', undefined, 'expected an ack or done');
+    };
 
     const hashes = await source.chunkHashes();
     const per = DIRECT_HASHES_PER_FRAME * 32;
@@ -189,6 +243,14 @@ export async function serveFile(pipe: Pipe, options: ServeOptions): Promise<void
       if (options.signal?.aborted) {
         sendStop(pipe, 'stopped');
         throw new TransferError('cancelled');
+      }
+      // Never more than a window ahead of what the receiver stored: a phone that stores slower
+      // than the link brings would otherwise queue the rest in memory, and this side, done
+      // early, would give up waiting for its `done`.
+      while (index - acked >= ACK_WINDOW_CHUNKS) {
+        if ((await nextWord()) === 'done') {
+          throw new TransferError('invalid', undefined, 'done before the last chunk');
+        }
       }
       let data: Uint8Array;
       try {
@@ -211,12 +273,8 @@ export async function serveFile(pipe: Pipe, options: ServeOptions): Promise<void
       if (pipe.bufferedAmount > PIPE_HIGH_WATER) await pipe.drained(PIPE_HIGH_WATER / 2);
     }
 
-    // The receiver confirms after checking the last chunk; a large tail may still be queued.
-    const timeout = FRAME_TIMEOUT_MS + Math.ceil(pipe.bufferedAmount / 65_536) * 1_000;
-    const last = await reader.next(timeout);
-    const lastStop = stopped(last);
-    if (lastStop) throw lastStop;
-    if (last.frame.case !== 'done') throw new TransferError('invalid', undefined, 'expected done');
+    // The receiver confirms after checking the last chunk; its acks show it is still storing.
+    while ((await nextWord()) !== 'done');
   } finally {
     reader.dispose();
   }
@@ -250,16 +308,24 @@ export async function fetchFile(pipe: Pipe, options: FetchOptions): Promise<void
   options.signal?.addEventListener('abort', abort);
   try {
     const from = await sink.have();
-    send(pipe, {
-      case: 'want',
-      value: { attachmentId: uuidToBytes(options.attachmentId), fromIndex: from },
-    });
+    const want = () =>
+      send(pipe, {
+        case: 'want',
+        value: { attachmentId: uuidToBytes(options.attachmentId), fromIndex: from },
+      });
+    want();
+    // Said again until the source answers: react-native-webrtc on Android drops a message that
+    // reaches a channel the other side opened before its app knows the channel (found with a
+    // browser pulling from a phone over a LAN). The source takes a repeat as an ack.
+    const again = setInterval(() => {
+      if (!pipe.closed) want();
+    }, WANT_REPEAT_MS);
 
     // The hash list, in order, then checked as a whole against the manifest.
     const parts: Uint8Array[] = [];
     let expected = 0;
     for (;;) {
-      const frame = await reader.next();
+      const frame = await reader.next().finally(() => clearInterval(again));
       const stop = stopped(frame);
       if (stop) throw stop;
       if (frame.frame.case !== 'hashes' || frame.frame.value.firstIndex !== expected) {
@@ -311,6 +377,13 @@ export async function fetchFile(pipe: Pipe, options: FetchOptions): Promise<void
       await sink.write(index, data);
       stored += data.length;
       options.onProgress?.(stored);
+      // The ack the sender's window waits for (a `want` from the next chunk on).
+      if ((index + 1 - from) % ACK_EVERY_CHUNKS === 0 && index + 1 < chunkCount && !pipe.closed) {
+        send(pipe, {
+          case: 'want',
+          value: { attachmentId: uuidToBytes(options.attachmentId), fromIndex: index + 1 },
+        });
+      }
     }
     await sink.finish();
     send(pipe, { case: 'done', value: { attachmentId: uuidToBytes(options.attachmentId) } });

@@ -81,7 +81,9 @@ export async function runDirectAction(
     case 'download':
     case 'resume':
     case 'retry':
-      await client.downloadAttachment(target.messageId);
+      // Not awaited: the call lasts the whole download, and the line's Pause and Cancel must
+      // work meanwhile. How it goes (or fails) shows in the line itself.
+      void client.downloadAttachment(target.messageId).catch(() => undefined);
       return;
     case 'pause':
       await client.pauseDirect(id);

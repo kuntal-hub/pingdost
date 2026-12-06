@@ -6,7 +6,7 @@ import { File } from 'expo-file-system';
 
 import { PingdostFiles } from '@/direct/native';
 import { planSend, refusalText } from '@/direct/route';
-import { directOffers, shareNearby } from '@/direct/runtime';
+import { directOffers, offersChanged, shareNearby } from '@/direct/runtime';
 import {
   isContentUri,
   joinHashes,
@@ -402,9 +402,11 @@ export function sendDraft(
           expiresAt,
           stopped: false,
           createdAt: now,
+          nearby: wifiTo.length > 0,
         });
         await offers.insert(offer(main, !main.inVault));
         if (thumb) await offers.insert(offer(thumb, false));
+        offersChanged(message.messageId);
         if (wifiTo.length > 0) {
           // The phones in range pull over this phone's Wi-Fi Direct group; the offer goes to them
           // inside E2EE (over Bluetooth with no Internet). Thumbnail first: it is small.

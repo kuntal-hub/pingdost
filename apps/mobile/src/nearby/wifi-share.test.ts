@@ -3,7 +3,7 @@
  * token per phone; several phones pull at once from one group with real STREAM ciphertext; a
  * failed join leaves nothing joined; the group closes when idle.
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { encryptStream } from '@pingdost/attachments';
 import { createWasmCryptoProvider, type CryptoProvider } from '@pingdost/crypto';
@@ -32,6 +32,8 @@ class FakeAir {
   createGroups = 0;
   closed = 0;
   failJoin = false;
+  /** The next connection drops once the sender wrote this many bytes. */
+  cutAfterBytes: number | undefined;
 
   sender(): WifiPort {
     return {
@@ -80,6 +82,8 @@ class FakeAir {
           return Promise.reject(new Error('refused'));
         }
         const [mine, theirs] = frameSocketPair();
+        theirs.cutAfterBytes = this.cutAfterBytes;
+        this.cutAfterBytes = undefined;
         for (const listener of this.#sockets) listener(theirs);
         return Promise.resolve(mine);
       },
@@ -112,7 +116,7 @@ async function encrypt(size: number) {
 const bob = { userId: 'bob', deviceId: uuidv7() };
 const carol = { userId: 'carol', deviceId: uuidv7() };
 
-function setup(file: Awaited<ReturnType<typeof encrypt>>, now = () => Date.now()) {
+function setup(file: Awaited<ReturnType<typeof encrypt>>, now = () => Date.now(), slow = false) {
   const air = new FakeAir();
   const sent: { userId: string; deviceId: string; signal: FileSignalData }[] = [];
   const share = new WifiShare({
@@ -122,7 +126,18 @@ function setup(file: Awaited<ReturnType<typeof encrypt>>, now = () => Date.now()
       sent.push({ userId, deviceId, signal });
       return Promise.resolve({ ok: true });
     },
-    source: () => Promise.resolve(memorySource(file.ciphertext, file.hashes)),
+    source: () => {
+      const source = memorySource(file.ciphertext, file.hashes);
+      if (!slow) return Promise.resolve(source);
+      // Each chunk takes a moment, as reading and encrypting a real file does.
+      return Promise.resolve({
+        ...source,
+        readChunk: async (index: number) => {
+          await new Promise((resolve) => setTimeout(resolve, 1));
+          return source.readChunk(index);
+        },
+      });
+    },
     now,
   });
   return { air, sent, share };
@@ -241,5 +256,51 @@ describe('Wi-Fi Direct sharing', () => {
     await share.checkIdle();
     expect(air.closed).toBe(1);
     expect(share.open).toBe(false);
+  });
+
+  it('offers a phone that asks again the same working token, and a new one once it is spent', async () => {
+    const file = await encrypt(300_000);
+    const { air, sent, share } = setup(file);
+    const attachmentId = uuidv7();
+    const input = { attachmentId, messageId: uuidv7(), conversationId: uuidv7(), to: [bob] };
+    await share.share(input);
+    await share.share(input);
+    const [first, second] = sent.map((s) => s.signal.nearby!.token);
+    expect(Buffer.from(first!).equals(Buffer.from(second!))).toBe(true);
+    // Either copy of the offer works.
+    const port = air.receiver([]);
+    const { sink, options } = fetchOptions(file, attachmentId);
+    await pullOverWifi(port, new WifiJoins(port), sent[0]!.signal.nearby!, options);
+    expect(Buffer.from(sink.bytes()).equals(Buffer.from(file.ciphertext))).toBe(true);
+    // Spent (once the sender has read `done`): asking again brings a fresh token.
+    await vi.waitFor(() => expect(share.offering(attachmentId, bob.deviceId)).toBe(false));
+    await share.share(input);
+    expect(Buffer.from(sent[2]!.signal.nearby!.token).equals(Buffer.from(first!))).toBe(false);
+    await share.close();
+  });
+
+  it('keeps a cut pull resumable for the TTL after its last step, past the first TTL', async () => {
+    // Found on two phones: a 1 GB pull outlived the 10-minute token, was cut near its end, and
+    // the group closed a minute later, so Retry had nothing to join.
+    const file = await encrypt(2_000_000);
+    let clock = 1_000_000;
+    const { air, sent, share } = setup(file, () => clock, true);
+    const attachmentId = uuidv7();
+    await share.share({ attachmentId, messageId: uuidv7(), conversationId: uuidv7(), to: [bob] });
+    const offer = sent[0]!.signal.nearby!;
+    clock += WIFI_OFFER_TTL_MS - 60_000;
+    air.cutAfterBytes = 900_000;
+    const port = air.receiver([]);
+    const { sink, options } = fetchOptions(file, attachmentId);
+    await expect(pullOverWifi(port, new WifiJoins(port), offer, options)).rejects.toMatchObject({
+      code: 'lost',
+    });
+    // Past the first TTL, and idle for longer than a minute: the group stays for the Retry.
+    clock += 5 * 60_000;
+    await share.checkIdle();
+    expect(air.closed).toBe(0);
+    await pullOverWifi(port, new WifiJoins(port), offer, options);
+    expect(Buffer.from(sink.bytes()).equals(Buffer.from(file.ciphertext))).toBe(true);
+    await share.close();
   });
 });

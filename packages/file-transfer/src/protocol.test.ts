@@ -10,7 +10,7 @@ import { createWasmCryptoProvider, type CryptoProvider } from '@pingdost/crypto'
 import { uuidv7 } from '@pingdost/protocol';
 
 import { concatBytes } from './bytes';
-import { fetchFile, serveFile } from './protocol';
+import { ACK_WINDOW_CHUNKS, fetchFile, serveFile } from './protocol';
 import { plaintextSource } from './sources';
 import { MemorySink, memorySource, pipePair } from './testing';
 import { TransferError, type FileSource, type Pipe } from './types';
@@ -97,6 +97,87 @@ describe('pull protocol', () => {
       expect(Buffer.from(sink.bytes()).equals(Buffer.from(file.ciphertext))).toBe(true);
     },
   );
+
+  it('never sends more than the ack window ahead of what the receiver stored', async () => {
+    // Found with a browser and a phone: the browser sent 157 MB in a minute, the phone stored
+    // it at 1.3 MB/s, and the browser gave up waiting for `done` long before it came.
+    const file = await encrypt(ACK_WINDOW_CHUNKS * 2 * CHUNK_SIZE + 77);
+    const sink = sinkFor(file);
+    let stored = 0;
+    let ahead = 0;
+    const write = sink.write.bind(sink);
+    sink.write = async (index, data) => {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      await write(index, data);
+      stored = index + 1;
+    };
+    const source = memorySource(file.ciphertext, file.hashes);
+    const watched: FileSource = {
+      ...source,
+      readChunk: (index) => {
+        ahead = Math.max(ahead, index - stored);
+        return source.readChunk(index);
+      },
+    };
+    const { served, fetched } = transfer(file, watched, sink);
+    await Promise.all([served, fetched]);
+    expect(ahead).toBeLessThanOrEqual(ACK_WINDOW_CHUNKS);
+    expect(ahead).toBeGreaterThan(ACK_WINDOW_CHUNKS / 2);
+    expect(Buffer.from(sink.bytes()).equals(Buffer.from(file.ciphertext))).toBe(true);
+  });
+
+  it('says its want again when the source never got it', async () => {
+    // react-native-webrtc dropped the first message on a channel the browser opened.
+    const file = await encrypt(2 * CHUNK_SIZE + 3);
+    const sink = sinkFor(file);
+    const [up, down] = pipePair();
+    let dropped = false;
+    const deaf: Pipe = {
+      get bufferedAmount() {
+        return up.bufferedAmount;
+      },
+      get closed() {
+        return up.closed;
+      },
+      send: (frame) => up.send(frame),
+      drained: (bytes) => up.drained(bytes),
+      onClose: (listener) => up.onClose(listener),
+      close: () => up.close(),
+      onFrame: (listener) =>
+        up.onFrame((frame) => {
+          if (!dropped) {
+            dropped = true;
+            return;
+          }
+          listener(frame);
+        }),
+    };
+    const { served, fetched } = transfer(file, memorySource(file.ciphertext, file.hashes), sink, [
+      deaf,
+      down,
+    ]);
+    await Promise.all([served, fetched]);
+    expect(dropped).toBe(true);
+    expect(Buffer.from(sink.bytes()).equals(Buffer.from(file.ciphertext))).toBe(true);
+  });
+
+  it('finishes a pull whose chunks were all stored but whose done was lost', async () => {
+    const file = await encrypt(3 * CHUNK_SIZE + 10);
+    const sink = sinkFor(file);
+    const first = transfer(file, memorySource(file.ciphertext, file.hashes), sink);
+    const finish = sink.finish.bind(sink);
+    sink.finish = () => {
+      first.down.close();
+      return Promise.reject(new TransferError('lost'));
+    };
+    await expect(first.fetched).rejects.toBeInstanceOf(TransferError);
+    await expect(first.served).rejects.toBeInstanceOf(TransferError);
+    expect(await sink.have()).toBe(file.encrypted.chunkCount);
+    sink.finish = finish;
+    const second = transfer(file, memorySource(file.ciphertext, file.hashes), sink);
+    await Promise.all([second.served, second.fetched]);
+    expect(sink.finished).toBe(true);
+  });
 
   it('resumes from the first chunk the receiver lacks', async () => {
     const file = await encrypt(10 * CHUNK_SIZE + 5);

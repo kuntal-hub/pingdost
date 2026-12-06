@@ -21,6 +21,7 @@ import { readRange, removeFile, vaultFile } from '@/attachments/files';
 import type { AttachmentRow } from '@/attachments/repo';
 import { setProgress, touched, useTransferStore } from '@/attachments/transfers';
 import { useCallPrefs } from '@/calls/prefs';
+import { nearbyReaches } from '@/nearby/service';
 import {
   dropWifiOffer,
   pullWifi,
@@ -130,6 +131,14 @@ export function directOffers(): OfferRepo | undefined {
 function bumpOffers(messageId?: string): void {
   useDirectStore.setState((state) => ({ offersRevision: state.offersRevision + 1 }));
   if (messageId) touched(messageId);
+}
+
+/**
+ * A send stored new offers: bubbles that drew before them (the message goes out first, and a big
+ * file's Preparing pass makes that gap long) read their offer again.
+ */
+export function offersChanged(messageId: string): void {
+  bumpOffers(messageId);
 }
 
 function infoFor(message: MessageRecord | undefined, attachmentId: string): AttachmentInfo | null {
@@ -243,7 +252,38 @@ function syncService(): void {
   }, 1_000);
 }
 
+/** Dev builds: when each transfer started moving bytes, for its end-of-transfer log line. */
+const devStarted = new Map<string, number>();
+
+/** Dev builds log each transfer's start and end (IDs, sizes, codes, timings; never bytes). */
+function devLogProgress(p: TransferProgress): void {
+  if (!__DEV__) return;
+  const key = `${p.direction}:${p.id}`;
+  if (p.state === 'transferring' && !devStarted.has(key)) {
+    devStarted.set(key, Date.now());
+    if (__DEV__) {
+      console.log(`[direct] ${p.direction} moving`, { id: p.attachmentId, route: p.route ?? '' });
+    }
+  }
+  if (p.state !== 'done' && p.state !== 'failed') return;
+  const started = devStarted.get(key);
+  devStarted.delete(key);
+  const seconds = started ? (Date.now() - started) / 1_000 : 0;
+  if (!__DEV__) return;
+  console.log(`[direct] ${p.direction} ${p.state}`, {
+    id: p.attachmentId,
+    bytes: p.total,
+    seconds: Math.round(seconds * 10) / 10,
+    mbPerSecond: seconds > 0 ? Math.round((p.total / 1_048_576 / seconds) * 100) / 100 : 0,
+    route: p.route ?? '',
+    error: p.error ? `${p.error.code}${p.error.reason ? `/${p.error.reason}` : ''}` : '',
+    // An unexpected exception's text (`lost` wraps it); protocol errors carry codes only.
+    detail: p.error && p.error.message !== p.error.code ? p.error.message.slice(0, 200) : '',
+  });
+}
+
 function onProgress(p: TransferProgress): void {
+  devLogProgress(p);
   if (p.direction === 'down') {
     // Pause and the bubble's bar read the shared progress, as for staged downloads.
     if (p.state !== 'done' && p.state !== 'failed') setProgress(p.attachmentId, p.bytes);
@@ -365,6 +405,32 @@ export async function shareNearby(input: {
     users: new Map(input.to.map((r) => [r.deviceId, r.userId])),
   });
   return shareOverWifi(input);
+}
+
+/**
+ * A phone in Bluetooth range asked for a file this phone shared nearby: it gets its Wi-Fi
+ * Direct offer again (the same token while that still works). Its offer may be gone: this app
+ * restarted, the token ran out, the send waited in the queue for a nearby route, or the phone
+ * dropped it after a join failed.
+ */
+async function offerAgainNearby(
+  offers: OfferRepo,
+  attachmentId: string,
+  deviceId: string,
+): Promise<void> {
+  const offer = await offers.get(attachmentId);
+  // Only a file shared nearby: one sent over the Internet stays on that route.
+  if (!offer?.nearby || !offerLive(offer, Date.now()) || offer.doneDeviceIds.includes(deviceId)) {
+    return;
+  }
+  const to = offer.allowed.find((r) => r.deviceId === deviceId);
+  if (!to || !offer.allowedDeviceIds.includes(deviceId)) return;
+  await shareNearby({
+    attachmentId,
+    messageId: offer.messageId,
+    conversationId: offer.conversationId,
+    to: [to],
+  });
 }
 
 /** A NEARBY_OFFER came: a waiting or failed download starts, a running one switches over. */
@@ -504,8 +570,10 @@ async function runDownload(
     sink.close();
     return;
   }
-  if (wifi !== undefined && (wifi === 'lost' || !(await internetReachable()))) {
-    // No Internet to fall back on (or a cut that Retry resumes over Wi-Fi Direct).
+  const askNearby = nearbyReaches(info.sourceDeviceId);
+  if (wifi !== undefined && (wifi === 'lost' || (!askNearby && !(await internetReachable())))) {
+    // No Internet to fall back on (or a cut that Retry resumes over Wi-Fi Direct). With the
+    // sender in Bluetooth range the REQUEST below goes there and it answers with a new offer.
     sink.close();
     await fail(row, wifi);
     return;
@@ -703,6 +771,8 @@ export function startDirect(input: StartDirectInput): () => void {
     source: (attachmentId) => sourceFor(offers, context, attachmentId),
     onEvent: onWifiEvent,
     onOffer: (attachmentId) => void wifiOffered(attachmentId).catch(() => undefined),
+    onNearbyRequest: (attachmentId, deviceId) =>
+      void offerAgainNearby(offers, attachmentId, deviceId).catch(() => undefined),
   });
   void collectOffers().catch(() => undefined);
   void kickDirect();

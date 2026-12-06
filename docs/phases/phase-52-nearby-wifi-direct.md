@@ -23,6 +23,17 @@ Contacts in Bluetooth range share files at Wi-Fi speed with no Internet: Bluetoo
 - [x] **UI:** the route on bubbles and the Transfers screen ("Nearby · Wi-Fi Direct", "Nearby · Bluetooth"); a nearby-contacts strip in the chat's attach sheet.
 - [x] **Tests:** JVM tests for config and permission choice and socket framing (`:wifi-direct:testDebugUnitTest`); TS tests for routing and the BLE offer.
 - [ ] **Device checks** (two phones; the user arranges them): airplane mode with Wi-Fi on, a 1 GB file A → B, then A → B and C at once (if a third phone is there); a cut and resume; speed recorded in ADR 0056.
+  - *Done 2026-12-06, with the Internet on and Send nearby:*
+    - 1 GB A → B, with A's app restarted at 409 MB and B's Wi-Fi off for 25 s at 705 MB; both resumed, and the saved file's SHA-256 matches A's original;
+    - 300 MB in 274 s with B's screen off; 300 MB resumed after A's app was killed, SHA-256 matches;
+    - join takes about 12 s, and B stores about 1.1 MB/s;
+    - each phone keeps its normal Wi-Fi while in the group.
+    - Recorded in ADR 0056 Evidence.
+  - *Fixed on the devices:* backpressure on the socket, the stall watchdog, token renewal, and the re-offer when a phone in range asks (migration 013).
+  - *Still open (they need the user):*
+    - no Internet at all: airplane mode with Wi-Fi on, but not joined to the router (the phones rejoined the home Wi-Fi);
+    - the Bluetooth fallback when Wi-Fi Direct is unavailable;
+    - A → B and C (a third phone).
 
 ## Out of scope
 Wi-Fi Aware and iOS (30); browsers.

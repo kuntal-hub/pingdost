@@ -192,11 +192,26 @@ export class FakeFrameSocket implements FrameSocket {
   bytes = 0;
   /** Drop the connection once this end has written this many bytes. */
   cutAfterBytes: number | undefined;
+  /**
+   * The other phone vanishes (Wi-Fi off) once this end has written this many bytes: no FIN, so
+   * later writes hang until this end closes, and nothing more arrives on either side.
+   */
+  vanishAfterBytes: number | undefined;
+  #vanished = false;
+  readonly #hung: (() => void)[] = [];
   readonly #inbox: Uint8Array[] = [];
   #reader: ((frames: Uint8Array[] | null) => void) | undefined;
 
   write(frames: Uint8Array[]): Promise<void> {
     if (this.closed) return Promise.reject(new Error('closed'));
+    if (this.#vanished) {
+      return new Promise((_, reject) => this.#hung.push(() => reject(new Error('closed'))));
+    }
+    if (this.vanishAfterBytes !== undefined && this.bytes >= this.vanishAfterBytes) {
+      this.#vanished = true;
+      if (this.other) this.other.#vanished = true;
+      return this.write(frames);
+    }
     const copies = frames.map((f) => f.slice());
     this.written.push(...copies);
     this.bytes += copies.reduce((sum, f) => sum + f.length, 0);
@@ -218,7 +233,7 @@ export class FakeFrameSocket implements FrameSocket {
   }
 
   deliver(frames: Uint8Array[]): void {
-    if (this.closed) return;
+    if (this.closed || this.#vanished) return;
     const reader = this.#reader;
     if (reader) {
       this.#reader = undefined;
@@ -234,8 +249,9 @@ export class FakeFrameSocket implements FrameSocket {
     const reader = this.#reader;
     this.#reader = undefined;
     reader?.(null);
-    // Like TCP's FIN: after what was already written arrives.
-    setTimeout(() => this.other?.close(), 0);
+    for (const fail of this.#hung.splice(0)) fail();
+    // Like TCP's FIN: after what was already written arrives. A vanished phone gets none.
+    if (!this.#vanished) setTimeout(() => this.other?.close(), 0);
   }
 }
 

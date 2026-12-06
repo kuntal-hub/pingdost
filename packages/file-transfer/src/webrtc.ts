@@ -118,10 +118,25 @@ export function channelPipe(channel: DataChannelLike): Pipe & { opened: Promise<
     closes.clear();
   };
 
+  // Frames that came before anyone listened. Found on a phone serving a browser: the browser's
+  // `want` arrived while the phone was still reading the connection's stats, was dropped, and
+  // both sides then waited for each other.
+  const early: Uint8Array[] = [];
+  const replay = () => {
+    while (early.length > 0 && frames.size > 0) {
+      const frame = early.shift()!;
+      for (const listener of [...frames]) listener(frame);
+    }
+  };
+
   channel.handlers({
     open: () => resolveOpen(),
     close: markClosed,
     message: (data) => {
+      if (frames.size === 0 || early.length > 0) {
+        early.push(data);
+        return;
+      }
       for (const listener of frames) listener(data);
     },
     low: settleDrainers,
@@ -150,6 +165,8 @@ export function channelPipe(channel: DataChannelLike): Pipe & { opened: Promise<
     },
     onFrame(listener) {
       frames.add(listener);
+      // The queued frames reach it after the caller finished subscribing.
+      if (early.length > 0) queueMicrotask(replay);
       return () => frames.delete(listener);
     },
     onClose(listener) {

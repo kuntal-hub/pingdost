@@ -17,6 +17,12 @@ export interface Pipe {
   onClose(listener: () => void): () => void;
   readonly closed: boolean;
   close(): void;
+  /**
+   * Stop reading from the network while the consumer has this much queued (`FrameReader` calls
+   * it), so the sender is held back by the transport's own flow control instead of filling
+   * memory here. Optional: data channels deliver regardless.
+   */
+  pauseReading?(paused: boolean): void;
 }
 
 /** The sender's side of one file: its committed chunk hashes and its ciphertext chunks. */

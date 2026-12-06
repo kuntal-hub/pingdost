@@ -36,7 +36,7 @@ The browser sends and receives direct files like the phone (ADR 0056): any size,
 - [x] **UI:** the same bubble states and wording as the phone (shared strings in `@pingdost/chat-core`); a Transfers page (`/transfers`) with speed, time left, pause, cancel, Retry and Stop sharing.
 - [x] **Tests:** unit tests for the OPFS sink (Node: a fake), the save path, and the leader/bus calls.
 - [~] **Browser run.** Done in one Chrome tab (`checkDirectInBrowser`, ADR 0056 Evidence): 200 MB, a cut, resume, OPFS, Save. **Open:** browser ↔ `sim-client peer` through the chat UI (the linked browser here is the user's own dev account; the run needs a test account or the user's go-ahead), 500 MB both ways.
-- [ ] **Device check:** phone ↔ browser on the same Wi-Fi: a big file goes over the LAN (check the candidate pair type is `host`).
+- [x] **Device check:** phone ↔ browser on the same Wi-Fi: a big file goes over the LAN (check the candidate pair type is `host`). *Done 2026-12-06: 150 MB browser → phone in 315 s and phone → browser in 164 s. Both ran on the `direct` route, with TURN left out for files of 100 MB or more, and SHA-256 matched. It found the ack window (§3.5b) and the dropped opening `want` (§3.5c). Pause and Cancel now work during a download (they stayed disabled while the Download call ran).* Still open from Done when: 500 MB browser ↔ sim peer (it needs a sim contact in the signed-in account's Circle).
 
 ## Out of scope
 Browser ↔ phone with no Internet at all (signaling needs the server); Bluetooth/Wi-Fi Direct (browsers can't).
