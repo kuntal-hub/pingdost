@@ -1107,6 +1107,60 @@ export class MessageEngine {
   // Conversations (local only)
 
   /**
+   * Clears a chat on this device: "delete for me" of every message in it, except those in
+   * `keep` (the starred ones the user chose to keep). The chat itself stays, empty or with what
+   * was kept. Other devices and the other people keep their copies. Returns the removed IDs.
+   */
+  async clearConversation(
+    conversationId: string,
+    options: { keep?: readonly string[] } = {},
+  ): Promise<string[]> {
+    const core = this.#core;
+    const page = 500;
+    return core.mutex.run(async () => {
+      const conversation = await core.store.getConversation(conversationId);
+      if (!conversation) return [];
+      const keep = new Set(options.keep ?? []);
+      const removed: MessageRecord[] = [];
+      // Newest first, so the first one kept is the chat's new last message.
+      let newestKept: string | null = null;
+      let before: MessageCursor | undefined;
+      for (;;) {
+        const messages = await core.store.listMessages(conversationId, {
+          limit: page,
+          ...(before ? { before } : {}),
+        });
+        for (const m of messages) {
+          if (keep.has(m.messageId)) newestKept ??= m.messageId;
+          else removed.push(m);
+        }
+        const oldest = messages.at(-1);
+        if (!oldest || messages.length < page) break;
+        before = { sortAt: oldest.sortAt, messageId: oldest.messageId };
+      }
+      if (removed.length === 0) return [];
+      const ids = removed.map((m) => m.messageId);
+      const gone = new Set(ids);
+      const removedUnread = removed.filter((m) => m.direction === 'in' && m.readAt === null).length;
+      await core.commit({
+        deleteMessages: ids,
+        deleteOutbox: (await core.store.listOutbox())
+          .filter((item) => gone.has(item.messageId) && item.type !== 'receipt')
+          .map((item) => item.id),
+        conversations: [
+          {
+            ...conversation,
+            lastMessageId: newestKept,
+            unreadCount: Math.max(0, conversation.unreadCount - removedUnread),
+          },
+        ],
+      });
+      core.emitConversation(conversationId, { type: 'removed', messageIds: ids });
+      return ids;
+    });
+  }
+
+  /**
    * Deletes the conversation from this device: its messages, their states and anything of
    * it still queued. Other devices and the peer keep their copies.
    */

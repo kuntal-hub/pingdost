@@ -6,7 +6,7 @@
 // each delivery (Phase 22), 008 the mesh relay store and relay counts (Phase 23), 009 files over
 // the mesh (Phase 24), 010 forwarded messages (Phase 39), 011 games (Phase 42), 012 direct
 // files (Phase 50), 013 which direct offers went over Wi-Fi Direct (Phase 52), 014 where a
-// received file was saved in the PingDost folder.
+// received file was saved in the PingDost folder, 015 starred messages.
 //
 // The transaction is `BEGIN IMMEDIATE` on the same connection, never expo-sqlite's
 // `withExclusiveTransactionAsync`: that opens a second connection which has no SQLCipher
@@ -25,6 +25,7 @@ import { GAMES_SCHEMA } from './migrations/011-games';
 import { DIRECT_FILES_SCHEMA } from './migrations/012-direct-files';
 import { NEARBY_OFFERS_SCHEMA } from './migrations/013-nearby-offers';
 import { SAVED_FILES_SCHEMA } from './migrations/014-saved-files';
+import { STARRED_SCHEMA } from './migrations/015-starred';
 
 export interface Migration {
   version: number;
@@ -62,6 +63,7 @@ export const migrations: readonly Migration[] = [
   { version: 12, name: '012_direct_files', sql: DIRECT_FILES_SCHEMA },
   { version: 13, name: '013_nearby_offers', sql: NEARBY_OFFERS_SCHEMA },
   { version: 14, name: '014_saved_files', sql: SAVED_FILES_SCHEMA },
+  { version: 15, name: '015_starred', sql: STARRED_SCHEMA },
 ];
 
 /** The subset of `SQLiteDatabase` the runner needs (keeps it testable without native code). */

@@ -88,6 +88,11 @@ export interface LeaderApi {
   /** Trims the cache to its limit (after the limit changed); returns the bytes freed. */
   applyCacheLimit(): Promise<number>;
   clearCache(): Promise<number>;
+  /**
+   * Clears a chat in this browser (CHANGES 2026-12-06): every message but `keep`, and the cached
+   * files of what goes; the chat stays. Returns the removed message IDs.
+   */
+  clearChat(conversationId: string, keep: string[]): Promise<string[]>;
   /** Direct files (ADR 0056, Phase 51): what comes in and what this browser shares. */
   directSnapshot(): Promise<DirectSnapshot>;
   pauseDirect(attachmentId: string): Promise<void>;
@@ -109,6 +114,7 @@ export const LEADER_METHODS = [
   'transfers',
   'applyCacheLimit',
   'clearCache',
+  'clearChat',
   'directSnapshot',
   'pauseDirect',
   'resumeDirect',

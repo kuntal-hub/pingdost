@@ -1,6 +1,6 @@
 // The chat list (REQ §8.1): pinned chats first, then by latest activity; archived chats in their
 // own folder; unread counts; mute, pin, archive and delete from each row's menu. Filters narrow it
-// to unread chats or groups. While history arrives from the phone, a banner shows its progress
+// to unread chats or groups; Starred lists starred messages across chats (CHANGES 2026-12-06). While history arrives from the phone, a banner shows its progress
 // (ADR 0021).
 import {
   Archive,
@@ -39,8 +39,9 @@ import { attachmentType, previewText, type AttachmentKind } from '@pingdost/chat
 import { MUTED_FOREVER } from '@pingdost/message-engine';
 
 import { groupName, groupPictureUri, listTime } from './format';
+import { StarredList } from './starred-list';
 
-type Filter = 'all' | 'unread' | 'groups';
+type Filter = 'all' | 'unread' | 'groups' | 'starred';
 
 const ATTACHMENT_ICONS: Record<AttachmentKind, LucideIcon> = {
   image: Image,
@@ -270,6 +271,11 @@ export function ChatList() {
             onClick={() => setFilter('unread')}
           />
           <Chip label="Groups" selected={filter === 'groups'} onClick={() => setFilter('groups')} />
+          <Chip
+            label="Starred"
+            selected={filter === 'starred'}
+            onClick={() => setFilter('starred')}
+          />
           {archivedCount > 0 && (
             <button
               type="button"
@@ -284,6 +290,15 @@ export function ChatList() {
       )}
       {loading ? (
         <SkeletonRows />
+      ) : filter === 'starred' && !archived ? (
+        <div className="flex-1 overflow-y-auto px-2 pb-2">
+          <StarredList
+            entries={entries}
+            onOpen={(message) =>
+              void navigate(`/chat/${message.conversationId}?m=${message.messageId}`)
+            }
+          />
+        </div>
       ) : (
         <ul className="flex-1 overflow-y-auto px-2 pb-2" aria-label="Conversations">
           {shown.length === 0 ? (

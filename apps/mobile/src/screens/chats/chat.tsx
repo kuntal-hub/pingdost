@@ -54,6 +54,7 @@ import {
   DicesIcon,
   DownloadIcon,
   EllipsisVerticalIcon,
+  EraserIcon,
   FileTextIcon,
   ForwardIcon,
   HeartIcon,
@@ -71,6 +72,8 @@ import {
   SendIcon,
   ShieldCheckIcon,
   SmileIcon,
+  StarIcon,
+  StarOffIcon,
   Trash2Icon,
   VideoIcon,
   XIcon,
@@ -113,6 +116,7 @@ import {
   type Names,
 } from '@/engine/labels';
 import { watchPresence } from '@/engine/runtime';
+import { setStarred, starredIn, useStars } from '@/engine/starred';
 import { buildTimeline, timeLabel, type TimelineItem } from '@/engine/timeline';
 import { useNearbyPeer } from '@/nearby/service';
 import { dismissChatNotification } from '@/push/notifications';
@@ -120,6 +124,7 @@ import { CSS_EASE_OUT, CSS_POP, haptic, useMotion } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-root';
 import { formatSize } from '@pingdost/attachments';
 import {
+  clearChatPrompt,
   copyable,
   copyText,
   deleteForEveryoneCheck,
@@ -127,6 +132,9 @@ import {
   gameCardText,
   newestMark,
   selectedMessages,
+  starAction,
+  starNotice,
+  starrable,
   toggleSelected,
   unseenCount,
   unseenLabel,
@@ -185,6 +193,14 @@ const OP_RULES = {
   editWindowMs: DEFAULT_LIMITS.messageEditWindowSeconds * 1_000,
   deleteWindowMs: DEFAULT_LIMITS.messageDeleteWindowSeconds * 1_000,
 };
+
+/**
+ * Leaves a chat for the chat list (CHANGES 2026-12-06): pops whatever is under the chat (a
+ * contact, search, a game) back to the tabs, on the Chats tab.
+ */
+function backToChatList(): void {
+  router.dismissTo('/chats');
+}
 
 /** A short confirmation at the bottom of the screen. */
 function toast(text: string): void {
@@ -515,18 +531,29 @@ const bubbleLayout = StyleSheet.create({
  * own and the time sits under the text. No measuring needed. The leading normal space is the
  * only place it may break.
  */
-function MetaSpacer({ text, tick, look }: { text: string; tick: boolean; look: BubbleLook }) {
+function MetaSpacer({
+  text,
+  tick,
+  star,
+  look,
+}: {
+  text: string;
+  tick: boolean;
+  star: boolean;
+  look: BubbleLook;
+}) {
   return (
     <NativeText accessible={false} style={look.spacer}>
-      {` \u{00A0}\u{00A0}${text.replace(/ /g, '\u{00A0}')}${tick ? TICK_ROOM : ''}`}
+      {` \u{00A0}\u{00A0}${star ? TICK_ROOM : ''}${text.replace(/ /g, '\u{00A0}')}${tick ? TICK_ROOM : ''}`}
     </NativeText>
   );
 }
 
-/** A message's time, "edited", unusual states in words, and its state tick. */
+/** A message's star, time, "edited", unusual states in words, and its state tick. */
 function MessageMeta({
   text,
   status,
+  starred,
   onBrand,
   overlay,
   look,
@@ -534,6 +561,7 @@ function MessageMeta({
 }: {
   text: string;
   status: ReturnType<typeof stateLabel> | undefined;
+  starred: boolean;
   onBrand: boolean;
   /** Drawn over the spacer at the end of the last line. */
   overlay: boolean;
@@ -545,6 +573,9 @@ function MessageMeta({
       importantForAccessibility="no-hide-descendants"
       style={[bubbleLayout.metaRow, overlay && bubbleLayout.metaOverlay, style]}
     >
+      {starred && (
+        <Icon icon={StarIcon} size={12} color={onBrand ? 'on-primary' : 'muted'} filled />
+      )}
       <NativeText style={onBrand ? look.metaOut : look.metaIn}>{text}</NativeText>
       {status && <StateTick icon={status.icon} size={14} onBrand={onBrand} />}
     </View>
@@ -568,6 +599,8 @@ interface BubbleProps {
   last: boolean;
   /** Just arrived or just sent: it animates in. */
   fresh: boolean;
+  /** Starred on this phone: a small star by its time. */
+  starred: boolean;
   /** Replies are off for a blocked contact or a group this user left. */
   readOnly: boolean;
   /** Selection mode (Phase 39): a tap selects or unselects instead of acting. */
@@ -676,6 +709,7 @@ const Bubble = memo(function Bubble(props: BubbleProps) {
     stateWords ? ` · ${stateWords}` : ''
   }`;
   const game = message.kind === 'game' && !deleted;
+  const starred = props.starred && !deleted;
   const textShown = attachment ? message.body : game ? '' : body;
   // Beside the last line of text when it fits; under media, a big emoji or right-to-left text.
   const inlineMeta = !bigEmoji && textShown !== '' && !startsRightToLeft(textShown);
@@ -684,6 +718,7 @@ const Bubble = memo(function Bubble(props: BubbleProps) {
     <MessageMeta
       text={metaText}
       status={status}
+      starred={starred}
       onBrand={onBrand}
       overlay={overlay}
       look={look}
@@ -691,7 +726,7 @@ const Bubble = memo(function Bubble(props: BubbleProps) {
     />
   );
   const spacer = inlineMeta ? (
-    <MetaSpacer text={metaText} tick={status !== undefined} look={look} />
+    <MetaSpacer text={metaText} tick={status !== undefined} star={starred} look={look} />
   ) : null;
 
   const corners = bubbleCorners(prefs.bubble, { outgoing, first, last });
@@ -720,7 +755,7 @@ const Bubble = memo(function Bubble(props: BubbleProps) {
   }
 
   const forwarded = message.forwarded === true && !deleted;
-  const label = `${forwarded ? 'Forwarded. ' : ''}${sender}: ${body}. ${timeLabel(message.sortAt)}`;
+  const label = `${forwarded ? 'Forwarded. ' : ''}${starred ? 'Starred. ' : ''}${sender}: ${body}. ${timeLabel(message.sortAt)}`;
 
   const content = (
     <>
@@ -1524,6 +1559,9 @@ function ChatScreenView({
   const [replyTo, setReplyTo] = useState<MessageRecord>();
   const [editing, setEditing] = useState<MessageRecord>();
   const [highlight, setHighlight] = useState<string>();
+  // The header's ⋮ menu: starred messages, Clear chat (CHANGES 2026-12-06).
+  const [chatMenu, setChatMenu] = useState(false);
+  const stars = useStars((state) => state.byId);
   // What the header measures without a banner (its padding + the 58 px bar), so measuring it
   // does not draw the whole screen a second time before its first frame.
   const [headerHeight, setHeaderHeight] = useState(() => Math.round(insets.top + HEADER_BAR));
@@ -1753,6 +1791,62 @@ function ChatScreenView({
     setSelection([]);
   }
 
+  // Stars (CHANGES 2026-12-06): the bar's star stars the selection, or unstars it when every one
+  // is starred already. Kept on this phone only.
+  const isStarredHere = useCallback((id: string) => stars[id] !== undefined, [stars]);
+  const starring = starAction(picked, isStarredHere);
+  function star(messages: readonly MessageRecord[], action: 'star' | 'unstar') {
+    setStarred(messages, action === 'star');
+    haptic('light');
+    toast(starNotice(action, messages.filter(starrable).length));
+    setSelection([]);
+  }
+
+  // Clear chat (CHANGES 2026-12-06): "delete for me" of every message and its files; the chat
+  // stays in the list. Starred messages stay too unless the user says to delete them.
+  function clearChat() {
+    if (!runtime) return;
+    const starredHere = starredIn(conversationId);
+    const prompt = clearChatPrompt(starredHere.length, 'phone');
+    const clear = (keep: readonly string[]) => {
+      setSelection([]);
+      setReplyTo(undefined);
+      setEditing(undefined);
+      runtime.engine.clearConversation(conversationId, { keep }).then(
+        (removed) => toast(removed.length === 0 ? 'Nothing to clear' : 'Chat cleared'),
+        (error: unknown) => failed('clear the chat', error),
+      );
+    };
+    // Android shows three buttons as neutral, negative, positive (left to right).
+    Alert.alert(
+      prompt.title,
+      prompt.message,
+      prompt.askKeep
+        ? [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'No, keep them', onPress: () => clear(starredHere) },
+            { text: 'Yes, delete', style: 'destructive', onPress: () => clear([]) },
+          ]
+        : [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Clear chat', style: 'destructive', onPress: () => clear([]) },
+          ],
+    );
+  }
+
+  // Back always lands on the chat list (CHANGES 2026-12-06), whatever opened the chat: a
+  // notification, a contact, search, a game. Selecting messages takes Back first.
+  const selectingRef = useRef(selecting);
+  selectingRef.current = selecting;
+  const onFocusBack = useCallback(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (selectingRef.current) setSelection([]);
+      else backToChatList();
+      return true;
+    });
+    return () => subscription.remove();
+  }, []);
+
   const renderItem = useCallback(
     ({ item, index }: { item: TimelineItem; index: number }) =>
       item.type === 'day' ? (
@@ -1776,6 +1870,7 @@ function ChatScreenView({
           last={!continuesRun(item.message, items[index - 1])}
           // Scrolling back to it later must not replay the entrance.
           fresh={Date.now() - item.message.sortAt < 1_200}
+          starred={stars[item.message.messageId] !== undefined}
           readOnly={readOnly}
           selecting={selecting}
           checked={checkedIds.has(item.message.messageId)}
@@ -1796,6 +1891,7 @@ function ChatScreenView({
       loaded,
       names,
       highlight,
+      stars,
       readOnly,
       quotePress,
       react,
@@ -1855,6 +1951,14 @@ function ChatScreenView({
         },
       });
     }
+    if (starrable(message)) {
+      const on = stars[message.messageId] !== undefined;
+      actions.push({
+        label: on ? 'Unstar' : 'Star',
+        icon: on ? StarOffIcon : StarIcon,
+        onPress: () => star([message], on ? 'unstar' : 'star'),
+      });
+    }
     actions.push({
       label: 'Delete…',
       icon: Trash2Icon,
@@ -1862,6 +1966,30 @@ function ChatScreenView({
       onPress: () => setDeleting([message]),
     });
   }
+
+  // The header's ⋮ menu.
+  const starredHereCount = useMemo(
+    () => Object.values(stars).filter((e) => e.conversationId === conversationId).length,
+    [stars, conversationId],
+  );
+  const chatActions: SheetAction[] = [
+    {
+      label: 'Starred messages',
+      icon: StarIcon,
+      detail:
+        starredHereCount === 0
+          ? 'None yet. Long press a message and tap the star.'
+          : `${starredHereCount} in this chat`,
+      onPress: () => router.push({ pathname: '/starred', params: { conversationId } }),
+    },
+    {
+      label: 'Clear chat…',
+      icon: EraserIcon,
+      detail: 'Deletes every message and file here from this phone. The chat stays.',
+      destructive: true,
+      onPress: clearChat,
+    },
+  ];
   const mine = selected?.reactions.find((r) => r.userId === selfUserId)?.emoji ?? null;
 
   const deleteActions: SheetAction[] = [];
@@ -2055,6 +2183,7 @@ function ChatScreenView({
       <FocusEffect effect={onFocusSeen} />
       <FocusEffect effect={onFocusJump} />
       <FocusEffect effect={onFocusForwarded} />
+      <FocusEffect effect={onFocusBack} />
 
       {/* Floats over the messages, which scroll under it. */}
       <View
@@ -2093,6 +2222,14 @@ function ChatScreenView({
                     setEditing(undefined);
                     setReplyTo(one);
                   }}
+                />
+              )}
+              {starring && (
+                <IconButton
+                  icon={starring === 'unstar' ? StarOffIcon : StarIcon}
+                  label={starring === 'unstar' ? 'Unstar' : 'Star'}
+                  size={40}
+                  onPress={() => star(picked, starring)}
                 />
               )}
               {copyCount > 0 && (
@@ -2141,9 +2278,9 @@ function ChatScreenView({
             <>
               <IconButton
                 icon={ArrowLeftIcon}
-                label="Back"
+                label="Back to chats"
                 size={40}
-                onPress={() => router.back()}
+                onPress={backToChatList}
               />
               {isGroup ? (
                 <GroupIdentity groupId={conversationId} />
@@ -2178,6 +2315,12 @@ function ChatScreenView({
                 label="Search this chat"
                 size={40}
                 onPress={() => router.push({ pathname: '/search', params: { conversationId } })}
+              />
+              <IconButton
+                icon={EllipsisVerticalIcon}
+                label="More chat options"
+                size={40}
+                onPress={() => setChatMenu(true)}
               />
             </>
           )}
@@ -2249,6 +2392,12 @@ function ChatScreenView({
           ) : undefined
         }
         actions={deleteActions}
+      />
+      <ActionSheet
+        visible={chatMenu}
+        onClose={() => setChatMenu(false)}
+        title={name}
+        actions={chatActions}
       />
     </View>
   );

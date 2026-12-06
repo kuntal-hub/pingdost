@@ -20,7 +20,12 @@ import {
   useSession,
 } from '@/session/session';
 import { syncWindow } from '@/sync/prefs';
-import { MessageEngine, type ConversationEvent, type EngineEvent } from '@pingdost/message-engine';
+import {
+  MessageEngine,
+  type ConversationEvent,
+  type EngineEvent,
+  type MessageCursor,
+} from '@pingdost/message-engine';
 import { TransportRouter, WsTransport } from '@pingdost/transport';
 import { database, DexieEngineStore, SealedRecords, vaultKey } from '@pingdost/web-store';
 
@@ -254,6 +259,33 @@ export async function startLeader(
     transfers: () => Promise.resolve(transfers.snapshot()),
     applyCacheLimit: () => transfers.applyCacheLimit(),
     clearCache: () => transfers.clearCache(),
+    clearChat: async (conversationId, keep) => {
+      // The cached files of what goes, found before the messages are gone.
+      const kept = new Set(keep);
+      const files: string[] = [];
+      let before: MessageCursor | undefined;
+      for (;;) {
+        const page = await engine.listMessages(conversationId, {
+          limit: 500,
+          ...(before ? { before } : {}),
+        });
+        for (const m of page) {
+          if (kept.has(m.messageId) || !m.attachment) continue;
+          files.push(m.attachment.attachmentId);
+          if (m.attachment.thumbnail) files.push(m.attachment.thumbnail.attachmentId);
+        }
+        const oldest = page.at(-1);
+        if (!oldest || page.length < 500) break;
+        before = { sortAt: oldest.sortAt, messageId: oldest.messageId };
+      }
+      const removed = await engine.clearConversation(conversationId, { keep });
+      await fileCache()
+        .delete(files)
+        .catch(() => undefined);
+      // Direct downloads and offers of the cleared messages.
+      void direct.collect().catch(() => undefined);
+      return removed;
+    },
     directSnapshot: async () => {
       await direct.start();
       return direct.snapshot();

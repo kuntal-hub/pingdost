@@ -17,6 +17,20 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-06 — Change: starred messages, Clear chat, Back to the chat list — 🔄 code done; device check pending
+**Done:** (CHANGES 2026-12-06, the top entry)
+- Engine `clearConversation(conversationId, { keep })` (+ test in `features/features.test.ts`). Shared logic `@pingdost/chat-core` `starred.ts` (`starrable`, `starAction`, `starredList`, `staleStars`, `starNotice`, `clearChatPrompt`).
+- Phone: migration 015 `starred_messages`, `src/engine/starred.ts` (`StarRepo`, `useStars`, started in `runtime.ts`), `screens/chats/starred.tsx` (list) + route `/starred`, the chat list's Starred chip, chat.tsx (star in the bar and the More sheet, star by the time, ⋮ menu with Starred messages and Clear chat, Back → `router.dismissTo('/chats')`).
+- Web: `src/chat/starred.ts` (localStorage), leader call `clearChat` (also drops cached files), `features/chats/starred-list.tsx`, the chat list's Starred chip, chat-view (⋮ menu, Starred dialog, Clear dialog, star in the selection bar), bubble (Star/Unstar in the menu, star by the time).
+**Remaining:**
+- [ ] On a phone (current dev build; Metro `--clear`): star/unstar from the bar and the sheet; the Starred tab opens the chat at the message; ⋮ → Starred messages jumps; Clear chat with and without starred messages (files gone from Settings → Storage); Back from a chat opened from a notification, a contact, search and the Calls tab lands on Chats.
+- [ ] The web in Chrome: the same, plus a second tab seeing stars.
+- [ ] Earlier: the build and checks of the entry below.
+**Verification results:**
+- engine 160 tests, chat-core 74, mobile 233 (migration and `StarRepo`), web 40 (star store); mobile, web, engine and chat-core typecheck; ESLint on the changed files; Prettier. Metro bundled the chat, starred and chats routes with the React Compiler.
+- Not checked on a device: the phone was in use in another app.
+**Next:** the device checks above.
+
 ## 2026-12-06 — Change: save received files to the phone (PingDost folder), Save to Downloads in the menu, Save to gallery — 🔄 code done; needs a new dev build
 **Done:** (CHANGES 2026-12-06)
 - Settings → Storage → **Save to this phone**: on by default; photos, videos and PDFs; up to 100 MB. Received files are decrypted into `Pictures/PingDost` or `Download/PingDost` once complete (`src/attachments/auto-save.ts`, migration 014 `saved_uri`). The hooks are in all four places a received file finishes (server, direct, Wi-Fi Direct, mesh), plus a catch-up at start.

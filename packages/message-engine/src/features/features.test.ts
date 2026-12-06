@@ -317,6 +317,43 @@ describe('delete', () => {
     expect((await bob.engine.getConversation(conversationId))?.lastMessageId).toBe(oops.messageId);
   });
 
+  it('clears a chat on this device, keeping the chat and the messages asked to keep', async () => {
+    const server = new FakeServer();
+    const alice = await client(server);
+    const bob = await client(server);
+    await online(alice, bob);
+    const { conversationId } = await alice.engine.openDirectConversation(bob.userId);
+    const sent = [];
+    for (let i = 0; i < 6; i += 1) sent.push(await alice.engine.sendText(conversationId, `m${i}`));
+    const lastSent = sent.at(-1)!;
+    await until(bob, lastSent.messageId, () => true, 'bob gets them all');
+    expect((await bob.engine.getConversation(conversationId))?.unreadCount).toBe(6);
+    const starred = sent[2]!.messageId;
+    const events: string[][] = [];
+    bob.engine.subscribe(conversationId, (event) => {
+      if (event.type === 'removed') events.push(event.messageIds);
+    });
+
+    const removed = await bob.engine.clearConversation(conversationId, { keep: [starred] });
+    expect(removed).toHaveLength(5);
+    expect(events).toEqual([removed]);
+    expect((await bob.engine.listMessages(conversationId)).map((m) => m.messageId)).toEqual([
+      starred,
+    ]);
+    const kept = await bob.engine.getConversation(conversationId);
+    expect(kept).toMatchObject({ lastMessageId: starred, unreadCount: 1 });
+
+    // Everything, the kept one too: the chat stays, empty. Alice still has hers.
+    expect(await bob.engine.clearConversation(conversationId)).toEqual([starred]);
+    expect(await bob.engine.listMessages(conversationId)).toEqual([]);
+    expect(await bob.engine.getConversation(conversationId)).toMatchObject({
+      lastMessageId: null,
+      unreadCount: 0,
+    });
+    expect(await bob.engine.clearConversation(conversationId)).toEqual([]);
+    expect(await alice.engine.listMessages(conversationId)).toHaveLength(6);
+  });
+
   it('stores a message deleted before it arrived as a tombstone, never as text', async () => {
     const server = new FakeServer();
     const time = clock();

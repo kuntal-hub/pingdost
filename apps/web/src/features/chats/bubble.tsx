@@ -23,6 +23,8 @@ import {
   ShieldCheck,
   SmilePlus,
   SquareCheck,
+  Star,
+  StarOff,
   Trash2,
   Video,
   type LucideIcon,
@@ -44,6 +46,7 @@ import {
   isSafetyNumberChange,
   previewText,
   shownState,
+  starrable,
   startsRightToLeft,
   stateLabel,
   systemText,
@@ -84,6 +87,8 @@ export interface BubbleActions {
   canEdit(message: MessageRecord): boolean;
   /** Selects or unselects it (Phase 39); the first one starts selecting. */
   select(message: MessageRecord): void;
+  /** Stars or unstars it, in this browser only (CHANGES 2026-12-06). */
+  star(message: MessageRecord, on: boolean): void;
 }
 
 function ToolbarButton({
@@ -120,6 +125,7 @@ export function Bubble({
   fresh,
   selecting,
   checked,
+  starred,
 }: {
   message: MessageRecord;
   quoted: MessageRecord | undefined;
@@ -141,6 +147,8 @@ export function Bubble({
   /** Selection mode (Phase 39): a click selects or unselects instead of acting. */
   selecting: boolean;
   checked: boolean;
+  /** Starred in this browser: a small star by its time. */
+  starred: boolean;
 }) {
   const deviceId = useSession((state) => state.device?.deviceId);
   const bubbleShape = useAppearance((state) => state.prefs.bubble);
@@ -209,6 +217,13 @@ export function Bubble({
       onSelect: () => void saveAttachment(message.messageId),
     });
   }
+  if (starrable(message)) {
+    items.push({
+      label: starred ? 'Unstar' : 'Star',
+      icon: starred ? StarOff : Star,
+      onSelect: () => actions.star(message, !starred),
+    });
+  }
   if (outgoing && !deleted)
     items.push({ label: 'Message info', icon: Info, onSelect: () => actions.info(message) });
   items.push({
@@ -257,6 +272,9 @@ export function Bubble({
         variant === 'block' && 'mt-0.5 flex flex-wrap whitespace-normal',
       )}
     >
+      {starred && !deleted && (
+        <Star aria-label="Starred" size={12} className="shrink-0 fill-current" />
+      )}
       <span>{timeLabel(message.sortAt)}</span>
       {edited && <span>· edited</span>}
       {fromOtherDevice && <span>· sent from your other device</span>}

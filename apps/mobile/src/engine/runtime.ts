@@ -44,6 +44,7 @@ import { TransportRouter, WsTransport, type TransportStatus } from '@pingdost/tr
 import { isBlocked, useBlocks } from './blocks';
 import { inCircle, useCircle } from './circle';
 import { SqliteEngineStore } from './sqlite-store';
+import { StarRepo, startStars } from './starred';
 
 /** How long the socket stays open after the app leaves the foreground. */
 const BACKGROUND_GRACE_MS = 30_000;
@@ -359,6 +360,8 @@ async function boot(): Promise<ChatRuntime> {
     startMeshFiles(db, nearby),
     // Calls (ADR 0029): invites arrive as soon as the engine runs, also in a push wake.
     startCalls({ engine, userId, deviceId }),
+    // Starred messages (CHANGES 2026-12-06), on this phone only.
+    startStars(new StarRepo(fastDb, (work) => store.exclusive(work)), engine),
   );
   // Nearby starts with the app on screen (`foreground`), not in a push wake: the foreground
   // service it needs can only start from there.

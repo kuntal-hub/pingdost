@@ -4,6 +4,16 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-06 — Starred messages, Clear chat, and Back from a chat always goes to the chat list
+The user's requests, done as a follow-up to Phases 11, 17–20 and 39, not a new phase. No REQ deviation: stars and clearing are local, like "delete for me".
+1. **Starred messages** (phone and web). Star or unstar from the selection bar (the star button; it unstars when every selected message is starred) or from a message's menu. A starred message shows a small star by its time.
+   - **In a chat:** ⋮ → **Starred messages** lists that chat's (phone: a screen, `/starred?conversationId=`; web: a dialog). A tap goes back to the chat, scrolls to the message and highlights it.
+   - **Chat list:** a **Starred** filter tab lists starred messages from every chat, newest first. A tap opens the chat, scrolls to the message and highlights it. The star at the end of a row removes it.
+   - Stars stay on each device and are never sent or synced. Phone: migration 015 `starred_messages` (encrypted database); web: `localStorage` `pingdost.starred` (IDs only), shared by tabs. A star goes with its message (deleted for me, cleared, its chat deleted). Notices and deleted messages can't be starred. Backups don't include stars.
+2. **Clear chat** (phone and web): ⋮ → **Clear chat…** is "delete for me" for every message in the chat, files included. The chat stays in the list, empty. If the chat has starred messages, the dialog asks "Also delete the starred messages?": **Yes** clears everything, **No** keeps the starred ones. Other devices and people keep their copies. Engine: `clearConversation(conversationId, { keep })` (one batch, pages through the whole chat). Phone files go through the existing clean-up of deleted messages (`collectGarbage`); the web's `clearChat` leader call also drops the cleared files from the browser cache. Files already saved to the phone's PingDost folder or Downloads stay there.
+3. **Back from a chat** (phone): the header's back arrow and Android's Back now always go to the chat list on the Chats tab (`router.dismissTo('/chats')`), whatever opened the chat (a notification, a contact, search, a game, the Starred tab). Back still ends message selection first. The web already went to the chat list (on narrow windows; the list is always shown on wide ones).
+- *Affects:* 11 (chat features), 17–20 (web), 39 (selection). Phone: JS only, no new build needed.
+
 ### 2026-12-06 — Save received files to the phone's storage (on by default), Save to Downloads in the message menu, Save to gallery in the viewer
 The user's request after the Phase 50–52 device checks: files kept only inside the app (encrypted) were confusing, and Save to Downloads under every big file was an extra step. Done as a follow-up to Phases 15 and 50–51, not a new phase. **⚠ Deviation from REQ's "attachments stay encrypted on the device":** received files can now also exist decrypted in shared storage, by default.
 1. **Settings → Storage → Save to this phone** (phone only):

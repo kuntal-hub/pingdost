@@ -10,15 +10,19 @@ import {
   Check,
   Copy,
   Dices,
+  Eraser,
   Forward,
   Info,
   Lock,
+  MoreVertical,
   Paperclip,
   Pencil,
   Reply,
   Search,
   SendHorizontal,
   Smile,
+  Star,
+  StarOff,
   Trash2,
   X,
 } from 'lucide-react';
@@ -28,6 +32,7 @@ import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 
 import { contactName, useContact } from '@/chat/contacts';
 import { useConversation, useGroup, useNames, usePresence } from '@/chat/hooks';
+import { dropStars, setStarred, starredIn, useStars } from '@/chat/starred';
 import { prefsChanged } from '@/chat/start';
 import { useChat, useChatClient, useCircleState } from '@/chat/store';
 import { Avatar } from '@/components/avatar';
@@ -41,6 +46,7 @@ import { cn } from '@/lib/cn';
 import { api, useSession } from '@/session/session';
 import { syncLabel, useHistorySync } from '@/sync/sync-status';
 import {
+  clearChatPrompt,
   copyable,
   copyText,
   deleteForEveryoneCheck,
@@ -49,6 +55,9 @@ import {
   newestMark,
   previewText,
   selectedMessages,
+  starAction,
+  starNotice,
+  starrable,
   toggleSelected,
   unseenCount,
   unseenLabel,
@@ -69,6 +78,7 @@ import { Bubble, type BubbleActions } from './bubble';
 import { EmojiPanel } from './emoji-panel';
 import { groupName, groupPictureUri } from './format';
 import { ForwardDialog } from './forward-dialog';
+import { StarredList } from './starred-list';
 import { AttachmentView } from '../attachments/attachment-view';
 import { SendFileDialog } from '../attachments/send-file-dialog';
 import { CallButtons } from '../calls/call-buttons';
@@ -105,7 +115,16 @@ function continuesRun(me: MessageRecord, other: TimelineItem | undefined): boole
   );
 }
 
-function Header({ conversation }: { conversation: ConversationRecord }) {
+function Header({
+  conversation,
+  onStarred,
+  onClear,
+}: {
+  conversation: ConversationRecord;
+  /** The chat's starred messages, and Clear chat (CHANGES 2026-12-06). */
+  onStarred: () => void;
+  onClear: () => void;
+}) {
   const isGroup = conversation.kind === 'group';
   const group = useGroup(isGroup ? conversation.conversationId : undefined);
   const peer = useContact(isGroup ? undefined : conversation.peerUserId);
@@ -161,6 +180,18 @@ function Header({ conversation }: { conversation: ConversationRecord }) {
           <Info size={20} />
         </Link>
       </IconButton>
+      <Menu
+        label="More chat options"
+        trigger={
+          <IconButton aria-label="More chat options">
+            <MoreVertical size={20} />
+          </IconButton>
+        }
+        items={[
+          { label: 'Starred messages', icon: Star, onSelect: onStarred },
+          { label: 'Clear chat…', icon: Eraser, destructive: true, onSelect: onClear },
+        ]}
+      />
     </header>
   );
 }
@@ -513,6 +544,10 @@ export function ChatView() {
   const [done, setDone] = useState<string>();
   const [highlight, setHighlight] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  // Stars and Clear chat (CHANGES 2026-12-06), in this browser only.
+  const stars = useStars((state) => state.byId);
+  const [starredOpen, setStarredOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [atBottom, setAtBottom] = useState(true);
   const list = useRef<VirtuosoHandle>(null);
   // A chat opens on its newest message. The list places itself before its rows exist (the
@@ -706,6 +741,10 @@ export function ChatView() {
     jumpTo: (messageId) => void jumpTo(messageId),
     canEdit: (message) => canEdit(message, names.selfUserId, RULES, now),
     select: (message) => setSelection((current) => toggleSelected(current, message.messageId)),
+    star: (message, on) => {
+      setStarred([message], on);
+      setDone(starNotice(on ? 'star' : 'unstar', 1));
+    },
   };
   const lastOwn = [...items]
     .reverse()
@@ -743,6 +782,22 @@ export function ChatView() {
   const copyCount = picked.filter(copyable).length;
   const canForward = selecting && picked.every(forwardable) && !blocked;
   const one = picked.length === 1 ? picked[0] : undefined;
+  const starring = starAction(picked, (id) => stars[id] !== undefined);
+  const starredHere = clearing ? starredIn(conversationId) : [];
+  const clearPrompt = clearChatPrompt(starredHere.length, 'browser');
+  const clear = (keep: string[]) => {
+    setClearing(false);
+    setSelection([]);
+    setReplyTo(undefined);
+    setEditing(undefined);
+    client?.clearChat(conversationId, keep).then(
+      (removed) => {
+        dropStars(removed);
+        setDone(removed.length === 0 ? 'Nothing to clear' : 'Chat cleared');
+      },
+      () => setNotice('Could not clear the chat. Please try again.'),
+    );
+  };
   const deleteCheck = deleting
     ? deleteForEveryoneCheck(deleting, names.selfUserId, RULES, now)
     : undefined;
@@ -769,6 +824,18 @@ export function ChatView() {
               }}
             >
               <Reply size={20} />
+            </IconButton>
+          )}
+          {starring && (
+            <IconButton
+              aria-label={starring === 'unstar' ? 'Unstar' : 'Star'}
+              onClick={() => {
+                setStarred(picked, starring === 'star');
+                setDone(starNotice(starring, picked.filter(starrable).length));
+                setSelection([]);
+              }}
+            >
+              {starring === 'unstar' ? <StarOff size={20} /> : <Star size={20} />}
             </IconButton>
           )}
           {copyCount > 0 && (
@@ -803,7 +870,11 @@ export function ChatView() {
           </IconButton>
         </header>
       ) : (
-        <Header conversation={conversation} />
+        <Header
+          conversation={conversation}
+          onStarred={() => setStarredOpen(true)}
+          onClear={() => setClearing(true)}
+        />
       )}
       {!selecting && <BackToGamePill conversationId={conversation.conversationId} />}
       {status !== 'online' && (
@@ -874,6 +945,7 @@ export function ChatView() {
                   readOnly={blocked || left || outside}
                   selecting={selecting}
                   checked={selecting && selection.includes(item.message.messageId)}
+                  starred={stars[item.message.messageId] !== undefined}
                   actions={actions}
                   attachment={
                     item.message.attachment ? <AttachmentView message={item.message} /> : undefined
@@ -999,7 +1071,10 @@ export function ChatView() {
           <Button
             variant="danger"
             onClick={() => {
-              if (deleting) void client?.deleteForMe(deleting.map((m) => m.messageId));
+              if (deleting) {
+                const ids = deleting.map((m) => m.messageId);
+                void client?.deleteForMe(ids).then(() => dropStars(ids));
+              }
               setDeleting(undefined);
               setSelection([]);
             }}
@@ -1040,6 +1115,51 @@ export function ChatView() {
               !deleteCheck.allowed && <p className="text-sm text-muted">{deleteCheck.reason}</p>
             ))}
           <Button variant="secondary" onClick={() => setDeleting(undefined)}>
+            Cancel
+          </Button>
+        </div>
+      </Dialog>
+      <Dialog
+        open={starredOpen}
+        onOpenChange={setStarredOpen}
+        title="Starred messages"
+        description="Starred in this browser. Click one to see it in the chat."
+      >
+        <div className="-mx-2 max-h-[60vh] overflow-y-auto">
+          <StarredList
+            conversationId={conversationId}
+            onOpen={(message) => {
+              setStarredOpen(false);
+              void jumpTo(message.messageId);
+            }}
+          />
+        </div>
+        <Button variant="secondary" onClick={() => setStarredOpen(false)}>
+          Close
+        </Button>
+      </Dialog>
+      <Dialog
+        open={clearing}
+        onOpenChange={(open) => !open && setClearing(false)}
+        title={clearPrompt.title}
+        description={clearPrompt.message}
+      >
+        <div className="flex flex-col gap-2">
+          {clearPrompt.askKeep ? (
+            <>
+              <Button variant="danger" onClick={() => clear([])}>
+                Yes, delete starred messages too
+              </Button>
+              <Button variant="secondary" onClick={() => clear(starredHere)}>
+                No, keep starred messages
+              </Button>
+            </>
+          ) : (
+            <Button variant="danger" onClick={() => clear([])}>
+              Clear chat
+            </Button>
+          )}
+          <Button variant="ghost" onClick={() => setClearing(false)}>
             Cancel
           </Button>
         </div>

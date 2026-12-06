@@ -47,6 +47,7 @@ import DownloadIcon from 'lucide-react-native/icons/download';
 import DramaIcon from 'lucide-react-native/icons/drama';
 import DropletIcon from 'lucide-react-native/icons/droplet';
 import EllipsisVerticalIcon from 'lucide-react-native/icons/ellipsis-vertical';
+import EraserIcon from 'lucide-react-native/icons/eraser';
 import EyeIcon from 'lucide-react-native/icons/eye';
 import EyeOffIcon from 'lucide-react-native/icons/eye-off';
 import FileIcon from 'lucide-react-native/icons/file';
@@ -140,6 +141,7 @@ import SparklesIcon from 'lucide-react-native/icons/sparkles';
 import SquareIcon from 'lucide-react-native/icons/square';
 import SquareCheckIcon from 'lucide-react-native/icons/square-check';
 import StarIcon from 'lucide-react-native/icons/star';
+import StarOffIcon from 'lucide-react-native/icons/star-off';
 import SunIcon from 'lucide-react-native/icons/sun';
 import SunMediumIcon from 'lucide-react-native/icons/sun-medium';
 import SunsetIcon from 'lucide-react-native/icons/sunset';
@@ -344,6 +346,9 @@ export {
   XIcon,
   ZapIcon,
   EllipsisVerticalIcon,
+  EraserIcon,
+  StarIcon,
+  StarOffIcon,
   ForwardIcon,
   BotIcon,
   DicesIcon,

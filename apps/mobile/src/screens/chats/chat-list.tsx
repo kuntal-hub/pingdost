@@ -24,6 +24,7 @@ import {
   PinOffIcon,
   SearchIcon,
   SparklesIcon,
+  StarIcon,
   Trash2Icon,
   UserPlusIcon,
   UsersRoundIcon,
@@ -50,16 +51,19 @@ import {
   type ChatListEntry,
 } from '@/engine/hooks';
 import { attachmentType, previewText, shownState, stateLabel, type Names } from '@/engine/labels';
+import { useStarred } from '@/engine/starred';
 import { dayLabel, timeLabel } from '@/engine/timeline';
 import { CSS_POP, useMotion } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-root';
 import { MUTED_FOREVER, type ConversationRecord } from '@pingdost/message-engine';
 
+import { StarredMessages } from './starred';
+
 /** Chats that can be pinned at once. */
 const MAX_PINNED = 3;
 const HOUR = 3_600_000;
 
-type Filter = 'all' | 'unread' | 'groups';
+type Filter = 'all' | 'unread' | 'groups' | 'starred';
 
 const ATTACHMENT_ICONS: Record<ReturnType<typeof attachmentType>['kind'], LucideIcon> = {
   image: ImageIcon,
@@ -354,6 +358,9 @@ export function ChatListScreen({ archived = false }: { archived?: boolean }) {
   const pinned = inFolder.filter((e) => e.conversation.pinnedAt !== null);
   const unreadChats = inFolder.filter((e) => e.conversation.unreadCount > 0).length;
   const pinnedCount = entries.filter((e) => e.conversation.pinnedAt !== null).length;
+  const starredCount = useStarred().length;
+  // The Starred tab lists messages, not chats (CHANGES 2026-12-06).
+  const showStarred = filter === 'starred' && !archived;
 
   function togglePin(conversation: ConversationRecord): void {
     if (!runtime) return;
@@ -435,6 +442,56 @@ export function ChatListScreen({ archived = false }: { archived?: boolean }) {
     onArchive: toggleArchive,
   };
 
+  const header = archived ? null : (
+    <View className="gap-3 pb-2">
+      <RequestsRow />
+      <PinnedStrip entries={pinned} />
+      {(inFolder.length > 0 || starredCount > 0) && (
+        <ChipRow label="Filter chats">
+          <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
+          <Chip
+            label="Unread"
+            selected={filter === 'unread'}
+            count={unreadChats}
+            onPress={() => setFilter('unread')}
+          />
+          <Chip label="Groups" selected={filter === 'groups'} onPress={() => setFilter('groups')} />
+          <Chip
+            label="Starred"
+            icon={
+              <Icon
+                icon={StarIcon}
+                size={16}
+                color={filter === 'starred' ? 'on-primary' : 'foreground'}
+              />
+            }
+            selected={filter === 'starred'}
+            onPress={() => setFilter('starred')}
+          />
+        </ChipRow>
+      )}
+      {archivedEntries.length > 0 && !showStarred && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Archived chats, ${archivedEntries.length}${archivedUnread ? `, ${archivedUnread} unread` : ''}`}
+          onPress={() => router.push('/archived')}
+          className="mx-3 min-h-[48px] flex-row items-center gap-3 rounded-lg px-2 py-2 active:bg-raised"
+        >
+          <View className="h-9 w-9 items-center justify-center rounded-md bg-raised">
+            <Icon icon={ArchiveIcon} size={18} color="muted" />
+          </View>
+          <Text className="flex-1 font-bold text-foreground">
+            Archived ({archivedEntries.length})
+          </Text>
+          {archivedUnread > 0 && (
+            <Text className="font-semibold text-accent">{archivedUnread} unread</Text>
+          )}
+          <Icon icon={ChevronRightIcon} size={18} color="muted" />
+        </Pressable>
+      )}
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-background">
       {!archived && (
@@ -455,58 +512,14 @@ export function ChatListScreen({ archived = false }: { archived?: boolean }) {
       </View>
       {loading ? (
         <SkeletonRows />
+      ) : showStarred ? (
+        <StarredMessages header={header} bottomInset={tabInset} />
       ) : (
         <FlashList
           data={shown}
           keyExtractor={(entry) => entry.conversation.conversationId}
           renderItem={({ item }) => <ChatRow entry={item} actions={rowActions} />}
-          ListHeaderComponent={
-            archived ? null : (
-              <View className="gap-3 pb-2">
-                <RequestsRow />
-                <PinnedStrip entries={pinned} />
-                {inFolder.length > 0 && (
-                  <ChipRow label="Filter chats">
-                    <Chip
-                      label="All"
-                      selected={filter === 'all'}
-                      onPress={() => setFilter('all')}
-                    />
-                    <Chip
-                      label="Unread"
-                      selected={filter === 'unread'}
-                      count={unreadChats}
-                      onPress={() => setFilter('unread')}
-                    />
-                    <Chip
-                      label="Groups"
-                      selected={filter === 'groups'}
-                      onPress={() => setFilter('groups')}
-                    />
-                  </ChipRow>
-                )}
-                {archivedEntries.length > 0 && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Archived chats, ${archivedEntries.length}${archivedUnread ? `, ${archivedUnread} unread` : ''}`}
-                    onPress={() => router.push('/archived')}
-                    className="mx-3 min-h-[48px] flex-row items-center gap-3 rounded-lg px-2 py-2 active:bg-raised"
-                  >
-                    <View className="h-9 w-9 items-center justify-center rounded-md bg-raised">
-                      <Icon icon={ArchiveIcon} size={18} color="muted" />
-                    </View>
-                    <Text className="flex-1 font-bold text-foreground">
-                      Archived ({archivedEntries.length})
-                    </Text>
-                    {archivedUnread > 0 && (
-                      <Text className="font-semibold text-accent">{archivedUnread} unread</Text>
-                    )}
-                    <Icon icon={ChevronRightIcon} size={18} color="muted" />
-                  </Pressable>
-                )}
-              </View>
-            )
-          }
+          ListHeaderComponent={header}
           ListEmptyComponent={<Empty archived={archived} filter={filter} />}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{ paddingBottom: tabInset }}
