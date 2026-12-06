@@ -121,10 +121,11 @@ function Header({
   onClear,
 }: {
   conversation: ConversationRecord;
-  /** The chat's starred messages, and Clear chat (CHANGES 2026-12-06). */
+  /** The ⋮ menu: search, the chat's starred messages, Clear chat (CHANGES 2026-12-06). */
   onStarred: () => void;
   onClear: () => void;
 }) {
+  const navigate = useNavigate();
   const isGroup = conversation.kind === 'group';
   const group = useGroup(isGroup ? conversation.conversationId : undefined);
   const peer = useContact(isGroup ? undefined : conversation.peerUserId);
@@ -170,11 +171,6 @@ function Header({
       </Link>
       {/* 1:1 chats only: groups have no call actions (REQ §19.5). */}
       {!isGroup && <CallButtons peerUserId={conversation.peerUserId} />}
-      <IconButton asChild aria-label="Search this chat">
-        <Link to={`/search?c=${conversation.conversationId}`}>
-          <Search size={20} />
-        </Link>
-      </IconButton>
       <IconButton asChild aria-label={isGroup ? 'Group info' : 'Contact info'}>
         <Link to={infoTo}>
           <Info size={20} />
@@ -188,6 +184,11 @@ function Header({
           </IconButton>
         }
         items={[
+          {
+            label: 'Search this chat',
+            icon: Search,
+            onSelect: () => void navigate(`/search?c=${conversation.conversationId}`),
+          },
           { label: 'Starred messages', icon: Star, onSelect: onStarred },
           { label: 'Clear chat…', icon: Eraser, destructive: true, onSelect: onClear },
         ]}

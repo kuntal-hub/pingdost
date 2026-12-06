@@ -1967,12 +1967,17 @@ function ChatScreenView({
     });
   }
 
-  // The header's ⋮ menu.
+  // The header's ⋮ menu: search, starred messages, Clear chat.
   const starredHereCount = useMemo(
     () => Object.values(stars).filter((e) => e.conversationId === conversationId).length,
     [stars, conversationId],
   );
   const chatActions: SheetAction[] = [
+    {
+      label: 'Search this chat',
+      icon: SearchIcon,
+      onPress: () => router.push({ pathname: '/search', params: { conversationId } }),
+    },
     {
       label: 'Starred messages',
       icon: StarIcon,
@@ -2310,12 +2315,6 @@ function ChatScreenView({
                   }}
                 />
               ))}
-              <IconButton
-                icon={SearchIcon}
-                label="Search this chat"
-                size={40}
-                onPress={() => router.push({ pathname: '/search', params: { conversationId } })}
-              />
               <IconButton
                 icon={EllipsisVerticalIcon}
                 label="More chat options"
