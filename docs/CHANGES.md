@@ -4,6 +4,20 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-06 — Save received files to the phone's storage (on by default), Save to Downloads in the message menu, Save to gallery in the viewer
+The user's request after the Phase 50–52 device checks: files kept only inside the app (encrypted) were confusing, and Save to Downloads under every big file was an extra step. Done as a follow-up to Phases 15 and 50–51, not a new phase. **⚠ Deviation from REQ's "attachments stay encrypted on the device":** received files can now also exist decrypted in shared storage, by default.
+1. **Settings → Storage → Save to this phone** (phone only):
+   - **Save received files automatically**: on by default. A received file is decrypted into the PingDost folder once it has downloaded and passed its checks. Photos and videos go to `Pictures/PingDost` (one album in gallery apps); other files go to `Download/PingDost`. Other apps can read them, and they stay there if the chat or PingDost is deleted (the setting says so).
+   - **Which files**: Photos, Videos, PDF documents, Audio and voice notes, Other files. The default is photos, videos and PDFs. Kinds come from the sniffed type, never the name.
+   - **Largest file saved by itself**: 25 MB, 100 MB (default), 500 MB, 1 GB or no limit.
+   - Only received files are saved, and only those that arrive from now on. Files already on the phone, files restored from a backup, files this phone sent and files from the user's own browser are never saved. Each file is looked at once (migration 014 `attachments.saved_uri`). Files that finished while the app was closed are picked up at the next start.
+2. **Save to Downloads** moved from under big files to the message's long-press bar and its ⋮ menu, for any file whose copy is on the phone. Big received files now open on tap like the others.
+3. **The viewer's "Share" is now "Save to gallery"**: a native copy of the viewer's decrypted file into `Pictures/PingDost` (no second decryption). It's marked saved, so the automatic save doesn't save it again.
+4. **Faster saving:** decrypted chunks are written to shared storage in 4 MiB batches (one native call each, not one per 64 KiB chunk), and the encrypted copy is read in 4 MiB blocks.
+5. **Web:** "Save to this computer" is in the message menu, and the Save button under big direct files is gone. Browsers can't write into a device folder without asking, so the automatic save is phone-only.
+- *Native:* `modules/pingdost-files` adds `createSaved` and `copyToSaved` (MediaStore, Android 10+), so **a new dev build is needed**. Older builds show "Needs the latest app build", and the viewer's button saves to Downloads there.
+- *Affects:* 15 (attachments), 50 (Android direct files), 51 (web).
+
 ### 2026-12-05 — Direct file transfer: any size with no server storage, and fast nearby sharing over Wi-Fi Direct (ADR 0056)
 The user's request: an easy file-sharing system inside the chat app that also works offline. Nearby phones (two or more) connect over Bluetooth, Wi-Fi or anything else and send files. Online, files of any size (over 100 MB too) go straight between the two people while both are online and connected, with no temporary storage on the server. The user chose each option recommended in the session's discussion (ADR 0056). **⚠ Deviations from REQ §10:**
 1. **Files go direct, not staged, when:**

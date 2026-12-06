@@ -43,6 +43,19 @@ const ERRORS: Record<TransferError, (info: AttachmentInfo) => string> = {
   failed: () => 'The download failed. Try again.',
 };
 
+/**
+ * The save of each file on screen, by message ID: the message menu's "Save to this computer"
+ * (CHANGES 2026-12-06; nothing under the file any more).
+ */
+const savers = new Map<string, () => void>();
+
+/** Saves a shown message's file (fetching it first if needed); false when it can't. */
+export function saveAttachment(messageId: string): boolean {
+  const save = savers.get(messageId);
+  save?.();
+  return save !== undefined;
+}
+
 /** The latest download of one file (by attachment ID) or upload of one message (message ID). */
 const KIND_ICONS: Record<ReturnType<typeof attachmentType>['kind'], LucideIcon> = {
   image: ImageIcon,
@@ -188,6 +201,33 @@ export function AttachmentView({ message }: { message: MessageRecord }) {
   const { kind, name } = attachmentType(message);
   const KindIcon = KIND_ICONS[kind];
 
+  // The message menu's save (none for a big file sent from here: no copy was kept).
+  const noSave = !info || (sentHere && big);
+  const downDone = down?.state === 'done';
+  useEffect(() => {
+    if (noSave || !info) return;
+    const id = message.messageId;
+    savers.set(id, () => {
+      if (big) {
+        if (downDone && client) {
+          void runDirectAction(client, 'save', { messageId: id, info, name }).catch(
+            () => undefined,
+          );
+        } else {
+          void client?.downloadAttachment(id).catch(() => undefined);
+        }
+      } else if (fileUrl) {
+        void saveFile(info, name);
+      } else {
+        setWanted('save');
+        void client?.downloadAttachment(id).catch(() => undefined);
+      }
+    });
+    return () => {
+      savers.delete(id);
+    };
+  }, [noSave, big, downDone, client, fileUrl, info, name, message.messageId]);
+
   // Previews come by themselves.
   useEffect(() => {
     if (client && thumbnail && !thumbUrl) {
@@ -233,10 +273,15 @@ export function AttachmentView({ message }: { message: MessageRecord }) {
     if (!fileUrl) void client?.downloadAttachment(message.messageId).catch(() => undefined);
   };
 
+  const received = downStatus(down, info);
   const directLine = !isDirect ? null : sentHere ? (
     up && <DirectLine status={upStatus(up, Date.now())} target={target} />
   ) : (
-    <DirectLine status={downStatus(down, info)} target={target} />
+    // Save is in the message's menu, not under the file.
+    <DirectLine
+      status={{ ...received, actions: received.actions.filter((a) => a !== 'save') }}
+      target={target}
+    />
   );
 
   const status = (

@@ -38,7 +38,8 @@ private class Download(val uri: Uri, val stream: OutputStream)
 /**
  * Files for direct transfers (ADR 0056), with nothing logged about their contents or names:
  * - `readAt`: bytes of a picked file in place, so a big file is never copied before it is sent;
- * - `saveToDownloads` steps: a decrypted file written chunk by chunk into Downloads;
+ * - `saveToDownloads` steps: a decrypted file written chunk by chunk into Downloads, or into the
+ *   PingDost folder (`createSaved`: Settings → Storage → Save to this phone);
  * - the transfer foreground service (`TransferService`).
  */
 class PingdostFilesModule : Module() {
@@ -75,6 +76,44 @@ class PingdostFilesModule : Module() {
       readers.remove(oldest)?.close()
     }
     return reader
+  }
+
+  /**
+   * A pending MediaStore row in the PingDost folder: photos and videos in `Pictures/PingDost`
+   * (videos fall back to `Movies/PingDost`), anything else, or media a gallery collection
+   * refuses, in `Download/PingDost`.
+   */
+  private fun insertSaved(name: String, mimeType: String, place: String): Uri {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      throw CodedException("ERR_UNSUPPORTED", "Saving needs Android 10 or newer", null)
+    }
+    val resolver = context.contentResolver
+    val gallery = "${Environment.DIRECTORY_PICTURES}/PingDost"
+    val targets = mutableListOf<Pair<Uri, String>>()
+    if (place == "media" && mimeType.startsWith("image/")) {
+      targets += MediaStore.Images.Media.EXTERNAL_CONTENT_URI to gallery
+    } else if (place == "media" && mimeType.startsWith("video/")) {
+      targets += MediaStore.Video.Media.EXTERNAL_CONTENT_URI to gallery
+      targets += MediaStore.Video.Media.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_MOVIES}/PingDost"
+    }
+    targets += MediaStore.Downloads.EXTERNAL_CONTENT_URI to "${Environment.DIRECTORY_DOWNLOADS}/PingDost"
+    for ((collection, path) in targets) {
+      val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+        put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+        put(MediaStore.MediaColumns.RELATIVE_PATH, path)
+        put(MediaStore.MediaColumns.IS_PENDING, 1)
+      }
+      val uri =
+        try {
+          resolver.insert(collection, values)
+        } catch (_: Exception) {
+          // This collection refuses the type or the folder: try the next.
+          null
+        }
+      if (uri != null) return uri
+    }
+    throw CodedException("ERR_SAVE", "Shared storage refused the file", null)
   }
 
   override fun definition() = ModuleDefinition {
@@ -192,6 +231,47 @@ class PingdostFilesModule : Module() {
       id
     }
 
+    /**
+     * Starts a file in the PingDost folder of shared storage (Android 10+): photos and videos in
+     * `Pictures/PingDost` (one album in gallery apps), anything else in `Download/PingDost`.
+     * `place` is `media` or `files`. The writes and the finish are those of `createDownload`.
+     */
+    AsyncFunction("createSaved") { name: String, mimeType: String, place: String ->
+      val resolver = context.contentResolver
+      val uri = insertSaved(name, mimeType, place)
+      val stream =
+        try {
+          resolver.openOutputStream(uri) ?: throw IOException("no stream")
+        } catch (error: Exception) {
+          resolver.delete(uri, null, null)
+          throw CodedException("ERR_SAVE", "Shared storage refused the file", error)
+        }
+      val id = UUID.randomUUID().toString()
+      synchronized(downloads) { downloads[id] = Download(uri, stream) }
+      id
+    }
+
+    /**
+     * Copies an already decrypted local file (the viewer's temporary copy) into the PingDost
+     * folder, all in native code: no bytes cross into JS. Returns the saved file's URI.
+     */
+    AsyncFunction("copyToSaved") { fileUri: String, name: String, mimeType: String, place: String ->
+      val resolver = context.contentResolver
+      val path = Uri.parse(fileUri).path ?: throw CodedException("ERR_FILE_GONE", "No such file", null)
+      val uri = insertSaved(name, mimeType, place)
+      try {
+        FileInputStream(path).use { input ->
+          (resolver.openOutputStream(uri) ?: throw IOException("no stream")).use { output ->
+            input.copyTo(output, 1 shl 20)
+          }
+        }
+      } catch (error: Exception) {
+        resolver.delete(uri, null, null)
+        throw CodedException("ERR_SAVE", "Saving the file failed", error)
+      }
+      resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+      uri.toString()
+    }
     AsyncFunction("writeDownload") { id: String, bytes: ByteArray ->
       val download = synchronized(downloads) { downloads[id] }
         ?: throw CodedException("ERR_SAVE", "The save was stopped", null)
@@ -207,7 +287,7 @@ class PingdostFilesModule : Module() {
       val download = synchronized(downloads) { downloads.remove(id) }
         ?: throw CodedException("ERR_SAVE", "The save was stopped", null)
       download.stream.close()
-      val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+      val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
       context.contentResolver.update(download.uri, values, null, null)
       download.uri.toString()
     }

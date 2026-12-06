@@ -60,8 +60,10 @@ function TransferItem({ row, info }: Item) {
   const saving = useSaves((state) => state.saving[row.attachmentId]);
   const status = transferStatus(row, progress, info.plaintextSize, undefined, live);
   const text =
-    saving !== undefined ? `Saving to Downloads ${Math.floor(saving * 100)}%` : status.text;
-  const bar = saving ?? status.progress;
+    saving !== undefined
+      ? `Saving to ${saving.to === 'folder' ? 'the PingDost folder' : 'Downloads'} ${Math.floor(saving.fraction * 100)}%`
+      : status.text;
+  const bar = saving?.fraction ?? status.progress;
   const up = row.direction === 'up';
   return (
     <View className="gap-2 px-4 py-3">

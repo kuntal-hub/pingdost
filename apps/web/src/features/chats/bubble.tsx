@@ -9,6 +9,7 @@ import {
   CircleAlert,
   Clock,
   Copy,
+  Download,
   FileText,
   Forward,
   Heart,
@@ -30,6 +31,7 @@ import { DropdownMenu } from 'radix-ui';
 import { useState, type ComponentProps, type ReactNode } from 'react';
 
 import { Menu, type MenuItem } from '@/components/ui/menu';
+import { saveAttachment } from '@/features/attachments/attachment-view';
 import { GameCard } from '@/features/games/game-card';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/session/session';
@@ -37,6 +39,7 @@ import { useAppearance } from '@/theme';
 import { formatSize } from '@pingdost/attachments';
 import {
   attachmentType,
+  DIRECT_SAVE_FIRST_BYTES,
   isBigEmoji,
   isSafetyNumberChange,
   previewText,
@@ -192,6 +195,18 @@ export function Bubble({
       label: 'Copy text',
       icon: Copy,
       onSelect: () => void navigator.clipboard.writeText(message.body),
+    });
+  }
+  // A big file sent from this browser has no copy here to save.
+  const file = message.kind === 'attachment' && !deleted ? message.attachment : null;
+  if (
+    file &&
+    !(file.sourceDeviceId === deviceId && file.plaintextSize >= DIRECT_SAVE_FIRST_BYTES)
+  ) {
+    items.push({
+      label: 'Save to this computer',
+      icon: Download,
+      onSelect: () => void saveAttachment(message.messageId),
     });
   }
   if (outgoing && !deleted)

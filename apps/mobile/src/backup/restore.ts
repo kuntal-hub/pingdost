@@ -126,6 +126,8 @@ export async function restoreIntoPhone(
               recipients: null,
               createdAt: now,
               updatedAt: now,
+              // Restored, not received: never saved to the PingDost folder by itself.
+              savedUri: '',
             },
           ]);
         },

@@ -17,6 +17,21 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-06 — Change: save received files to the phone (PingDost folder), Save to Downloads in the menu, Save to gallery — 🔄 code done; needs a new dev build
+**Done:** (CHANGES 2026-12-06)
+- Settings → Storage → **Save to this phone**: on by default; photos, videos and PDFs; up to 100 MB. Received files are decrypted into `Pictures/PingDost` or `Download/PingDost` once complete (`src/attachments/auto-save.ts`, migration 014 `saved_uri`). The hooks are in all four places a received file finishes (server, direct, Wi-Fi Direct, mesh), plus a catch-up at start.
+- **Save to Downloads** is in the long-press bar and the ⋮ sheet, no longer under big files; big received files open on tap. On the web, "Save to this computer" is in the message menu and Save is gone from under big direct files.
+- The viewer's **Share** is now **Save to gallery** (a native copy of the viewer's decrypted file, `copyToSaved`). Saves write in 4 MiB batches.
+- Native: `modules/pingdost-files` `createSaved`, `copyToSaved` (`:pingdost-files:compileDebugKotlin` passes).
+**Remaining:**
+- [ ] A new dev build (EAS, or a local build), then check on a phone: a photo, a video and a PDF land in the gallery and the file app; the size limit and kinds hold; Save to gallery; time a 100 MB save.
+- [ ] From the 50–52 device checks (entry below): no Internet at all, the Bluetooth fallback, a third phone; 1 GB WebRTC with a Wi-Fi cut; 500 MB browser ↔ sim peer.
+**Verification results:**
+- mobile typecheck, lint, 232 tests (4 new in `save-rules.test.ts`); web typecheck, lint, 39 tests; Prettier.
+- Phone B on the current build: the long-press bar and ⋮ sheet show Save to Downloads, nothing under the 300 MB file, and the viewer says "Save to gallery". Not tapped there: on this build the gallery save falls back to Downloads, and phone B has 491 MB free.
+- The web menu was not checked in Chrome.
+**Next:** the build, then the checks above.
+
 ## 2026-12-06 — Phases 50–52: device checks on two phones and Chrome — 🔄 partial (most checks done; four fixes)
 **Done:**
 - Device runs (phone A: vivo V2437, Android 16, App clone, @kuntal2; phone B: vivo V2069, Android 11, @phoneb_test; Chrome signed in as the user's @kuntalmaity). Numbers are in ADR 0056 Evidence.

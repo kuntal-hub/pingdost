@@ -7,13 +7,21 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 
 import { useAttachmentPrefs } from '@/attachments/prefs';
-import type { AutoDownload } from '@/attachments/rules';
+import {
+  SAVE_KINDS,
+  SAVE_SIZE_CHOICES,
+  type AutoDownload,
+  type SaveKind,
+  type SaveToDevice,
+} from '@/attachments/rules';
 import { clearCache, storageUsage, type StorageUsage } from '@/attachments/storage';
 import { Button } from '@/components/button';
+import { CheckMark, RadioMark, Toggle } from '@/components/controls';
 import { ListRow, ListSection } from '@/components/list-row';
 import { Notice } from '@/components/notice';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
+import { canSaveToFolder } from '@/direct/save';
 import { useNames } from '@/engine/groups';
 import { useChatRuntime } from '@/engine/hooks';
 import { clearRelayCache, useRelay } from '@/nearby/service';
@@ -24,6 +32,21 @@ const AUTO: { value: AutoDownload; title: string }[] = [
   { value: 'always', title: 'On Wi-Fi and mobile data' },
   { value: 'never', title: 'Never (tap each file)' },
 ];
+
+const KIND_LABELS: Record<SaveKind, string> = {
+  photo: 'Photos',
+  video: 'Videos',
+  pdf: 'PDF documents',
+  audio: 'Audio and voice notes',
+  other: 'Other files',
+};
+
+function setSave(change: Partial<SaveToDevice>): void {
+  void useAttachmentPrefs
+    .getState()
+    .setSaveToDevice(change)
+    .catch(() => undefined);
+}
 
 /** Chat names for the usage list: the contact, or the group's name. */
 function useChatNames(): (conversationId: string) => string {
@@ -69,6 +92,7 @@ export function StorageScreen() {
   const runtime = useChatRuntime();
   const relay = useRelay();
   const prefs = useAttachmentPrefs((state) => state.prefs);
+  const save = prefs.saveToDevice;
   const [usage, setUsage] = useState<StorageUsage>();
   const [cleared, setCleared] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -172,6 +196,75 @@ export function StorageScreen() {
           Previews always download. Files wait on the server only until every device has them, or
           until they expire.
         </Text>
+      </ListSection>
+
+      <ListSection title="Save to this phone">
+        <ListRow
+          title="Save received files automatically"
+          subtitle={
+            canSaveToFolder()
+              ? 'Decrypted copies go to the PingDost folder, where your gallery and file apps can open them. They stay there if you delete the chat or PingDost.'
+              : 'Needs the latest app build.'
+          }
+          onPress={() => setSave({ enabled: !save.enabled })}
+          accessory={
+            <Toggle
+              accessibilityLabel="Save received files automatically"
+              value={save.enabled}
+              onValueChange={(enabled) => setSave({ enabled })}
+            />
+          }
+        />
+        {save.enabled && (
+          <>
+            <Text className="px-4 pt-2 text-muted">Which files</Text>
+            {SAVE_KINDS.map((kind) => {
+              const on = save.kinds.includes(kind);
+              return (
+                <Pressable
+                  key={kind}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={KIND_LABELS[kind]}
+                  onPress={() =>
+                    setSave({
+                      kinds: on
+                        ? save.kinds.filter((k) => k !== kind)
+                        : SAVE_KINDS.filter((k) => k === kind || save.kinds.includes(k)),
+                    })
+                  }
+                  className="min-h-[52px] flex-row items-center gap-3 px-4 py-3 active:opacity-70"
+                >
+                  <CheckMark checked={on} />
+                  <Text className="flex-1 text-base text-foreground">{KIND_LABELS[kind]}</Text>
+                </Pressable>
+              );
+            })}
+            <Text className="px-4 pt-2 text-muted">Largest file saved by itself</Text>
+            {SAVE_SIZE_CHOICES.map((maxBytes) => {
+              const title = maxBytes === null ? 'No limit' : `Up to ${formatSize(maxBytes)}`;
+              const on = save.maxBytes === maxBytes;
+              return (
+                <Pressable
+                  key={title}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={title}
+                  onPress={() => setSave({ maxBytes })}
+                  className="min-h-[52px] flex-row items-center gap-3 px-4 py-3 active:opacity-70"
+                >
+                  <RadioMark checked={on} />
+                  <Text className="flex-1 text-base text-foreground">{title}</Text>
+                </Pressable>
+              );
+            })}
+            <Text className="px-4 pb-3 text-muted">
+              Photos and videos go to Pictures/PingDost, other files to Download/PingDost. Only
+              files that arrive from now on are saved, once they have downloaded. Bigger files stay
+              in the chat: long-press one and choose Save to Downloads.
+            </Text>
+          </>
+        )}
       </ListSection>
 
       {usage && usage.chats.length > 0 && (

@@ -63,6 +63,11 @@ export interface AttachmentRow {
    * is pulled from (or served by) a device over a data channel (ADR 0056).
    */
   via?: 'mesh' | 'direct' | null;
+  /**
+   * Migration 014: the file's copy in the PingDost folder (Settings → Storage → Save to this
+   * phone); `''` when saving it failed. Absent or null: not saved.
+   */
+  savedUri?: string | null;
 }
 
 interface Row {
@@ -80,6 +85,7 @@ interface Row {
   created_at: number;
   updated_at: number;
   via: string | null;
+  saved_uri?: string | null;
 }
 
 const fromRow = (r: Row): AttachmentRow => ({
@@ -97,6 +103,7 @@ const fromRow = (r: Row): AttachmentRow => ({
   createdAt: r.created_at,
   updatedAt: r.updated_at,
   via: r.via === 'mesh' || r.via === 'direct' ? r.via : null,
+  savedUri: r.saved_uri ?? null,
 });
 
 const COLUMNS: Record<keyof AttachmentRow, string> = {
@@ -114,6 +121,7 @@ const COLUMNS: Record<keyof AttachmentRow, string> = {
   createdAt: 'created_at',
   updatedAt: 'updated_at',
   via: 'via',
+  savedUri: 'saved_uri',
 };
 
 const placeholders = (n: number) => Array.from({ length: n }, () => '?').join(', ');
@@ -148,8 +156,8 @@ export class AttachmentRepo {
         await this.db.runAsync(
           `INSERT INTO attachments (attachment_id, message_id, conversation_id, role, direction,
              state, ciphertext_size, transferred, local_path, error, recipients, created_at,
-             updated_at, via)
-           VALUES (${placeholders(14)}) ON CONFLICT (attachment_id) DO NOTHING`,
+             updated_at, via, saved_uri)
+           VALUES (${placeholders(15)}) ON CONFLICT (attachment_id) DO NOTHING`,
           [
             row.attachmentId,
             row.messageId,
@@ -165,6 +173,7 @@ export class AttachmentRepo {
             row.createdAt,
             row.updatedAt,
             row.via ?? null,
+            row.savedUri ?? null,
           ],
         );
       }
@@ -222,6 +231,16 @@ export class AttachmentRepo {
       `SELECT * FROM attachments WHERE via = 'direct' AND role = 'file'
        ORDER BY created_at DESC LIMIT ?`,
       [limit],
+    );
+    return rows.map(fromRow);
+  }
+
+  /** Received files on this phone that Save to this phone has not looked at yet. */
+  async notYetSaved(): Promise<AttachmentRow[]> {
+    const rows = await this.db.getAllAsync<Row>(
+      `SELECT * FROM attachments WHERE direction = 'down' AND role = 'file' AND state = 'done'
+         AND saved_uri IS NULL ORDER BY created_at`,
+      [],
     );
     return rows.map(fromRow);
   }

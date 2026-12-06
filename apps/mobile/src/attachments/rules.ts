@@ -42,6 +42,61 @@ export function directAutoFetch(
   return autoFetch(role, policy, network);
 }
 
+/**
+ * Settings → Storage → Save to this phone (CHANGES 2026-12-06): received files of these kinds,
+ * up to a size, are also decrypted into the PingDost folder, where the gallery and file apps
+ * see them. On by default for photos, videos and PDFs up to 100 MB.
+ */
+export type SaveKind = 'photo' | 'video' | 'pdf' | 'audio' | 'other';
+export const SAVE_KINDS: readonly SaveKind[] = ['photo', 'video', 'pdf', 'audio', 'other'];
+
+export interface SaveToDevice {
+  enabled: boolean;
+  kinds: SaveKind[];
+  /** Largest file saved by itself, in bytes; null for no limit. */
+  maxBytes: number | null;
+}
+
+const MB = 1_048_576;
+export const SAVE_SIZE_CHOICES: readonly (number | null)[] = [
+  25 * MB,
+  100 * MB,
+  500 * MB,
+  1_024 * MB,
+  null,
+];
+
+export const DEFAULT_SAVE_TO_DEVICE: SaveToDevice = {
+  enabled: true,
+  kinds: ['photo', 'video', 'pdf'],
+  maxBytes: 100 * MB,
+};
+
+/** The kind a file is saved as, from its sniffed type (never its name). */
+export function saveKindOf(mimeType: string): SaveKind {
+  if (mimeType.startsWith('image/')) return 'photo';
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType.startsWith('audio/')) return 'audio';
+  if (mimeType === 'application/pdf') return 'pdf';
+  return 'other';
+}
+
+/** Whether a received file goes into the PingDost folder by itself. */
+export function autoSaves(
+  prefs: SaveToDevice,
+  file: { mimeType: string; plaintextSize: number },
+): boolean {
+  if (!prefs.enabled) return false;
+  if (!prefs.kinds.includes(saveKindOf(file.mimeType))) return false;
+  return prefs.maxBytes === null || file.plaintextSize <= prefs.maxBytes;
+}
+
+/** Photos and videos go to the gallery's folder; the rest to Download/PingDost. */
+export function savePlaceOf(mimeType: string): 'media' | 'files' {
+  const kind = saveKindOf(mimeType);
+  return kind === 'photo' || kind === 'video' ? 'media' : 'files';
+}
+
 /** What is known about a picked file before anything is encoded. */
 export interface DraftFacts {
   category: AttachmentCategory;

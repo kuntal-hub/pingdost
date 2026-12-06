@@ -54,21 +54,23 @@ const ACTION_LABELS: Record<TransferAction, string> = {
   save: 'Save to Downloads',
 };
 
+/** The message menu's "Save to Downloads": the bubble shows the progress, then this says so. */
+export async function saveToDownloadsAndTell(info: AttachmentInfo): Promise<void> {
+  try {
+    await saveToDownloads(info);
+    Alert.alert('Saved', `${displayName(info)} is in your Downloads folder.`);
+  } catch {
+    Alert.alert('Could not save the file', 'Check that the phone has space, then try again.');
+  }
+}
+
 /** Direct files' own buttons (ADR 0056); the others go through the usual controls. */
 async function actDirect(
   action: 'stop_sharing' | 'save',
   row: AttachmentRow,
   info: AttachmentInfo,
 ): Promise<void> {
-  if (action === 'save') {
-    try {
-      await saveToDownloads(info);
-      Alert.alert('Saved', `${displayName(info)} is in your Downloads folder.`);
-    } catch {
-      Alert.alert('Could not save the file', 'Check that the phone has space, then try again.');
-    }
-    return;
-  }
+  if (action === 'save') return saveToDownloadsAndTell(info);
   return new Promise((resolve) =>
     Alert.alert(
       'Stop sharing?',
@@ -453,11 +455,12 @@ export function AttachmentContent({
   const media = info.mimeType.startsWith('image/') || info.mimeType.startsWith('video/');
   const audio = info.mimeType.startsWith('audio/');
   const busy = rows.file?.state === 'transferring' && rows.file.direction === 'down';
-  // A big received file is saved rather than opened (no temporary copy of gigabytes).
-  const saveFirst = status.actions.includes('save');
+  // Save to Downloads is in the message's menu (long press), not under the file.
+  status.actions = status.actions.filter((action) => action !== 'save');
   if (saving !== undefined) {
-    status.text = `Saving to Downloads ${Math.floor(saving * 100)}%`;
-    status.progress = saving;
+    const where = saving.to === 'folder' ? 'the PingDost folder' : 'Downloads';
+    status.text = `Saving to ${where} ${Math.floor(saving.fraction * 100)}%`;
+    status.progress = saving.fraction;
     status.actions = [];
   }
 
@@ -468,7 +471,7 @@ export function AttachmentContent({
           message={message}
           info={info}
           thumbnail={thumbnail}
-          available={status.available && !saveFirst}
+          available={status.available}
           busy={busy}
           onOpen={() =>
             router.push({
@@ -483,7 +486,7 @@ export function AttachmentContent({
       ) : (
         <FileCard
           info={info}
-          available={status.available && !saveFirst}
+          available={status.available}
           outgoing={outgoing}
           onLongPress={onLongPress}
         />

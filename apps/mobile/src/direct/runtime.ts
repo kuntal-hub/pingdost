@@ -16,6 +16,7 @@ import * as Network from 'expo-network';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 
+import { autoSave } from '@/attachments/auto-save';
 import { maybeAttachmentContext, type AttachmentContext } from '@/attachments/context';
 import { readRange, removeFile, vaultFile } from '@/attachments/files';
 import type { AttachmentRow } from '@/attachments/repo';
@@ -564,6 +565,7 @@ async function runDownload(
     sink.close();
     await update(row, { state: 'done', transferred: info.ciphertextSize, error: null });
     setProgress(row.attachmentId, undefined);
+    if (row.role === 'file') autoSave(row.attachmentId);
     return;
   }
   if (wifi === 'stopped' || job.stopped) {
@@ -602,6 +604,7 @@ async function runDownload(
   }
   await update(row, { state: 'done', transferred: info.ciphertextSize, error: null });
   setProgress(row.attachmentId, undefined);
+  if (row.role === 'file') autoSave(row.attachmentId);
 }
 
 function slotFree(role: AttachmentRow['role']): boolean {

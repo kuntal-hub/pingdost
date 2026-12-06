@@ -15,6 +15,16 @@ declare class PingdostFilesModule extends NativeModule<Events> {
   keepAccess(uri: string): boolean;
   releaseAccess(uri: string): void;
   createDownload(name: string, mimeType: string): Promise<string>;
+  /** The PingDost folder (`media`: Pictures/PingDost, `files`: Download/PingDost). Absent before
+   * the build that added it. */
+  createSaved?(name: string, mimeType: string, place: 'media' | 'files'): Promise<string>;
+  /** Copies a decrypted local file into the PingDost folder, natively; same build as above. */
+  copyToSaved?(
+    fileUri: string,
+    name: string,
+    mimeType: string,
+    place: 'media' | 'files',
+  ): Promise<string>;
   writeDownload(id: string, bytes: Uint8Array): Promise<void>;
   finishDownload(id: string): Promise<string>;
   abortDownload(id: string): Promise<void>;

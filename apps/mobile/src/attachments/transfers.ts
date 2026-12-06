@@ -17,6 +17,7 @@ import { AttachmentError, downloadCiphertext, uploadAttachment } from '@pingdost
 import type { MessageEngine, MessageRecord } from '@pingdost/message-engine';
 import { fromBase64 } from '@pingdost/protocol';
 
+import { autoSave, autoSaveMissed } from './auto-save';
 import {
   attachmentContext,
   maybeAttachmentContext,
@@ -194,6 +195,7 @@ async function runDownload(attachmentId: string, signal: AbortSignal): Promise<v
       : new AttachmentError('integrity', 'check failed');
   }
   await update(row, { state: 'done', transferred: info.ciphertextSize, error: null });
+  if (row.role === 'file') autoSave(attachmentId);
   await acknowledge(row);
 }
 
@@ -475,6 +477,7 @@ export function startTransfers(context: AttachmentContext): () => void {
   void (async () => {
     await collectGarbage();
     await sweepVault();
+    await autoSaveMissed();
     await reconnected(engine);
   })().catch(() => undefined);
 

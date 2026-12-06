@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { Stack, useRouter } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import {
   GestureDetector,
   GestureHandlerRootView,
@@ -17,12 +17,12 @@ import {
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { maybeAttachmentContext } from '@/attachments/context';
 import { openPlaintext, releasePlaintext } from '@/attachments/view';
 import { Text } from '@/components/text';
+import { saveToGallery, useSaves } from '@/direct/save';
 import { useChatRuntime } from '@/engine/hooks';
 import type { AttachmentInfo, MessageRecord } from '@pingdost/message-engine';
-
-import { exportFile } from './attachment-bubble';
 
 const MAX_ZOOM = 5;
 
@@ -120,6 +120,33 @@ export function MediaViewerScreen({ messageId }: { messageId: string }) {
   const [uri, setUri] = useState<string>();
   const [failed, setFailed] = useState(false);
   const info: AttachmentInfo | null = message?.attachment ?? null;
+  const [saved, setSaved] = useState(false);
+  const saving = useSaves((state) => (info ? state.saving[info.attachmentId] : undefined));
+
+  /**
+   * Saves the photo or video to the gallery's PingDost album. The viewer's decrypted copy is
+   * copied natively when it is open; the save goes on if the viewer closes.
+   */
+  async function saveIt(target: AttachmentInfo) {
+    const repo = maybeAttachmentContext()?.repo;
+    const row = await repo?.get(target.attachmentId);
+    if (row?.savedUri && !saved) {
+      const again = await new Promise<boolean>((resolve) =>
+        Alert.alert('Already in your gallery', 'It was saved to the PingDost album.', [
+          { text: 'OK', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Save again', onPress: () => resolve(true) },
+        ]),
+      );
+      if (!again) return;
+    }
+    try {
+      const savedUri = await saveToGallery(target, uri);
+      await repo?.update(target.attachmentId, { savedUri }).catch(() => undefined);
+      setSaved(true);
+    } catch {
+      Alert.alert('Could not save', 'Check that the phone has space, then try again.');
+    }
+  }
 
   useEffect(() => {
     if (!runtime) return;
@@ -155,11 +182,21 @@ export function MediaViewerScreen({ messageId }: { messageId: string }) {
             info ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Open in another app"
-                onPress={() => exportFile(info)}
+                accessibilityLabel={saved ? 'Saved to gallery' : 'Save to gallery'}
+                accessibilityState={{ busy: saving !== undefined }}
+                disabled={saving !== undefined}
+                onPress={() => void saveIt(info)}
                 className="min-h-[44px] justify-center px-2"
               >
-                <Text className="text-base text-white">Share</Text>
+                <Text className="text-base text-white">
+                  {saving !== undefined
+                    ? saving.fraction > 0
+                      ? `Saving ${Math.floor(saving.fraction * 100)}%`
+                      : 'Saving…'
+                    : saved
+                      ? 'Saved to gallery'
+                      : 'Save to gallery'}
+                </Text>
               </Pressable>
             ) : null,
         }}

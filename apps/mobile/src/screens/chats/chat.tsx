@@ -34,6 +34,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useSavableFile } from '@/attachments/hooks';
 import { pick, PickError, usePendingSend, type PickSource } from '@/attachments/pick';
 import { makeDraft, SendError, sendDraft } from '@/attachments/send';
 import { callActionsFor } from '@/calls/logic';
@@ -51,6 +52,7 @@ import {
   CameraIcon,
   CopyIcon,
   DicesIcon,
+  DownloadIcon,
   EllipsisVerticalIcon,
   FileTextIcon,
   ForwardIcon,
@@ -82,6 +84,7 @@ import { SwipeAction } from '@/components/swipe-action';
 import { Tap } from '@/components/tap';
 import { Text, TextInput, useTextStyles } from '@/components/text';
 import { Wallpaper } from '@/components/wallpaper';
+import { canSaveToDownloads } from '@/direct/save';
 import { useBlocks, useIsBlocked } from '@/engine/blocks';
 import { useCircleState } from '@/engine/circle';
 import { contactName } from '@/engine/contacts';
@@ -146,7 +149,7 @@ import {
   withAlpha,
 } from '@pingdost/ui-tokens';
 
-import { AttachmentContent } from './attachment-bubble';
+import { AttachmentContent, saveToDownloadsAndTell } from './attachment-bubble';
 import { EmojiPanel } from './emoji-panel';
 import { takeForwardNotice } from './forward';
 import { GameCard } from './game-card';
@@ -1728,6 +1731,9 @@ function ChatScreenView({
   }, []);
 
   const one = picked.length === 1 ? picked[0] : undefined;
+  // Save to Downloads: in the bar while one message is selected, and in its More sheet.
+  const savable = useSavableFile(one ?? selected);
+  const canSave = savable !== undefined && canSaveToDownloads();
   const copyCount = picked.filter(copyable).length;
   const canForward = selecting && picked.every(forwardable) && !blocked;
   async function copySelection() {
@@ -1836,6 +1842,16 @@ function ChatScreenView({
             pathname: '/message-info/[messageId]',
             params: { messageId: message.messageId },
           });
+        },
+      });
+    }
+    if (savable && canSave) {
+      actions.push({
+        label: 'Save to Downloads',
+        icon: DownloadIcon,
+        onPress: () => {
+          setSelection([]);
+          void saveToDownloadsAndTell(savable);
         },
       });
     }
@@ -2093,6 +2109,17 @@ function ChatScreenView({
                   label="Forward"
                   size={40}
                   onPress={forwardSelection}
+                />
+              )}
+              {one && canSave && (
+                <IconButton
+                  icon={DownloadIcon}
+                  label="Save to Downloads"
+                  size={40}
+                  onPress={() => {
+                    setSelection([]);
+                    void saveToDownloadsAndTell(savable);
+                  }}
                 />
               )}
               <IconButton

@@ -125,6 +125,7 @@ Summarize ROADMAP and the top PROGRESS entry in a few lines.
   - `pnpm --filter @pingdost/crypto make-attachment-vectors` rewrites `packages/test-fixtures/crypto/attachment-stream-v1.json`. Run it only when the attachment format changes.
   - Android (ADR 0018):
     - `apps/mobile/src/attachments/*` holds the vault, transfers and storage controls. Each local copy is the STREAM ciphertext at `<documents>/attachments/<id>`.
+    - Save to this phone (CHANGES 2026-12-06): `src/attachments/auto-save.ts` decrypts received files into the PingDost folder (`Pictures/PingDost` for photos and videos, `Download/PingDost` for the rest) once they finish. The rule is `autoSaves` in `rules.ts`, the setting `saveToDevice` in `prefs.ts`, and migration 014 `saved_uri` marks each file looked at. Saving goes through `src/direct/save.ts` (`saveDecrypted` in 4 MiB writes; `saveToGallery` copies the viewer's decrypted file natively). Native: `createSaved`/`copyToSaved` in `modules/pingdost-files`.
     - Video compression is the local Kotlin module `apps/mobile/modules/pingdost-media` (Media3, autolinked). To compile just it, run `.\gradlew.bat :pingdost-media:compileDebugKotlin` in `apps/mobile/android` after a prebuild.
   - **Nearby (ADR 0023):**
     - `apps/mobile/modules/nearby` is a local Kotlin module on Android's BLE APIs: GATT links, framing, credit flow control, the `connectedDevice` foreground service. There is no Play Services. JS is in `modules/nearby/src` (types, `parseInbound`, `createBleTransport`).

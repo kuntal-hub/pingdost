@@ -8,6 +8,7 @@
 // sent (`engine.confirmMeshFile`, REQ §19.3).
 import { create } from 'zustand';
 
+import { autoSave } from '@/attachments/auto-save';
 import { attachmentContext, maybeAttachmentContext } from '@/attachments/context';
 import { readRange, vaultFile, writeChunks } from '@/attachments/files';
 import type { AttachmentRow } from '@/attachments/repo';
@@ -98,7 +99,10 @@ async function finishIncoming(
     transferred: row.ciphertextSize,
   });
   touched(row.messageId);
-  if (row.role === 'file') await engine.confirmMeshFile(row.messageId);
+  if (row.role === 'file') {
+    await engine.confirmMeshFile(row.messageId);
+    if (row.direction === 'down') autoSave(transferId);
+  }
 }
 
 function updateIncoming(transferId: string): void {

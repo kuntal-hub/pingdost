@@ -3,7 +3,7 @@
 // only (a data URI), never to disk.
 import { useEffect, useState } from 'react';
 
-import type { MessageRecord } from '@pingdost/message-engine';
+import type { AttachmentInfo, MessageRecord } from '@pingdost/message-engine';
 import { toBase64 } from '@pingdost/protocol';
 
 import { maybeAttachmentContext } from './context';
@@ -43,6 +43,39 @@ export function useAttachmentRows(message: MessageRecord): AttachmentRows {
     fileProgress,
     loaded: rows !== undefined,
   };
+}
+
+/**
+ * The message's file when this phone holds its copy, so the message menu can offer
+ * "Save to Downloads"; undefined otherwise (not downloaded, or a big file sent from where it
+ * was picked, with no copy).
+ */
+export function useSavableFile(message: MessageRecord | undefined): AttachmentInfo | undefined {
+  const info = message?.kind === 'attachment' ? message.attachment : null;
+  const id = info?.attachmentId;
+  const revision = useTransferStore((state) =>
+    message ? (state.revisions[message.messageId] ?? 0) : 0,
+  );
+  const [ready, setReady] = useState<string>();
+  useEffect(() => {
+    if (!message || !id) return;
+    let alive = true;
+    void ensureRows(message)
+      .then((rows) => {
+        const row = rows.find((r) => r.role === 'file');
+        const here =
+          row !== undefined &&
+          (row.state === 'done' || row.direction === 'up') &&
+          vaultFile(id).exists;
+        if (alive) setReady(here ? id : undefined);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // The message object changes with every reaction; its ID and file do not.
+  }, [message?.messageId, id, revision]);
+  return info && id && ready === id ? info : undefined;
 }
 
 /** Decrypted thumbnails, newest last; small (≤ 256 KiB each) and few. */
