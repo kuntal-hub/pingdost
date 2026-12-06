@@ -3,6 +3,7 @@
 // engine's own, so both sides behave the same, plus the leader's attachment transfers
 // (ADR 0021), which run next to the engine.
 import type { SendFileOptions, TransferStatus } from '@/attachments/transfers';
+import type { DirectSnapshot } from '@/direct/runtime';
 import type {
   ConversationEvent,
   EngineEvent,
@@ -87,6 +88,16 @@ export interface LeaderApi {
   /** Trims the cache to its limit (after the limit changed); returns the bytes freed. */
   applyCacheLimit(): Promise<number>;
   clearCache(): Promise<number>;
+  /** Direct files (ADR 0056, Phase 51): what comes in and what this browser shares. */
+  directSnapshot(): Promise<DirectSnapshot>;
+  pauseDirect(attachmentId: string): Promise<void>;
+  /** Starts a paused or failed direct download again (Resume, Retry). */
+  resumeDirect(attachmentId: string): Promise<void>;
+  /** Stops a direct download and deletes what was stored. */
+  cancelDirect(attachmentId: string): Promise<void>;
+  stopSharing(attachmentId: string): Promise<void>;
+  /** The user gave a tab access to a shared file's original again. */
+  allowAccess(attachmentId: string): Promise<void>;
 }
 
 export const LEADER_METHODS = [
@@ -98,6 +109,12 @@ export const LEADER_METHODS = [
   'transfers',
   'applyCacheLimit',
   'clearCache',
+  'directSnapshot',
+  'pauseDirect',
+  'resumeDirect',
+  'cancelDirect',
+  'stopSharing',
+  'allowAccess',
 ] as const satisfies readonly (keyof LeaderApi)[];
 
 export type ClientMethod = EngineMethod | (typeof LEADER_METHODS)[number];
@@ -114,6 +131,8 @@ export interface ChatEvents {
   onCallSignal(listener: (signal: IncomingCallSignal) => void): () => void;
   /** Every game event stored here, sent or received (ADR 0049). */
   onGameEvent(listener: (event: GameEventRecord) => void): () => void;
+  /** Direct files changed (progress, offers), as a whole snapshot. */
+  onDirect(listener: (snapshot: DirectSnapshot) => void): () => void;
 }
 
 export type ChatClient = ChatApi & ChatEvents;

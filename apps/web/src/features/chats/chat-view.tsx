@@ -5,6 +5,7 @@
 // edit, ↑ in an empty composer edits your last message.
 import {
   ArrowDown,
+  ArrowDownUp,
   ArrowLeft,
   Check,
   Copy,
@@ -33,6 +34,7 @@ import { Avatar } from '@/components/avatar';
 import { Button, IconButton } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/controls';
 import { Dialog, Menu } from '@/components/ui/menu';
+import { canPickWithHandle, pickFileWithHandle } from '@/direct/fs-access';
 import { BackToGamePill } from '@/features/games/net-parts';
 import { StartGameDialog } from '@/features/games/start-game-dialog';
 import { cn } from '@/lib/cn';
@@ -189,9 +191,11 @@ function Composer({
   onSent: () => void;
 }) {
   const client = useChatClient();
+  const navigate = useNavigate();
   const [text, setText] = useState('');
   const [error, setError] = useState<string>();
   const [picked, setPicked] = useState<File>();
+  const [pickedHandle, setPickedHandle] = useState<FileSystemFileHandle>();
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [gameOpen, setGameOpen] = useState(startGame !== null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -340,9 +344,29 @@ function Composer({
               {
                 label: 'Send a photo, video or file',
                 icon: Paperclip,
-                onSelect: () => filePicker.current?.click(),
+                onSelect: () => {
+                  // Chrome/Edge: the picker's handle lets a big direct file be served after a
+                  // reload (ADR 0056); elsewhere the plain file input.
+                  if (!canPickWithHandle()) {
+                    filePicker.current?.click();
+                    return;
+                  }
+                  void pickFileWithHandle().then(
+                    (pick) => {
+                      if (!pick) return;
+                      setPickedHandle(pick.handle);
+                      setPicked(pick.file);
+                    },
+                    () => filePicker.current?.click(),
+                  );
+                },
               },
               { label: 'Start a game', icon: Dices, onSelect: () => setGameOpen(true) },
+              {
+                label: 'Transfers',
+                icon: ArrowDownUp,
+                onSelect: () => void navigate('/transfers'),
+              },
             ]}
           />
           <textarea
@@ -396,10 +420,12 @@ function Composer({
       </div>
       <SendFileDialog
         file={picked}
+        handle={pickedHandle}
         conversationId={conversationId}
         replyTo={replyTo?.messageId}
         onClose={(sent) => {
           setPicked(undefined);
+          setPickedHandle(undefined);
           if (sent) onDone();
         }}
       />

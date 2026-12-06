@@ -17,6 +17,30 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-06 — Phase 51: Direct files C: web — 🔄 partial (code and browser check done; sim-peer UI run and device checks open)
+**Done:**
+- Browser direct files (ADR 0056 §10): `apps/web/src/direct/*` (`WebDirect` in the leader tab over the bus, OPFS segment store, cache/segment sinks, Save, sealed offers, stored file handles with Allow access, browser data channels). Transfers send through the shared `planSend` (moved to `@pingdost/file-transfer`).
+- UI: `DirectLine` in attachment bubbles, the `/transfers` page (from the chat's attach menu, Storage, and the file notification). Service-worker clicks navigate the open tab instead of reloading it.
+- Shared: `directRefusalText`, browser wording and `allow_access`/`save` actions in chat-core. The manager sends any early refusal as REFUSE. `FileCache.storedBytes`.
+- Found and fixed while measuring:
+  - WASM crypto was built at `opt-level "z"` (64 KiB encrypt 6.6 ms → 2.5 ms with the hash/cipher crates at 3; WASM 1.13 → 1.04 MB);
+  - an `@ubjs/wasm` bug that failed a tab's first `encryptAttachmentChunk` (retry once in `bindings.ts`).
+**Remaining:**
+- [ ] Browser ↔ `sim-client peer` through the chat UI, 500 MB both ways with a cut and Retry. The linked browser on this PC is the user's own dev account, so I didn't add the peer to its circle: use a fresh browser profile paired with `sim-client phone`, or confirm it's fine to use that account.
+- [ ] Device check: phone ↔ browser on the same Wi-Fi, a big file over the LAN (pair type `host`, `recentPaths` in `platform.ts`), and its throughput in ADR 0056 Evidence.
+- [ ] `build:android` so phones get the faster crypto profile (needs the NDK env from CLAUDE.md; then a new dev build — Phase 50's device items).
+**Deviations / decisions:** ADR 0056 §10 (OPFS segments, handles in their own IndexedDB, BUSY while access is missing, REFUSE for early refusals, SW navigation by message, crypto `opt-level`, the uniffi retry).
+**Verification results:**
+- `pnpm lint` and `pnpm typecheck` pass (23/23 tasks). In `pnpm test`, everything passed except backup's "carries attachment files", which timed out at 5.2 s under the parallel load. It passes alone (`pnpm --filter @pingdost/backup test`, 14/14).
+- `pnpm --filter @pingdost/crypto test` passes with the rebuilt WASM (25 interop tests plus `bindings.test.ts`).
+- New tests: web `direct/sinks.test.ts`, `direct/runtime.test.ts` (7 two-browser scenarios with real STREAM crypto: cache, big file from the original with a cut, tampered segment, pause/resume, offline sender, Stop sharing, cancel), `direct/offers.test.ts`, bus direct calls; chat-core wording; crypto `bindings.test.ts`; `planSend` tests moved.
+- Real Chrome (`checkDirectInBrowser`): 200 MB with a cut at 40% resumed, 13 OPFS segments, Save SHA-256 matches, `host` pair. Speed is capped by in-tab loopback (a bare data channel did 1.14 MB/s), so it isn't measured here.
+**Known issues / tech debt:**
+- Depends on Phase 25 (🔄) and 50 (🔄); the user chose to go ahead.
+- `@ubjs/wasm` retry: remove it when upstream fixes detached argument views.
+- Firefox/Safari keep serving a big file only while the tab is open (no stored handles).
+**Next:** Phase 52 (Wi-Fi Direct, Android), then the device checks of 50–52 with the phone attached.
+
 ## 2026-12-06 — Phase 50: Direct files B: Android — 🔄 partial (code done; device build and checks open)
 **Done:**
 - Phone direct files (ADR 0056 §9): `src/direct/*`, the `pingdost-files` native module (reads in place, Save to Downloads, the `dataSync` service), the react-native-webrtc patch, migration 012, `planSend` in `send.ts` (documents picked without a copy; a Preparing pass for files of 100 MB and up), `via = 'direct'` rows through the existing controls, bubbles from the chat-core wording, the Transfers screen (attach sheet + Settings → Storage).

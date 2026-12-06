@@ -35,6 +35,10 @@ export type UniffiBindings = Pick<
 const toBuffer = (data: Uint8Array): ArrayBuffer => Uint8Array.prototype.slice.call(data).buffer;
 const fromBuffer = (data: ArrayBuffer): Uint8Array => new Uint8Array(data);
 
+/** uniffi's own error for an argument Rust could not read (it ran nothing). */
+export const isArgumentLoweringFailure = (error: unknown): boolean =>
+  error instanceof Error && error.message.startsWith('Failed to convert arg ');
+
 export function createBindingsProvider(
   bindings: UniffiBindings,
   implementation: string,
@@ -42,7 +46,17 @@ export function createBindingsProvider(
   /** Converts Rust-side failures into `CryptoOperationError` so callers never see generated types. */
   function call<T>(operation: () => T): T {
     try {
-      return operation();
+      try {
+        return operation();
+      } catch (error) {
+        // @ubjs/wasm 0.31.0-6: when lowering a later argument grows wasm memory, the views of
+        // the arguments lowered before it are detached and reach Rust as empty buffers ("Failed
+        // to convert arg 'key'"; found in Chrome, Phase 51: a tab's first attachment chunk).
+        // Rust rejects them before running anything, so once is safe, and memory has grown by
+        // then.
+        if (!isArgumentLoweringFailure(error)) throw error;
+        return operation();
+      }
     } catch (error) {
       if (bindings.CryptoError.instanceOf(error)) {
         throw new CryptoOperationError(error.tag, error.message);

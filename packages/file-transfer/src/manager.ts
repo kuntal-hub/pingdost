@@ -667,8 +667,10 @@ export class DirectTransfers {
         error instanceof TransferError
           ? error
           : new TransferError('lost', undefined, String(error));
-      if (failure.code === 'refused' && failure.reason === 'file_changed' && !pipe) {
-        await refuse('file_changed');
+      // The offer store refused before any channel (the original went away, or a browser can't
+      // read it until the user allows it again: BUSY with a retry time).
+      if (failure.code === 'refused' && failure.reason && !pipe) {
+        await refuse(failure.reason, failure.retryAfterMs);
       }
       // A `stop` may still be in flight: let the requester read it and hang up.
       if (pipe) await closedWithin(pipe, LAST_WORD_MS);

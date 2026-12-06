@@ -2,6 +2,8 @@
 // themselves (they are small); the file itself only when asked for, from the staged copy or
 // else from the phone. Images and videos open in a viewer, audio plays in the bubble, other
 // files are saved. Everything is decrypted in this tab only; the cache keeps ciphertext.
+// Direct files (ADR 0056, Phase 51) come from the sender's device instead, with the shared
+// status line (`direct-line.tsx`); those of 100 MB and up are saved, never opened.
 import {
   Download,
   FileText,
@@ -21,10 +23,13 @@ import type { TransferError, TransferStatus } from '@/attachments/transfers';
 import { objectUrl, saveFile, shownInline } from '@/attachments/view';
 import { useChatClient } from '@/chat/store';
 import { Button } from '@/components/ui/button';
+import { downStatus, upStatus } from '@/direct/status';
 import { useSession } from '@/session/session';
 import { formatSize } from '@pingdost/attachments';
-import { attachmentType } from '@pingdost/chat-core';
+import { attachmentType, DIRECT_SAVE_FIRST_BYTES } from '@pingdost/chat-core';
 import type { AttachmentInfo, MessageRecord } from '@pingdost/message-engine';
+
+import { DirectLine, runDirectAction, useDirect } from './direct-line';
 
 const ERRORS: Record<TransferError, (info: AttachmentInfo) => string> = {
   too_large: (info) =>
@@ -163,7 +168,20 @@ export function AttachmentView({ message }: { message: MessageRecord }) {
   const fileStatus = useTransfer('down', info?.attachmentId);
   const thumbStatus = useTransfer('down', thumbnail?.attachmentId);
   const upload = useTransfer('up', message.messageId);
-  const fileUrl = useCachedUrl(info, fileStatus?.phase === 'done');
+  // Direct files (ADR 0056, Phase 51): pulled from the sender's device. Big ones (100 MB and
+  // up) live in OPFS and are saved, never opened; this browser keeps no copy of big ones it sent.
+  const direct = useDirect();
+  const isDirect = Boolean(info?.sourceDeviceId);
+  const sentHere = isDirect && info?.sourceDeviceId === deviceId;
+  const big = isDirect && (info?.plaintextSize ?? 0) >= DIRECT_SAVE_FIRST_BYTES;
+  const down = isDirect
+    ? direct.down.find((d) => d.attachmentId === info?.attachmentId)
+    : undefined;
+  const up = sentHere ? direct.up.find((u) => u.attachmentId === info?.attachmentId) : undefined;
+  const fileUrl = useCachedUrl(
+    big ? null : info,
+    fileStatus?.phase === 'done' || down?.state === 'done',
+  );
   const thumbUrl = useCachedUrl(thumbnail, thumbStatus?.phase === 'done');
   const [viewing, setViewing] = useState(false);
   const [wanted, setWanted] = useState<'view' | 'save' | undefined>();
@@ -190,17 +208,40 @@ export function AttachmentView({ message }: { message: MessageRecord }) {
   const visual = mime.startsWith('image/') || mime.startsWith('video/');
   const inline = shownInline(mime);
   const size = formatSize(info.plaintextSize);
-  const downloading = fileStatus?.phase === 'running';
-  const failed = fileStatus?.phase === 'failed' && fileStatus.error ? fileStatus.error : undefined;
+  const downloading = isDirect
+    ? down !== undefined && ['queued', 'connecting', 'transferring', 'waiting'].includes(down.state)
+    : fileStatus?.phase === 'running';
+  const failed =
+    !isDirect && fileStatus?.phase === 'failed' && fileStatus.error ? fileStatus.error : undefined;
   const ownUpload = message.senderDeviceId === deviceId && message.state === 'local_queued';
+  const target = { messageId: message.messageId, info, name };
+  /** A big file sent from here: nothing to open (no copy was made). */
+  const noCopy = sentHere && big;
 
   const fetchFile = (intent: 'view' | 'save') => {
+    if (noCopy) return;
+    if (big) {
+      // Saved, not opened: a finished one goes straight to the save dialog.
+      if (down?.state === 'done' && client) {
+        void runDirectAction(client, 'save', target).catch(() => undefined);
+      } else {
+        void client?.downloadAttachment(message.messageId).catch(() => undefined);
+      }
+      return;
+    }
     setWanted(intent);
     if (!fileUrl) void client?.downloadAttachment(message.messageId).catch(() => undefined);
   };
 
+  const directLine = !isDirect ? null : sentHere ? (
+    up && <DirectLine status={upStatus(up, Date.now())} target={target} />
+  ) : (
+    <DirectLine status={downStatus(down, info)} target={target} />
+  );
+
   const status = (
     <>
+      {directLine}
       {ownUpload && upload?.phase === 'running' && <Progress status={upload} />}
       {ownUpload && upload?.phase === 'failed' && (
         <span className="flex items-center gap-2 text-xs">
@@ -214,7 +255,7 @@ export function AttachmentView({ message }: { message: MessageRecord }) {
           </button>
         </span>
       )}
-      {downloading && <Progress status={fileStatus} />}
+      {!isDirect && downloading && fileStatus && <Progress status={fileStatus} />}
       {failed && (
         <span className="block text-xs" role="alert">
           {ERRORS[failed](info)}
@@ -300,7 +341,12 @@ export function AttachmentView({ message }: { message: MessageRecord }) {
           type="button"
           className="pd-press cursor-pointer rounded-full p-2 hover:bg-black/10 disabled:opacity-50"
           aria-label={`Save ${name}`}
-          disabled={downloading}
+          title={
+            noCopy
+              ? 'Big files are sent from where you picked them: no copy is kept here'
+              : undefined
+          }
+          disabled={downloading || noCopy}
           onClick={() => (fileUrl ? void saveFile(info, name) : fetchFile('save'))}
         >
           <Download size={18} />

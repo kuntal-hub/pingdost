@@ -460,6 +460,9 @@ importers:
       '@pingdost/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
+      '@pingdost/file-transfer':
+        specifier: workspace:*
+        version: link:../../packages/file-transfer
       '@pingdost/games':
         specifier: workspace:*
         version: link:../../packages/games

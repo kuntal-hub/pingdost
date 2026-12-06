@@ -6,7 +6,9 @@
 //   PingDost tab is visible; it decrypts nothing (v1). The tab's own notices use the same tag,
 //   so the two never stack;
 // - a call push (`{"t":"call"}`, ADR 0028) shows a generic "Incoming call" for about one ring;
-// - clicking the notice focuses an open PingDost tab or opens one.
+// - a file push (`{"t":"file"}`, ADR 0056) says someone waits for a file this browser shares;
+// - clicking the notice focuses an open PingDost tab (routing it to the notice's page, such as
+//   Transfers) or opens one.
 import { clientsClaim } from 'workbox-core';
 import {
   cleanupOutdatedCaches,
@@ -79,7 +81,7 @@ self.addEventListener('push', (event) => {
           body: 'Someone is waiting for a file you shared',
           tag: 'pingdost-file',
           icon: '/icons/icon-192.png',
-          data: { url: '/' },
+          data: { url: '/transfers' },
         });
         return;
       }
@@ -95,15 +97,20 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const { url } = (event.notification.data ?? {}) as { url?: string };
+  const target = typeof url === 'string' && url.startsWith('/') ? url : '/';
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const open = windows[0];
       if (open) {
-        await open.focus();
+        const focused = await open.focus();
+        // A notice with a page of its own (Circle, Transfers) opens it in that tab, in the app's
+        // router: a real navigation would reload the tab and cut its transfers.
+        if (target !== '/') focused.postMessage({ type: 'navigate', url: target });
         return;
       }
-      await self.clients.openWindow('/');
+      await self.clients.openWindow(target);
     })(),
   );
 });

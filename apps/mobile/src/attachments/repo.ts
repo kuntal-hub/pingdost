@@ -38,7 +38,9 @@ export type TransferError =
   | 'stopped'
   | 'file_changed'
   | 'no_space'
-  | 'invalid';
+  | 'invalid'
+  /** The web's "can't store files this big" (shared type); never set on the phone. */
+  | 'unsupported';
 
 export interface AttachmentRow {
   attachmentId: string;

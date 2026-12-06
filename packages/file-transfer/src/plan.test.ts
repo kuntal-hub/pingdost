@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { planSend } from './route';
 
+// Shared by the phone and the web (ADR 0056 §9); the web never has the mesh.
+
 const MB = 1_048_576;
 const bob = (n = 1) => Array.from({ length: n }, (_, i) => ({ userId: 'bob', deviceId: `b${i}` }));
 const mine = [{ userId: 'me', deviceId: 'my-web' }];

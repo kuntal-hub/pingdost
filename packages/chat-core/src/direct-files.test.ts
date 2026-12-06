@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   directDownStatus,
   directFailureOf,
+  directRefusalText,
   directRetryable,
   directUpStatus,
   timeLeft,
@@ -84,5 +85,40 @@ describe('directUpStatus', () => {
       directUpStatus({ ...base, active: { count: 2, bytes: 10, total: 40, bytesPerSecond: 0 } })
         .text,
     ).toBe('Sending 25% · to 2 devices');
+  });
+
+  it('words the browser: keep the tab open, allow access again, the computer', () => {
+    const web = { ...base, device: 'browser' as const };
+    expect(directUpStatus(web).text).toBe(
+      'Downloaded by 1 of 3 devices · keep this tab open until everyone has it',
+    );
+    expect(directUpStatus({ ...web, needsAccess: true })).toMatchObject({
+      text: 'Allow access to the file again to keep sharing it',
+      actions: ['allow_access', 'stop_sharing'],
+    });
+    expect(directUpStatus({ ...web, fileChanged: true }).text).toContain('on this computer');
+    expect(directUpStatus({ ...base, fileChanged: true }).text).toContain('on this phone');
+  });
+});
+
+describe('directRefusalText', () => {
+  it('explains each refusal', () => {
+    expect(directRefusalText('too_many_devices')).toMatch(/16 devices/);
+    expect(directRefusalText('offline')).toMatch(/Connect to the Internet/);
+    expect(directRefusalText('too_big')).toMatch(/too big/);
+  });
+
+  it('never offers Retry where the browser cannot store the file', () => {
+    expect(directRetryable('unsupported')).toBe(false);
+    expect(
+      directDownStatus({
+        state: 'failed',
+        failure: 'unsupported',
+        bytes: 0,
+        total: 200 * MB,
+        bytesPerSecond: 0,
+        size: 200 * MB,
+      }),
+    ).toMatchObject({ actions: [] });
   });
 });

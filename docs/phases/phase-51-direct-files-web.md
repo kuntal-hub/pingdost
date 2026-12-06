@@ -26,15 +26,16 @@ The browser sends and receives direct files like the phone (ADR 0056): any size,
 - `PACKET_FLAG_FILE` is set by the engine on REQUEST signals (`files.ts`), so a browser's pulls nudge the phone too, with no extra code.
 
 ## Tasks
-- [ ] **Leader tab** runs `DirectTransfers` on browser `RTCPeerConnection` data channels; other tabs use it over the bus.
-- [ ] **Sending:** `File.slice` for on-demand encryption (no copy). Big files can be served only while the tab is open; the sender's bubble says so. Chrome/Edge can keep sharing after a reload when the file came from `showOpenFilePicker` (its handle stored in IndexedDB, permission asked again); other browsers stop sharing when the tab closes.
-- [ ] **Receiving:**
+- [x] **Leader tab** runs `DirectTransfers` on browser `RTCPeerConnection` data channels; other tabs use it over the bus.
+- [x] **Sending:** `File.slice` for on-demand encryption (no copy). Big files can be served only while the tab is open; the sender's bubble says so. Chrome/Edge can keep sharing after a reload when the file came from `showOpenFilePicker` (its handle stored in IndexedDB, permission asked again); other browsers stop sharing when the tab closes.
+- [x] **Receiving:**
   - under 100 MB into `FileCache` as now;
   - 100 MB and up as STREAM ciphertext in OPFS (outside Dexie);
   - **Save** decrypts in chunks to `showSaveFilePicker` (Chrome/Edge), or to an OPFS plaintext temp file that is then downloaded and deleted (other browsers);
   - a storage-estimate check before starting.
-- [ ] **UI:** the same bubble states and wording as the phone (shared strings in `@pingdost/chat-core`); a Transfers page (`/transfers`) with speed, time left, pause, cancel, Retry and Stop sharing.
-- [ ] **Tests:** unit tests for the OPFS sink (Node: a fake), the save path, and the leader/bus calls. A browser run against the sim peer (a 200 MB file both ways, a cut, Retry).
+- [x] **UI:** the same bubble states and wording as the phone (shared strings in `@pingdost/chat-core`); a Transfers page (`/transfers`) with speed, time left, pause, cancel, Retry and Stop sharing.
+- [x] **Tests:** unit tests for the OPFS sink (Node: a fake), the save path, and the leader/bus calls.
+- [~] **Browser run.** Done in one Chrome tab (`checkDirectInBrowser`, ADR 0056 Evidence): 200 MB, a cut, resume, OPFS, Save. **Open:** browser ↔ `sim-client peer` through the chat UI (the linked browser here is the user's own dev account; the run needs a test account or the user's go-ahead), 500 MB both ways.
 - [ ] **Device check:** phone ↔ browser on the same Wi-Fi: a big file goes over the LAN (check the candidate pair type is `host`).
 
 ## Out of scope

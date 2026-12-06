@@ -202,6 +202,8 @@ export async function signOut(notice?: string): Promise<void> {
   tokens = undefined;
   records = undefined;
   await wipeDatabase().catch(() => undefined);
+  // Direct files (ADR 0056): big received files in OPFS and handles of files shared.
+  await import('@/direct/stores').then((m) => m.wipeDirectStorage()).catch(() => undefined);
   useSession.setState({ stage: 'unpaired', device: undefined, notice });
 }
 

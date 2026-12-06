@@ -50,6 +50,7 @@ const ACTION_LABELS: Record<TransferAction, string> = {
   cancel: 'Cancel',
   retry: 'Retry',
   stop_sharing: 'Stop sharing',
+  allow_access: 'Allow access',
   save: 'Save to Downloads',
 };
 

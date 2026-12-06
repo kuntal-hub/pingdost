@@ -171,6 +171,7 @@ export function transferErrorText(error: TransferError | null, direction: 'up' |
     case 'file_changed':
     case 'no_space':
     case 'invalid':
+    case 'unsupported':
     case 'error':
     case null:
       return direction === 'down'

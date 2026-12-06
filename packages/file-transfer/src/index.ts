@@ -30,9 +30,10 @@ export {
   DIRECT_OFFER_TTL_MS,
   DIRECT_ONLY_BYTES,
   iceServersFor,
+  planSend,
   relayAllowed,
 } from './route';
-export type { SendRoute } from './route';
+export type { Recipient, RefusedReason, SendPlan, SendRoute } from './route';
 export { ciphertextSource, plaintextSource } from './sources';
 export type { ReadAt } from './sources';
 export { TransferError } from './types';

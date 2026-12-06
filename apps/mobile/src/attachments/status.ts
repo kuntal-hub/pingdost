@@ -14,7 +14,9 @@ export type TransferAction =
   | 'retry'
   /** Direct files (ADR 0056): the sender ends sharing; the receiver saves to Downloads. */
   | 'stop_sharing'
-  | 'save';
+  | 'save'
+  /** The web's lost file access (shared wording); never offered on the phone. */
+  | 'allow_access';
 
 /** What the direct runtime knows about a direct file right now (ADR 0056). */
 export interface DirectLive {

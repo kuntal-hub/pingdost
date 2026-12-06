@@ -158,6 +158,14 @@ Summarize ROADMAP and the top PROGRESS entry in a few lines.
     - Native module `modules/pingdost-files` (Kotlin: `readAt` on `content://`, MediaStore Downloads, the `dataSync` `TransferService`). Compile it with `.\gradlew.bat :pingdost-files:compileDebugKotlin` after a prebuild.
     - react-native-webrtc is patched (`patches/react-native-webrtc@155.0.1.patch`, `patchedDependencies` in `pnpm-workspace.yaml`: real `bufferedAmount`, a refused send closes the channel). Upgrading the package means redoing the patch (`pnpm patch`); `patch-commit` drops the workspace file's comments.
     - REQUEST signals carry `PACKET_FLAG_FILE`. An offline source device gets a `file` push at most every 10 min (`push.int.test.ts`).
+  - Web (Phase 51, ADR 0056 §10): `apps/web/src/direct/`:
+    - `runtime.ts` (`WebDirect` in the leader tab; bus calls `directSnapshot`/`pauseDirect`/…/`allowAccess`);
+    - `big-store.ts` (files ≥ 100 MB as OPFS segments of 256 chunks; `MemoryBigStore` for tests);
+    - `sinks.ts`, `save.ts` (Save: `showSaveFilePicker` or an OPFS scratch download);
+    - `offers.ts`, `handles.ts` (picked-file handles, own IndexedDB), `platform.ts`.
+    - UI: `features/attachments/direct-line.tsx` and `transfers-page.tsx` (`/transfers`).
+    - A real-Chrome check without accounts: on the dev page's console, `await (await import('/src/direct/dev-check.ts')).checkDirectInBrowser({ mb: 200, cutAt: 0.4 })` (two runtimes in one tab; in-tab loopback caps it near 1 MB/s, so it checks correctness, not speed). Run it ≥ 10 s after load.
+  - WASM crypto: `createBindingsProvider` retries a call once on uniffi's "Failed to convert arg" (an `@ubjs/wasm` 0.31.0-6 bug when memory grows mid-call, ADR 0056 §10). The release profile builds the hash/cipher crates at `opt-level = 3` (`Cargo.toml`).
 - **Calls** (`packages/call-engine`, server `modules/calls`, web `src/features/calls`; ADR 0028):
   - `pnpm --filter @pingdost/call-engine test`: the state machine and `CallManager` scenarios over `@pingdost/call-engine/testing` (fake signaling hub, fake WebRTC network).
   - Dev coturn: started by `pnpm infra:up` (or `docker compose --profile calls up -d --wait`; relay ports 49160–49200; `PINGDOST_TURN_IP=<LAN IP>` for phones). Put the dev TURN values from `.env.example` ("Calls") in `.env` (process env vars also work).

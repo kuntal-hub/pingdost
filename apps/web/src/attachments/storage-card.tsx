@@ -2,6 +2,7 @@
 // its size limit, how large a file this browser fetches from the phone, and "Clear cache",
 // which removes downloaded files only, never messages.
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 import { useChatClient } from '@/chat/store';
 import { Button } from '@/components/ui/button';
@@ -102,6 +103,13 @@ export function StorageCard() {
         Clear cache
       </Button>
       {notice && <Alert tone="success">{notice}</Alert>}
+      <p className="text-sm text-muted">
+        Big files (100 MB and up) sent straight from another device are kept apart from this cache
+        until you delete them.{' '}
+        <Link to="/transfers" className="font-semibold text-accent hover:underline">
+          Direct files: Transfers
+        </Link>
+      </p>
     </Card>
   );
 }

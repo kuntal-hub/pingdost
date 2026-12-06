@@ -123,6 +123,10 @@ const router = createBrowserRouter([
         ...page(() => import('@/features/circle/circle-page').then((m) => m.CirclePage)),
       },
       {
+        path: 'transfers',
+        ...page(() => import('@/features/attachments/transfers-page').then((m) => m.TransfersPage)),
+      },
+      {
         path: 'appearance',
         ...page(() =>
           import('@/features/appearance/appearance-page').then((m) => m.AppearancePage),
@@ -132,6 +136,17 @@ const router = createBrowserRouter([
     ],
   },
 ]);
+
+// A clicked notice with a page of its own (the service worker's `navigate`): routed in the app,
+// so the tab keeps running (a reload would cut its transfers).
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', (event: MessageEvent) => {
+    const data = event.data as { type?: unknown; url?: unknown } | null;
+    if (data?.type === 'navigate' && typeof data.url === 'string' && data.url.startsWith('/')) {
+      void router.navigate(data.url);
+    }
+  });
+}
 
 export function App() {
   return <RouterProvider router={router} />;

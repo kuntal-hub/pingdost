@@ -4,6 +4,9 @@
  */
 import { formatSize } from '@pingdost/attachments';
 
+/** Received files this big are saved rather than opened (no temporary plaintext copy). */
+export const DIRECT_SAVE_FIRST_BYTES = 100 * 1_048_576;
+
 /** Why a direct download stopped, from `@pingdost/file-transfer`'s `TransferError`. */
 export type DirectFailure =
   /** The sending device is offline (its app is closed). */
@@ -21,6 +24,8 @@ export type DirectFailure =
   | 'no_space'
   /** The bytes did not match the sender's commitment. */
   | 'invalid'
+  /** A browser that can't store files this big (no OPFS writable streams). */
+  | 'unsupported'
   | 'error';
 
 /** Maps a `TransferError` (or anything with its `code` and `reason`) to a failure. */
@@ -57,7 +62,9 @@ export function directFailureOf(
 
 /** Failures a tap on Retry may cure. */
 export function directRetryable(failure: DirectFailure): boolean {
-  return !(['stopped', 'file_changed', 'not_allowed'] as DirectFailure[]).includes(failure);
+  return !(['stopped', 'file_changed', 'not_allowed', 'unsupported'] as DirectFailure[]).includes(
+    failure,
+  );
 }
 
 /** "3.2 MB/s". */
@@ -77,7 +84,17 @@ export function timeLeft(remainingBytes: number, bytesPerSecond: number): string
   return rest > 0 ? `About ${hours} h ${rest} min left` : `About ${hours} h left`;
 }
 
-export type DirectAction = 'download' | 'pause' | 'resume' | 'cancel' | 'retry' | 'stop_sharing';
+export type DirectAction =
+  | 'download'
+  | 'pause'
+  | 'resume'
+  | 'cancel'
+  | 'retry'
+  | 'stop_sharing'
+  /** The web: give the tab its permission to read the original again. */
+  | 'allow_access'
+  /** A received file of 100 MB or more is saved, not opened (`SAVE_FIRST_BYTES`). */
+  | 'save';
 
 export interface DirectStatus {
   /** One short line under the file. */
@@ -98,13 +115,15 @@ export function directFailureText(failure: DirectFailure, size: number): string 
     case 'stopped':
       return 'The sender stopped sharing this file';
     case 'file_changed':
-      return "The file changed or was moved on the sender's phone";
+      return "The file changed or was moved on the sender's device";
     case 'not_allowed':
       return "This file wasn't shared with this device";
     case 'no_space':
       return `Not enough space: ${formatSize(size)} needed`;
     case 'invalid':
       return "The file didn't match what was sent";
+    case 'unsupported':
+      return "This browser can't store files this big. Use Chrome, Edge or Firefox, or your phone.";
     case 'error':
       return "Couldn't download the file";
   }
@@ -181,6 +200,13 @@ export interface DirectUpInput {
   expired: boolean;
   /** The original went away or changed (a pull failed with `file_changed`). */
   fileChanged: boolean;
+  /** "phone" or "browser": where the original lives (the web serves only while it is open). */
+  device?: 'phone' | 'browser';
+  /**
+   * The browser lost its access to the original (a reload, without a stored file handle or
+   * with the permission not given again).
+   */
+  needsAccess?: boolean;
   /** Pulls running now, summed. */
   active: { count: number; bytes: number; total: number; bytesPerSecond: number } | undefined;
 }
@@ -195,9 +221,11 @@ function downloadedBy(done: number, allowed: number): string {
 export function directUpStatus(input: DirectUpInput): DirectStatus {
   const tally = downloadedBy(input.done, input.allowed);
   const everyone = input.allowed > 0 && input.done >= input.allowed;
+  const device = input.device ?? 'phone';
+  const keepOpen = device === 'browser' ? 'keep this tab open' : 'keep PingDost open';
   if (input.fileChanged) {
     return {
-      text: 'The file was moved or changed on this phone. It can no longer be downloaded.',
+      text: `The file was moved or changed on this ${device === 'browser' ? 'computer' : 'phone'}. It can no longer be downloaded.`,
       progress: undefined,
       actions: [],
     };
@@ -219,12 +247,31 @@ export function directUpStatus(input: DirectUpInput): DirectStatus {
     return { text: parts.join(' · '), progress: fraction, actions: ['stop_sharing'] };
   }
   if (everyone) return { text: tally, progress: undefined, actions: [] };
+  if (input.needsAccess) {
+    return {
+      text: 'Allow access to the file again to keep sharing it',
+      progress: undefined,
+      actions: ['allow_access', 'stop_sharing'],
+    };
+  }
   return {
     text:
       input.done > 0
-        ? `${tally} · keep PingDost open until everyone has it`
-        : 'Waiting to be downloaded · keep PingDost open',
+        ? `${tally} · ${keepOpen} until everyone has it`
+        : `Waiting to be downloaded · ${keepOpen}`,
     progress: undefined,
     actions: ['stop_sharing'],
   };
+}
+
+/** Why a file can't go (from `planSend`'s refusal). */
+export function directRefusalText(reason: 'too_many_devices' | 'too_big' | 'offline'): string {
+  switch (reason) {
+    case 'too_many_devices':
+      return 'Files of 100 MB or more can go to at most 16 devices. This chat has more.';
+    case 'too_big':
+      return 'This file is too big to send.';
+    case 'offline':
+      return 'Files of 100 MB or more go straight to the other person. Connect to the Internet to send this one.';
+  }
 }

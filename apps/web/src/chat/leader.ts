@@ -3,9 +3,14 @@
 // calls and announces every change to them. Messages from this user's phone arrive here as
 // copies from an own device and show as sent by "you". The history sync from the phone and
 // attachment transfers run here too (ADR 0021).
+import { fileCache } from '@/attachments/cache';
 import { Transfers } from '@/attachments/transfers';
 import { publicConfig } from '@/config';
 import { cryptoProvider } from '@/crypto/provider';
+import { browserDirectPlatform } from '@/direct/platform';
+import { WebDirect } from '@/direct/runtime';
+import { bigStore } from '@/direct/stores';
+import { callPrefs } from '@/features/calls/prefs';
 import {
   accessToken,
   api,
@@ -17,7 +22,7 @@ import {
 import { syncWindow } from '@/sync/prefs';
 import { MessageEngine, type ConversationEvent, type EngineEvent } from '@pingdost/message-engine';
 import { TransportRouter, WsTransport } from '@pingdost/transport';
-import { database, DexieEngineStore, vaultKey } from '@pingdost/web-store';
+import { database, DexieEngineStore, SealedRecords, vaultKey } from '@pingdost/web-store';
 
 import type { BusMessage } from './bus';
 import { ENGINE_METHODS, toWireError, type ChatClient } from './client';
@@ -109,10 +114,42 @@ export async function startLeader(
       : {}),
   });
 
-  const transfers = new Transfers(engine, provider, (status) => {
-    for (const listener of transferListeners) listener(status);
-    post({ type: 'transfer', status });
+  // Direct files (ADR 0056, Phase 51): pulled from and served to other devices over WebRTC.
+  const directListeners = new Set<Parameters<ChatClient['onDirect']>[0]>();
+  const direct = new WebDirect({
+    engine,
+    provider,
+    self: { userId: device.userId, deviceId: device.deviceId },
+    records: async () => new SealedRecords(db, await vaultKey(db)),
+    cache: fileCache,
+    big: bigStore(),
+    platform: browserDirectPlatform(async () => (await api.calls.turnCredentials()).iceServers),
+    relayOnly: () => callPrefs.forceRelay(),
+    announce: (snapshot) => {
+      for (const listener of directListeners) listener(snapshot);
+      post({ type: 'direct', snapshot });
+    },
+    estimate: () => navigator.storage?.estimate?.() ?? Promise.resolve(undefined),
+    ...(import.meta.env.DEV
+      ? {
+          log: (level: 'info' | 'warn', message: string, fields?: Record<string, unknown>) =>
+            console.debug(`[direct] ${level}: ${message}`, fields ?? ''),
+        }
+      : {}),
   });
+  const transfers = new Transfers(
+    engine,
+    provider,
+    (status) => {
+      for (const listener of transferListeners) listener(status);
+      post({ type: 'transfer', status });
+    },
+    {
+      runtime: direct,
+      self: { userId: device.userId, deviceId: device.deviceId },
+      online: (userId) => useChat.getState().presence[userId] === true,
+    },
+  );
   const transferListeners = new Set<Parameters<ChatClient['onTransfer']>[0]>();
 
   const cleanup: (() => void)[] = [];
@@ -134,8 +171,11 @@ export async function startLeader(
       (status) => {
         useChat.setState({ status });
         post({ type: 'status', status });
-        // Uploads cut off by a lost connection go on.
-        if (status === 'online') void transfers.resumeUploads().catch(() => undefined);
+        // Uploads cut off by a lost connection go on, and direct pulls that could not connect.
+        if (status === 'online') {
+          void transfers.resumeUploads().catch(() => undefined);
+          void direct.retryFailures(['source_offline', 'lost']).catch(() => undefined);
+        }
       },
       { emitCurrent: true },
     ),
@@ -149,6 +189,10 @@ export async function startLeader(
             presence: { ...state.presence, [event.userId]: event.online },
           }));
           post({ type: 'presence', userId: event.userId, online: event.online });
+          // A sender who was away is back: their direct files can come now.
+          if (event.online) {
+            void direct.retryFailures(['source_offline'], event.userId).catch(() => undefined);
+          }
           break;
         case 'group_changed':
           void engine.syncGroup(event.groupId).catch(() => undefined);
@@ -176,6 +220,15 @@ export async function startLeader(
   const reconnect = () => transport.reconnectNow();
   window.addEventListener('online', reconnect);
   cleanup.push(() => window.removeEventListener('online', reconnect));
+  // Offline senders are asked again every minute while PingDost is open (their devices get a
+  // `file` push at most every 10 minutes).
+  const retryTimer = setInterval(() => {
+    void direct.retryFailures(['source_offline']).catch(() => undefined);
+  }, 60_000);
+  cleanup.push(
+    () => clearInterval(retryTimer),
+    () => direct.stop(),
+  );
 
   // Presence watched per part of the app (the open chat, the Games page), merged.
   const watched = new Map<string, string[]>();
@@ -201,6 +254,24 @@ export async function startLeader(
     transfers: () => Promise.resolve(transfers.snapshot()),
     applyCacheLimit: () => transfers.applyCacheLimit(),
     clearCache: () => transfers.clearCache(),
+    directSnapshot: async () => {
+      await direct.start();
+      return direct.snapshot();
+    },
+    pauseDirect: (attachmentId) => direct.pause(attachmentId),
+    resumeDirect: (attachmentId) => direct.resume(attachmentId),
+    cancelDirect: (attachmentId) => direct.cancel(attachmentId),
+    stopSharing: (attachmentId) => direct.stopSharing(attachmentId),
+    allowAccess: (attachmentId) => {
+      direct.allowAccess(attachmentId);
+      return Promise.resolve();
+    },
+    onDirect: (listener) => {
+      directListeners.add(listener);
+      return () => {
+        directListeners.delete(listener);
+      };
+    },
     subscribe: (conversationId, listener) => engine.subscribe(conversationId, listener),
     onListChanged: (listener) => engine.onConversationListChanged(listener),
     onEngineEvent: (listener) => engine.onEvent(listener),
@@ -218,6 +289,7 @@ export async function startLeader(
   await engine.start();
   transport.start();
   visibility();
+  void direct.start().catch(() => undefined);
   // Heals an interrupted first key upload and tops up one-time keys (ADR 0011).
   void engine.replenishKeys({ ensureFallback: true }).catch(() => undefined);
 

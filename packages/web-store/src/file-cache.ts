@@ -38,6 +38,11 @@ export class FileCache {
     return (await this.db.files.get(attachmentId))?.complete ?? false;
   }
 
+  /** Bytes stored of a file, complete or not (0 when absent). */
+  async storedBytes(attachmentId: string): Promise<number> {
+    return (await this.db.files.get(attachmentId))?.stored ?? 0;
+  }
+
   /** Opens a file for writing; with `resume`, after the bytes already stored. */
   async writer(attachmentId: string, size: number, resume = true): Promise<FileWriter> {
     const { db, now, pieceBytes } = this;

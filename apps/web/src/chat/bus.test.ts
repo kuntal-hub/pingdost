@@ -107,6 +107,50 @@ describe('RemoteChat', () => {
     expect(listChanges).toBeGreaterThanOrEqual(1);
   });
 
+  it('carries direct-file calls and snapshots between tabs (Phase 51)', async () => {
+    const snapshot = {
+      down: [],
+      up: [
+        {
+          attachmentId: 'a1',
+          messageId: 'm1',
+          conversationId: 'c1',
+          role: 'file' as const,
+          fileName: 'movie.mp4',
+          plaintextSize: 3e9,
+          allowed: 2,
+          done: 1,
+          stopped: false,
+          expiresAt: Date.now() + 1_000,
+          fileChanged: false,
+          needsAccess: false,
+          createdAt: Date.now(),
+        },
+      ],
+    };
+    const leader = fakeLeader('leader-1', (method) =>
+      method === 'directSnapshot' ? snapshot : undefined,
+    );
+    const { remote } = follower();
+    const seen: unknown[] = [];
+    remote.client.onDirect((s) => seen.push(s));
+    expect(await remote.client.directSnapshot()).toEqual(snapshot);
+    await remote.client.pauseDirect('a1');
+    await remote.client.cancelDirect('a1');
+    await remote.client.stopSharing('a1');
+    await remote.client.allowAccess('a1');
+    expect(leader.calls).toEqual([
+      'directSnapshot',
+      'pauseDirect',
+      'cancelDirect',
+      'stopSharing',
+      'allowAccess',
+    ]);
+    leader.channel.postMessage({ type: 'direct', snapshot } satisfies BusMessage);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(seen).toEqual([snapshot]);
+  });
+
   it('answers a tab opened after the leader started', async () => {
     // Found in Chrome: a second tab stayed on "Opening the chat…". The leader had announced
     // itself once, before that tab existed, and did not answer its hello. This leader handles

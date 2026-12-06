@@ -2,6 +2,7 @@
 // calls and announces everything that changes; followers ask and listen. Messages are
 // structured-cloned, so only plain data crosses (errors as `WireError`).
 import type { TransferStatus } from '@/attachments/transfers';
+import type { DirectSnapshot } from '@/direct/runtime';
 import type {
   ConversationEvent,
   EngineEvent,
@@ -56,6 +57,8 @@ export type BusMessage =
   | { type: 'call_signal'; signal: IncomingCallSignal }
   /** A game event stored by the leader's engine (ADR 0049). */
   | { type: 'game'; event: GameEventRecord }
+  /** Direct files in the leader tab (ADR 0056): the whole state, a few times a second at most. */
+  | { type: 'direct'; snapshot: DirectSnapshot }
   /** A follower changed privacy settings or blocks: the leader reloads them. */
   | { type: 'prefs_changed' }
   | { type: 'signed_out'; notice?: string };
@@ -91,6 +94,7 @@ export class RemoteChat {
   readonly #transfer = new Set<(status: TransferStatus) => void>();
   readonly #callSignal = new Set<(signal: IncomingCallSignal) => void>();
   readonly #game = new Set<(event: GameEventRecord) => void>();
+  readonly #direct = new Set<(snapshot: DirectSnapshot) => void>();
 
   constructor(
     private readonly channel: BroadcastChannel,
@@ -147,6 +151,12 @@ export class RemoteChat {
         this.#game.add(listener);
         return () => {
           this.#game.delete(listener);
+        };
+      },
+      onDirect: (listener) => {
+        this.#direct.add(listener);
+        return () => {
+          this.#direct.delete(listener);
         };
       },
     };
@@ -228,6 +238,9 @@ export class RemoteChat {
         break;
       case 'game':
         for (const listener of this.#game) listener(message.event);
+        break;
+      case 'direct':
+        for (const listener of this.#direct) listener(message.snapshot);
         break;
       default:
         break;

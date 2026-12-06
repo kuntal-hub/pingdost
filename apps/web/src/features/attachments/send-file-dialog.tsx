@@ -1,7 +1,9 @@
-// Sending a file from the web (REQ §10.1, ADR 0021): a preview, a caption, and for photos the
-// choice between compressed (Standard or HD, the default) and the original. Videos go as
-// they are: the browser cannot compress them, so one over the limit is refused with the
-// reason. The preview is a local object URL of the picked file, dropped when the dialog closes.
+// Sending a file from the web (REQ §10.1, ADR 0021, 0056): a preview, a caption, and for photos
+// the choice between compressed (Standard or HD, the default) and the original. Videos go as
+// they are: the browser cannot compress them. Files of 100 MB and up have no size limit: they go
+// straight from this browser to the other devices (Phase 51), so the tab must stay open until
+// they're downloaded. The preview is a local object URL of the picked file, dropped when the
+// dialog closes.
 import { useEffect, useState } from 'react';
 
 import { useChatClient } from '@/chat/store';
@@ -9,15 +11,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog } from '@/components/ui/menu';
 import { CAPTION_MAX, formatSize, IMAGE_PRESETS, type ImageQuality } from '@pingdost/attachments';
-import { DEFAULT_LIMITS } from '@pingdost/config/public';
+import { DIRECT_ONLY_BYTES } from '@pingdost/file-transfer';
 
 export function SendFileDialog({
   file,
+  handle,
   conversationId,
   replyTo,
   onClose,
 }: {
   file: File | undefined;
+  /** Chrome/Edge: the picked file's handle (a big file stays shareable after a reload). */
+  handle?: FileSystemFileHandle | undefined;
   conversationId: string;
   replyTo: string | undefined;
   onClose: (sent: boolean) => void;
@@ -31,7 +36,7 @@ export function SendFileDialog({
   const [preview, setPreview] = useState<string>();
   const image = file?.type.startsWith('image/') ?? false;
   const video = file?.type.startsWith('video/') ?? false;
-  const tooLarge = (file?.size ?? 0) > DEFAULT_LIMITS.attachmentMaxBytes;
+  const big = (file?.size ?? 0) >= DIRECT_ONLY_BYTES;
 
   useEffect(() => {
     setCaption('');
@@ -56,6 +61,7 @@ export function SendFileDialog({
         original,
         quality,
         ...(replyTo ? { replyTo } : {}),
+        ...(handle ? { handle } : {}),
       });
       onClose(true);
     } catch (e) {
@@ -110,15 +116,7 @@ export function SendFileDialog({
       )}
       {video && (
         <p className="text-sm text-muted">
-          {tooLarge
-            ? `This video is over the ${formatSize(DEFAULT_LIMITS.attachmentMaxBytes)} limit. Videos can't be compressed in the browser: send it from your phone, which can.`
-            : 'Videos are sent as they are: the browser does not compress them.'}
-        </p>
-      )}
-      {!image && !video && tooLarge && (
-        <p className="text-sm text-danger">
-          This file is over the {formatSize(DEFAULT_LIMITS.attachmentMaxBytes)} limit and can&apos;t
-          be sent.
+          Videos are sent as they are: the browser does not compress them.
         </p>
       )}
       <Input
@@ -129,8 +127,9 @@ export function SendFileDialog({
         onChange={(event) => setCaption(event.target.value)}
       />
       <p className="text-sm text-muted">
-        Encrypted on this computer before it leaves. The server keeps the encrypted file only until
-        your contact&apos;s devices have it.
+        {big
+          ? `Encrypted on this computer and sent straight to your contact's devices: nothing is stored on the server. Keep this tab open until they've downloaded it.${handle ? '' : ' If the tab closes, sharing stops.'}`
+          : "Encrypted on this computer before it leaves. If everyone is online it goes straight to their devices; otherwise the server keeps the encrypted file only until your contact's devices have it."}
       </p>
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -141,8 +140,8 @@ export function SendFileDialog({
         <Button variant="secondary" disabled={busy} onClick={() => onClose(false)}>
           Cancel
         </Button>
-        <Button disabled={busy || !client || (tooLarge && !image)} onClick={() => void send()}>
-          {busy ? 'Preparing…' : 'Send'}
+        <Button disabled={busy || !client} onClick={() => void send()}>
+          {busy ? (big ? 'Preparing… (big files take a moment)' : 'Preparing…') : 'Send'}
         </Button>
       </div>
     </Dialog>

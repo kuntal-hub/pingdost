@@ -14,3 +14,33 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 strip = "debuginfo"
+
+# The bulk crypto runs at full speed (Phase 51): at "z", SHA-256 and XChaCha20-Poly1305 managed
+# about 10-18 MB/s in Chrome's WASM, slower than a home network. Only these crates; the rest stays
+# small.
+[profile.release.package.sha2]
+opt-level = 3
+[profile.release.package.chacha20]
+opt-level = 3
+[profile.release.package.chacha20poly1305]
+opt-level = 3
+[profile.release.package.poly1305]
+opt-level = 3
+[profile.release.package.universal-hash]
+opt-level = 3
+[profile.release.package.cipher]
+opt-level = 3
+[profile.release.package.aead]
+opt-level = 3
+[profile.release.package.aead-stream]
+opt-level = 3
+[profile.release.package.block-buffer]
+opt-level = 3
+[profile.release.package.digest]
+opt-level = 3
+[profile.release.package.blake2]
+opt-level = 3
+[profile.release.package.argon2]
+opt-level = 3
+[profile.release.package.pingdost-crypto]
+opt-level = 3
