@@ -17,6 +17,41 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-06 — Phase 52: Nearby sharing over Wi-Fi Direct — 🔄 partial (code and tests done; device checks open)
+**Done:**
+- Native module `apps/mobile/modules/wifi-direct` (Kotlin, `WifiP2pManager`, no library): the group owner with a random `DIRECT-PD-` name, passphrase and TCP server; join via `connect` and `requestConnectionInfo` polling; sockets; error codes; permissions (`NEARBY_WIFI_DEVICES` 13+, location 10–12; the BLE module's location entry now stops at 32 as well).
+- Offer over BLE: `NearbyPeerTransport` carries EPHEMERAL packets, and `TransportRouter.sendEphemeral` falls back to nearby, so the NEARBY_OFFER goes inside Olm through the existing `sendFileSignal`.
+- `@pingdost/file-transfer`: `NearbyShareHost` (token-bound sockets, 3 at once, BUSY), `socketPipe`, `pullNearby`, `readHello`/`sendHello`, `frameSocketPair()`. `planSend({ wifi, preferNearby })` and `offerSendNearby`.
+- Phone: `src/nearby/wifi-share.ts` (`WifiShare`: one group, idle close; `WifiJoins`; `pullOverWifi`), `wifi-direct.ts`, `wifi-frames.ts`, `wifi-hooks.ts`. The direct runtime serves over Wi-Fi Direct and pulls there first. It falls back to WebRTC when the Internet is up, and an offer that arrives during a pull switches it over.
+- Engine: `cachedRecipientPhones(conversationId)`, which uses no network.
+- UI: **Send nearby (faster, no data)** on the send screen; the "No Internet: it goes over Wi-Fi Direct" line; a nearby strip in the attach sheet; "Nearby · Wi-Fi Direct" on bubbles and Transfers, and "Nearby · Bluetooth" on mesh lines (chat-core `NEARBY_ROUTE_LABELS`, `CANT_SEND_NEARBY`).
+**Remaining:**
+- [ ] A dev build with the phones attached (new native module: `pnpm --filter @pingdost/mobile android`, local Gradle; ask before any EAS build).
+- [ ] Device checks (two phones, airplane mode with Wi-Fi on, Nearby messaging on, contacts linked):
+  - a 1 GB file A → B;
+  - A → B and C at once (if there is a third phone);
+  - a cut (Wi-Fi off and on at the receiver) and Retry resume;
+  - Wi-Fi off at the sender → mesh within its limit, else "Can't send this nearby";
+  - with the Internet, Send nearby in a group.
+  - Record join time and speed in ADR 0056 Evidence. If the speed is clearly below what Wi-Fi Direct can do, consider a native file pump (§11).
+- [ ] Device question: does each phone keep its normal Wi-Fi while in a P2P group?
+**Deviations / decisions:** ADR 0056 §11:
+- JS frames batched per bridge call, with no native pump yet;
+- 10-minute tokens;
+- the offer goes through the router (Internet first, else BLE);
+- with no Internet, the offer's `allowed` is the phones in range;
+- Send nearby fails with "Can't send this nearby" rather than using data.
+**Verification results:**
+- `:wifi-direct:testDebugUnitTest` passed 10 JVM tests, and `:wifi-direct:compileDebugKotlin` builds.
+- `pnpm turbo run typecheck lint` passes for mobile, file-transfer, chat-core, message-engine and web.
+- `pnpm turbo run test` passes for mobile, file-transfer, chat-core, message-engine, transport and web. The new tests are file-transfer `nearby.test.ts` and `plan.test.ts` (Wi-Fi Direct cases), transport nearby/router ephemeral, engine `cachedRecipientPhones`, mobile `wifi-share.test.ts` and `wifi-frames.test.ts`, and chat-core labels.
+- No device runs yet (they need two phones).
+**Known issues / tech debt:**
+- Depends on Phase 50 (🔄); the user chose to go ahead.
+- A phone that is itself a group owner can't join another phone's group: its pulls fall back (BUSY).
+- Removed three empty stray files at the repo root (`nearby.ts`, `nearby.test.ts`, `router.test.ts`), left by an earlier shell command with the wrong working directory.
+**Next:** with the phone(s) attached: a dev build, then the device checks of 50, 51 and 52 (in that order). `build:android` first, so phones get the faster crypto (Phase 51).
+
 ## 2026-12-06 — Phase 51: Direct files C: web — 🔄 partial (code and browser check done; sim-peer UI run and device checks open)
 **Done:**
 - Browser direct files (ADR 0056 §10): `apps/web/src/direct/*` (`WebDirect` in the leader tab over the bus, OPFS segment store, cache/segment sinks, Save, sealed offers, stored file handles with Allow access, browser data channels). Transfers send through the shared `planSend` (moved to `@pingdost/file-transfer`).

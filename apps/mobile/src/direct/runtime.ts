@@ -8,7 +8,9 @@
 // - runs the `dataSync` foreground service while anything moves, and keeps the socket open in the
 //   background meanwhile (`directInProgress`);
 // - asks offline senders again every minute while the app is open (their phone gets a `file`
-//   push at most every 10 minutes).
+//   push at most every 10 minutes);
+// - nearby (Phase 52): serves pulls over this phone's Wi-Fi Direct group, and pulls a file over
+//   Wi-Fi Direct first when its sender sent a NEARBY_OFFER (`nearby/wifi-direct.ts`).
 import { File, Paths } from 'expo-file-system';
 import * as Network from 'expo-network';
 import { AppState } from 'react-native';
@@ -19,6 +21,15 @@ import { readRange, removeFile, vaultFile } from '@/attachments/files';
 import type { AttachmentRow } from '@/attachments/repo';
 import { setProgress, touched, useTransferStore } from '@/attachments/transfers';
 import { useCallPrefs } from '@/calls/prefs';
+import {
+  dropWifiOffer,
+  pullWifi,
+  shareOverWifi,
+  startWifiDirect,
+  stopWifiShare,
+  wifiOfferFor,
+  wifiUploads,
+} from '@/nearby/wifi-direct';
 import { ciphertextSizeFor } from '@pingdost/attachments';
 import { directFailureOf, formatSpeed, type DirectFailure } from '@pingdost/chat-core';
 import {
@@ -26,8 +37,11 @@ import {
   DirectTransfers,
   plaintextSource,
   TransferError,
+  type FileSource,
   type IceServer,
+  type NearbyServeEvent,
   type OfferStore,
+  type Recipient,
   type TransferProgress,
 } from '@pingdost/file-transfer';
 import type { AttachmentInfo, MessageRecord } from '@pingdost/message-engine';
@@ -45,7 +59,8 @@ export interface DownProgress {
   bytes: number;
   total: number;
   bytesPerSecond: number;
-  route: 'direct' | 'relay' | undefined;
+  /** `wifi_direct`: pulled over the sender's Wi-Fi Direct group (Phase 52). */
+  route: 'direct' | 'relay' | 'wifi_direct' | undefined;
 }
 
 /** A pull this phone serves, while it runs. */
@@ -59,7 +74,7 @@ export interface UpProgress {
   bytes: number;
   total: number;
   bytesPerSecond: number;
-  route: 'direct' | 'relay' | undefined;
+  route: 'direct' | 'relay' | 'wifi_direct' | undefined;
 }
 
 interface DirectStore {
@@ -105,7 +120,7 @@ const downloads = new Map<string, Running>();
 
 /** Something moves right now (the socket and the foreground service stay up). */
 export function directInProgress(): boolean {
-  return downloads.size > 0 || (current?.transfers.activeUploads ?? 0) > 0;
+  return downloads.size > 0 || (current?.transfers.activeUploads ?? 0) > 0 || wifiUploads() > 0;
 }
 
 export function directOffers(): OfferRepo | undefined {
@@ -134,32 +149,39 @@ async function readOriginal(uri: string, offset: number, length: number): Promis
   }
 }
 
+/** What a pull of this offered file reads: the vault copy, or the original re-encrypted. */
+async function sourceFor(
+  offers: OfferRepo,
+  context: AttachmentContext,
+  attachmentId: string,
+): Promise<FileSource> {
+  const stored = await offers.get(attachmentId);
+  if (!stored) throw new TransferError('refused', 'not_found');
+  if (stored.source === 'vault') {
+    const file = vaultFile(stored.attachmentId);
+    if (!file.exists) throw new TransferError('refused', 'file_changed');
+    return ciphertextSource({
+      ciphertextSize: ciphertextSizeFor(stored.plaintextSize),
+      chunkHashes: stored.chunkHashes,
+      read: (offset, length) => readRange(file, offset, offset + length),
+    });
+  }
+  const info = infoFor(await context.engine.getMessage(stored.messageId), stored.attachmentId);
+  if (!info || !stored.sourceUri) throw new TransferError('refused', 'file_changed');
+  const uri = stored.sourceUri;
+  return plaintextSource(context.provider, {
+    key: fromBase64(info.key),
+    noncePrefix: fromBase64(info.noncePrefix),
+    plaintextSize: stored.plaintextSize,
+    chunkHashes: stored.chunkHashes,
+    read: (offset, length) => readOriginal(uri, offset, length),
+  });
+}
+
 function offerStore(offers: OfferRepo, context: AttachmentContext): OfferStore {
   return {
     get: (attachmentId) => offers.get(attachmentId),
-    async source(offer) {
-      const stored = await offers.get(offer.attachmentId);
-      if (!stored) throw new TransferError('refused', 'not_found');
-      if (stored.source === 'vault') {
-        const file = vaultFile(stored.attachmentId);
-        if (!file.exists) throw new TransferError('refused', 'file_changed');
-        return ciphertextSource({
-          ciphertextSize: ciphertextSizeFor(stored.plaintextSize),
-          chunkHashes: stored.chunkHashes,
-          read: (offset, length) => readRange(file, offset, offset + length),
-        });
-      }
-      const info = infoFor(await context.engine.getMessage(stored.messageId), stored.attachmentId);
-      if (!info || !stored.sourceUri) throw new TransferError('refused', 'file_changed');
-      const uri = stored.sourceUri;
-      return plaintextSource(context.provider, {
-        key: fromBase64(info.key),
-        noncePrefix: fromBase64(info.noncePrefix),
-        plaintextSize: stored.plaintextSize,
-        chunkHashes: stored.chunkHashes,
-        read: (offset, length) => readOriginal(uri, offset, length),
-      });
-    },
+    source: (offer) => sourceFor(offers, context, offer.attachmentId),
     async markDone(attachmentId, deviceId) {
       const offer = await offers.markDone(attachmentId, deviceId);
       bumpOffers(offer?.messageId);
@@ -267,6 +289,170 @@ function onProgress(p: TransferProgress): void {
   syncService();
 }
 
+// Wi-Fi Direct (Phase 52)
+
+/** Each Wi-Fi Direct share's message and receivers, for the Transfers screen. */
+const wifiShares = new Map<string, { messageId: string; users: Map<string, string> }>();
+const wifiRates = new Map<string, { at: number; bytes: number; rate: number }>();
+
+/** Bytes per second, smoothed, for a transfer reported by bytes so far. */
+function rateOf(id: string, bytes: number): number {
+  const now = Date.now();
+  const last = wifiRates.get(id);
+  if (!last || bytes < last.bytes) {
+    wifiRates.set(id, { at: now, bytes, rate: 0 });
+    return 0;
+  }
+  const elapsed = now - last.at;
+  if (elapsed < 500) return last.rate;
+  const instant = ((bytes - last.bytes) * 1_000) / elapsed;
+  const rate = last.rate > 0 ? last.rate * 0.6 + instant * 0.4 : instant;
+  wifiRates.set(id, { at: now, bytes, rate });
+  return rate;
+}
+
+function onWifiEvent(event: NearbyServeEvent): void {
+  const id = `wifi:${event.attachmentId}:${event.deviceId}`;
+  const share = wifiShares.get(event.attachmentId);
+  const finished = event.state !== 'transferring';
+  const rate = finished ? 0 : rateOf(id, event.sentBytes);
+  if (finished) wifiRates.delete(id);
+  useDirectStore.setState((state) => {
+    const up = { ...state.up };
+    if (finished) delete up[id];
+    else {
+      up[id] = {
+        id,
+        attachmentId: event.attachmentId,
+        messageId: share?.messageId ?? '',
+        peerUserId: share?.users.get(event.deviceId) ?? '',
+        peerDeviceId: event.deviceId,
+        state: 'transferring',
+        bytes: event.sentBytes,
+        total: event.total,
+        bytesPerSecond: rate,
+        route: 'wifi_direct',
+      };
+    }
+    const changed = event.state === 'failed' && event.error?.reason === 'file_changed';
+    return changed
+      ? { up, fileChanged: { ...state.fileChanged, [event.attachmentId]: true as const } }
+      : { up };
+  });
+  if (event.state === 'done') {
+    void current?.offers
+      .markDone(event.attachmentId, event.deviceId)
+      .then((offer) => bumpOffers(offer?.messageId))
+      .catch(() => undefined);
+  } else if (finished && share) {
+    touched(share.messageId);
+  }
+  syncService();
+}
+
+/**
+ * Sends Wi-Fi Direct offers for a direct file this phone just sent (its offer is stored): the
+ * phones in range join this phone's group and pull there. Returns the phones the offer reached.
+ */
+export async function shareNearby(input: {
+  attachmentId: string;
+  messageId: string;
+  conversationId: string;
+  to: Recipient[];
+}): Promise<Recipient[]> {
+  wifiShares.set(input.attachmentId, {
+    messageId: input.messageId,
+    users: new Map(input.to.map((r) => [r.deviceId, r.userId])),
+  });
+  return shareOverWifi(input);
+}
+
+/** A NEARBY_OFFER came: a waiting or failed download starts, a running one switches over. */
+async function wifiOffered(attachmentId: string): Promise<void> {
+  const context = maybeAttachmentContext();
+  const row = await context?.repo.get(attachmentId);
+  if (!context || !row || row.via !== 'direct' || row.direction !== 'down') return;
+  if (row.state === 'failed') {
+    await update(row, { state: 'transferring', error: null });
+  } else if (row.state === 'transferring' && downloads.has(attachmentId)) {
+    // Resumes over Wi-Fi Direct from the chunks already stored.
+    await stopDirect(attachmentId);
+  } else if (row.state !== 'transferring') {
+    // Not asked for yet (or paused): the offer waits for the tap.
+    return;
+  }
+  void kickDirect();
+}
+
+type WifiOutcome = 'done' | 'stopped' | DirectFailure;
+
+/** One download over a received NEARBY_OFFER, resuming from what the vault holds. */
+async function pullFromWifi(
+  runtime: DirectRuntime,
+  row: AttachmentRow,
+  info: AttachmentInfo,
+  sink: VaultSink,
+  job: Running,
+): Promise<WifiOutcome | undefined> {
+  const offer = info.sourceDeviceId
+    ? wifiOfferFor(row.attachmentId, info.sourceDeviceId)
+    : undefined;
+  if (!offer) return undefined;
+  const abort = new AbortController();
+  job.cancel = () => abort.abort();
+  const id = row.attachmentId;
+  const show = (state: DownProgress['state'], bytes: number) =>
+    useDirectStore.setState((s) => ({
+      down: {
+        ...s.down,
+        [id]: {
+          state,
+          bytes,
+          total: info.ciphertextSize,
+          bytesPerSecond: state === 'transferring' ? rateOf(`wifi-down:${id}`, bytes) : 0,
+          route: 'wifi_direct',
+        },
+      },
+    }));
+  show('connecting', useTransferStore.getState().progress[id] ?? row.transferred);
+  try {
+    await pullWifi(offer, {
+      attachmentId: info.attachmentId,
+      chunkCount: info.chunkCount,
+      ciphertextSize: info.ciphertextSize,
+      chunkHashListSha256: fromBase64(info.chunkHashListSha256),
+      sink,
+      sha256: (data) => runtime.context.provider.sha256(data),
+      signal: abort.signal,
+      onProgress: (bytes) => {
+        setProgress(id, bytes);
+        show('transferring', bytes);
+      },
+    });
+    dropWifiOffer(id);
+    return 'done';
+  } catch (error) {
+    if (job.stopped || abort.signal.aborted) return 'stopped';
+    const failure = directFailureOf(error instanceof TransferError ? error : undefined);
+    // A cut keeps the offer (its token is spent only once the file is whole): Retry resumes
+    // over Wi-Fi Direct. Anything else (refused, no group, no permission) does not try again.
+    if (failure !== 'lost') dropWifiOffer(id);
+    return failure === 'error' ? 'no_route' : failure;
+  } finally {
+    wifiRates.delete(`wifi-down:${id}`);
+    useDirectStore.setState((s) => {
+      const down = { ...s.down };
+      delete down[id];
+      return { down };
+    });
+  }
+}
+
+async function internetReachable(): Promise<boolean> {
+  const state = await Network.getNetworkStateAsync().catch(() => undefined);
+  return state?.isConnected === true && state.isInternetReachable !== false;
+}
+
 // Downloads
 
 async function update(row: AttachmentRow, change: Partial<AttachmentRow>): Promise<void> {
@@ -306,6 +492,24 @@ async function runDownload(
   }
   if (job.stopped) return;
   const sink = new VaultSink(file, info.ciphertextSize, info.chunkCount);
+  // Over the sender's Wi-Fi Direct group first, when it offered one (Phase 52).
+  const wifi = await pullFromWifi(runtime, row, info, sink, job);
+  if (wifi === 'done') {
+    sink.close();
+    await update(row, { state: 'done', transferred: info.ciphertextSize, error: null });
+    setProgress(row.attachmentId, undefined);
+    return;
+  }
+  if (wifi === 'stopped' || job.stopped) {
+    sink.close();
+    return;
+  }
+  if (wifi !== undefined && (wifi === 'lost' || !(await internetReachable()))) {
+    // No Internet to fall back on (or a cut that Retry resumes over Wi-Fi Direct).
+    sink.close();
+    await fail(row, wifi);
+    return;
+  }
   const handle = runtime.transfers.download({
     peerUserId: message.senderUserId,
     messageId: message.messageId,
@@ -429,6 +633,8 @@ function isKept(uri: string | null): uri is string {
 
 function releaseOffer(runtime: DirectRuntime, offer: StoredOffer): void {
   runtime.transfers.stopServing(offer.attachmentId);
+  stopWifiShare(offer.attachmentId);
+  wifiShares.delete(offer.attachmentId);
   if (offer.source !== 'original' || !offer.sourceUri) return;
   PingdostFiles?.closeReader(offer.sourceUri);
   if (isKept(offer.sourceUri)) removeFile(offer.sourceUri);
@@ -492,6 +698,12 @@ export function startDirect(input: StartDirectInput): () => void {
     .load()
     .catch(() => undefined);
   const offProgress = transfers.onProgress(onProgress);
+  const stopWifi = startWifiDirect({
+    context,
+    source: (attachmentId) => sourceFor(offers, context, attachmentId),
+    onEvent: onWifiEvent,
+    onOffer: (attachmentId) => void wifiOffered(attachmentId).catch(() => undefined),
+  });
   void collectOffers().catch(() => undefined);
   void kickDirect();
 
@@ -520,6 +732,9 @@ export function startDirect(input: StartDirectInput): () => void {
     appState.remove();
     timeout?.remove();
     offProgress();
+    stopWifi();
+    wifiShares.clear();
+    wifiRates.clear();
     for (const job of downloads.values()) {
       job.stopped = true;
       job.cancel();

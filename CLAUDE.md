@@ -165,6 +165,12 @@ Summarize ROADMAP and the top PROGRESS entry in a few lines.
     - `offers.ts`, `handles.ts` (picked-file handles, own IndexedDB), `platform.ts`.
     - UI: `features/attachments/direct-line.tsx` and `transfers-page.tsx` (`/transfers`).
     - A real-Chrome check without accounts: on the dev page's console, `await (await import('/src/direct/dev-check.ts')).checkDirectInBrowser({ mb: 200, cutAt: 0.4 })` (two runtimes in one tab; in-tab loopback caps it near 1 MB/s, so it checks correctness, not speed). Run it ≥ 10 s after load.
+  - Wi-Fi Direct (Phase 52, ADR 0056 §11):
+    - Native module `modules/wifi-direct` (Kotlin `WifiP2pManager`; group owner + TCP server, join + socket, length-prefixed frames batched per bridge call). JVM tests: `.\gradlew.bat :wifi-direct:testDebugUnitTest` in `apps/mobile/android`; compile: `:wifi-direct:compileDebugKotlin`.
+    - Shared: `NearbyShareHost` / `socketPipe` / `pullNearby` in `@pingdost/file-transfer` (`nearby.test.ts`, with `frameSocketPair()` from `testing`). Phone: `src/nearby/wifi-share.ts` (`WifiShare`, `WifiJoins`, `pullOverWifi`; tested over a fake radio), `wifi-direct.ts` (native binding, `wifiRecipients`, offers), `wifi-frames.ts` (shared vector with `FrameCodecTest`).
+    - The NEARBY_OFFER goes through `engine.sendFileSignal`. `TransportRouter.sendEphemeral` falls back to a nearby transport that `reaches` the device, and `NearbyPeerTransport` carries EPHEMERAL packets.
+    - `planSend({ wifi, preferNearby })`: Wi-Fi Direct first with no Internet; **Send nearby** with the Internet. The direct runtime pulls over Wi-Fi Direct first while an offer waits.
+    - Needs two real phones (no Wi-Fi Direct in the emulator) and a new dev build.
   - WASM crypto: `createBindingsProvider` retries a call once on uniffi's "Failed to convert arg" (an `@ubjs/wasm` 0.31.0-6 bug when memory grows mid-call, ADR 0056 §10). The release profile builds the hash/cipher crates at `opt-level = 3` (`Cargo.toml`).
 - **Calls** (`packages/call-engine`, server `modules/calls`, web `src/features/calls`; ADR 0028):
   - `pnpm --filter @pingdost/call-engine test`: the state machine and `CallManager` scenarios over `@pingdost/call-engine/testing` (fake signaling hub, fake WebRTC network).

@@ -6,7 +6,7 @@ import { File } from 'expo-file-system';
 
 import { PingdostFiles } from '@/direct/native';
 import { planSend, refusalText } from '@/direct/route';
-import { directOffers } from '@/direct/runtime';
+import { directOffers, shareNearby } from '@/direct/runtime';
 import {
   isContentUri,
   joinHashes,
@@ -19,6 +19,7 @@ import {
 import { useChatStore } from '@/engine/runtime';
 import { meshRecipients, sendMeshRows } from '@/nearby/files';
 import { useNearby } from '@/nearby/service';
+import { prepareWifi, wifiRecipients } from '@/nearby/wifi-direct';
 import {
   asRecordedAudio,
   buildManifest,
@@ -35,6 +36,7 @@ import {
   type MediaDetails,
   type SniffedType,
 } from '@pingdost/attachments';
+import { CANT_SEND_NEARBY } from '@pingdost/chat-core';
 import { DEFAULT_LIMITS } from '@pingdost/config/public';
 import { DIRECT_OFFER_TTL_MS, DIRECT_ONLY_BYTES } from '@pingdost/file-transfer';
 import type { MessageRecord } from '@pingdost/message-engine';
@@ -146,6 +148,11 @@ export interface SendChoice {
   replyTo?: string;
   /** Forwarded from someone else's message (Phase 39, ADR 0043). */
   forwarded?: boolean;
+  /**
+   * **Send nearby (faster, no data)** (Phase 52): the phones in Bluetooth range get it over
+   * Wi-Fi Direct even with the Internet up. With no Internet that happens anyway.
+   */
+  nearby?: boolean;
 }
 
 export type SendStage =
@@ -235,15 +242,30 @@ export function sendDraft(
         meshDevices === null
           ? await engine.directRecipients(conversationId).catch(() => null)
           : null;
+      // Wi-Fi Direct (Phase 52): the recipients' phones in Bluetooth range.
+      const wifi = await wifiRecipients(conversationId).catch(() => []);
       const presence = useChatStore.getState().presence;
-      const plan = planSend({
-        size,
-        mesh: meshDevices !== null,
-        recipients,
-        selfUserId: userId,
-        online: (id) => presence[id] === true,
-      });
+      const planWith = (inRange: typeof wifi) =>
+        planSend({
+          size,
+          mesh: meshDevices !== null,
+          recipients,
+          selfUserId: userId,
+          online: (id) => presence[id] === true,
+          wifi: inRange,
+          ...(choice.nearby ? { preferNearby: true } : {}),
+        });
+      let plan = planWith(wifi);
+      if (plan.route === 'direct' && plan.wifi.length > 0 && !(await prepareWifi())) {
+        // No group (Wi-Fi off, busy, no permission): Bluetooth within its limit, else not nearby.
+        if (choice.nearby) throw new SendError(CANT_SEND_NEARBY);
+        plan = planWith([]);
+      }
+      if (choice.nearby && (plan.route !== 'direct' || plan.wifi.length === 0)) {
+        throw new SendError(CANT_SEND_NEARBY);
+      }
       if (plan.route === 'refused') throw new SendError(refusalText(plan.reason));
+      const wifiTo = plan.route === 'direct' ? plan.wifi : [];
       if (plan.route !== 'direct' && canSend({ size, category: 'document' }).result !== 'ok') {
         throw new SendError(
           `Even compressed, this is ${formatSize(size)}, over the ${formatSize(DEFAULT_LIMITS.attachmentMaxBytes)} limit. It can't be sent.`,
@@ -272,7 +294,7 @@ export function sendDraft(
       const thumb = preview ? await encryptToVault(provider, preview.file) : undefined;
       if (thumb) vault.push(thumb);
       let main: { attachmentId: string; encrypted: EncryptedAttachment; inVault: boolean };
-      if (direct && plan.original) {
+      if (plan.route === 'direct' && plan.original) {
         // 100 MB and up: no copy. One pass commits the chunk hashes; pulls re-encrypt each chunk
         // from the original with the same key.
         onStage({ stage: 'preparing', percent: 0 });
@@ -360,7 +382,9 @@ export function sendDraft(
         ...(thumb ? [row(thumb, 'thumbnail', true)] : []),
       ];
       await repo.insert(rows);
-      if (direct && offers && recipients) {
+      // With no Internet only the phones in range are known to be allowed.
+      const allowed = recipients ?? (wifiTo.length > 0 ? wifiTo : null);
+      if (direct && offers && allowed) {
         const expiresAt = Math.min(now + DIRECT_OFFER_TTL_MS, message.expiresAt ?? Infinity);
         const offer = (
           entry: { attachmentId: string; encrypted: EncryptedAttachment },
@@ -373,7 +397,7 @@ export function sendDraft(
           source: original ? ('original' as const) : ('vault' as const),
           sourceUri: original ? source : null,
           chunkHashes: joinHashes(entry.encrypted.chunkHashes),
-          allowed: recipients,
+          allowed,
           doneDeviceIds: [],
           expiresAt,
           stopped: false,
@@ -381,6 +405,21 @@ export function sendDraft(
         });
         await offers.insert(offer(main, !main.inVault));
         if (thumb) await offers.insert(offer(thumb, false));
+        if (wifiTo.length > 0) {
+          // The phones in range pull over this phone's Wi-Fi Direct group; the offer goes to them
+          // inside E2EE (over Bluetooth with no Internet). Thumbnail first: it is small.
+          const share = (attachmentId: string) =>
+            shareNearby({
+              attachmentId,
+              messageId: message.messageId,
+              conversationId,
+              to: wifiTo,
+            }).catch(() => []);
+          void (async () => {
+            if (thumb) await share(thumb.attachmentId);
+            await share(main.attachmentId);
+          })();
+        }
       }
       if (mesh) await sendMeshRows(rows);
       vault.length = 0; // kept: the rows point at them now

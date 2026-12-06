@@ -1,7 +1,12 @@
 // What an attachment bubble says and offers, from its transfer rows (ADR 0018). Pure, so the
 // wording and the offered actions are unit-tested.
 import { formatSize, meshTimeEstimate } from '@pingdost/attachments';
-import { directDownStatus, directUpStatus, type DirectFailure } from '@pingdost/chat-core';
+import {
+  directDownStatus,
+  directUpStatus,
+  NEARBY_ROUTE_LABELS,
+  type DirectFailure,
+} from '@pingdost/chat-core';
 
 import type { AttachmentRow } from './repo';
 import { transferErrorText } from './rules';
@@ -25,9 +30,17 @@ export interface DirectLive {
     state: 'connecting' | 'transferring' | 'waiting';
     bytes: number;
     bytesPerSecond: number;
+    /** Over the sender's Wi-Fi Direct group (Phase 52). */
+    route?: 'wifi_direct';
   };
   /** Pulls of this file running now, summed. */
-  up?: { count: number; bytes: number; total: number; bytesPerSecond: number };
+  up?: {
+    count: number;
+    bytes: number;
+    total: number;
+    bytesPerSecond: number;
+    route?: 'wifi_direct';
+  };
   /** This phone's offer, when it sent the file. */
   offer?: { allowed: number; done: number; stopped: boolean; expiresAt: number };
   fileChanged?: boolean;
@@ -68,6 +81,7 @@ function directStatus(
     total: row.ciphertextSize,
     bytesPerSecond: live.down?.bytesPerSecond ?? 0,
     size: plaintextSize,
+    route: live.down?.route,
   });
   const done = row.state === 'done';
   return {
@@ -134,7 +148,7 @@ function meshStatus(
           count === 0
             ? `Waiting for a nearby route · ${estimate} over Bluetooth`
             : done > 0
-              ? `Over Bluetooth: ${done} / ${count} chunks received by the recipient`
+              ? `${NEARBY_ROUTE_LABELS.bluetooth} · ${done} / ${count} chunks received by the recipient`
               : mesh?.relays
                 ? `Forwarded by ${mesh.relays} ${mesh.relays === 1 ? 'device' : 'devices'} — not yet delivered`
                 : `Waiting for a nearby route · ${estimate} over Bluetooth`;
@@ -142,7 +156,7 @@ function meshStatus(
         text =
           count === 0
             ? `Coming over Bluetooth · ${formatSize(plaintextSize)} · ${estimate}`
-            : `Over Bluetooth: ${done} / ${count} chunks received`;
+            : `${NEARBY_ROUTE_LABELS.bluetooth} · ${done} / ${count} chunks received`;
       }
       return { available: up, progress, text, actions: ['pause', 'cancel'] };
     }

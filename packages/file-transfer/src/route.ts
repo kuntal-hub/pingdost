@@ -51,9 +51,11 @@ export type SendPlan =
   | { route: 'staged' }
   /**
    * `original`: served from the picked file itself (100 MB and up; no copy). Otherwise from the
-   * app's own ciphertext copy (the phone's vault, the browser's cache).
+   * app's own ciphertext copy (the phone's vault, the browser's cache). `wifi`: the phones in
+   * Bluetooth range that get a Wi-Fi Direct offer (ADR 0056 §8); the others pull over the
+   * Internet.
    */
-  | { route: 'direct'; original: boolean }
+  | { route: 'direct'; original: boolean; wifi: Recipient[] }
   | { route: 'refused'; reason: RefusedReason };
 
 export type RefusedReason = 'too_many_devices' | 'too_big' | 'offline';
@@ -72,20 +74,48 @@ export function planSend(input: {
   selfUserId: string;
   /** Whether a user is online now (presence, where they share it). */
   online: (userId: string) => boolean;
+  /**
+   * Phones only: the recipients' phones in Bluetooth range, when this phone can host a Wi-Fi
+   * Direct group (ADR 0056 §8). With no Internet they get the file that way; with the Internet
+   * only when the user chose **Send nearby** (`preferNearby`).
+   */
+  wifi?: Recipient[];
+  preferNearby?: boolean;
 }): SendPlan {
   const big = input.size >= DIRECT_ONLY_BYTES;
+  const wifi = input.wifi ?? [];
+  if (input.size > DIRECT_FILE_MAX_BYTES) return { route: 'refused', reason: 'too_big' };
+  // No Internet: Wi-Fi Direct to the phones in range is faster than the Bluetooth mesh.
+  if (!input.recipients && wifi.length > 0) {
+    if (wifi.length > DIRECT_MAX_RECIPIENT_DEVICES) {
+      return { route: 'refused', reason: 'too_many_devices' };
+    }
+    return { route: 'direct', original: big, wifi };
+  }
   if (!big && input.mesh) return { route: 'mesh' };
   // Who may pull it is unknown without the key directory (no Internet).
   if (!input.recipients) return big ? { route: 'refused', reason: 'offline' } : { route: 'staged' };
   const others = input.recipients.filter((r) => r.userId !== input.selfUserId);
   const users = [...new Set(others.map((r) => r.userId))];
+  const nearby = input.preferNearby
+    ? wifi.filter((w) => others.some((r) => r.deviceId === w.deviceId))
+    : [];
   const route = chooseRoute({
     size: input.size,
     recipientDevices: others.length,
-    othersOnline: users.length > 0 && users.every(input.online),
+    // Send nearby: the phones in range pull at once, the others later over the Internet.
+    othersOnline: nearby.length > 0 || (users.length > 0 && users.every(input.online)),
   });
-  if (route.route === 'direct') return { route: 'direct', original: big };
+  if (route.route === 'direct') return { route: 'direct', original: big, wifi: nearby };
   return route;
+}
+
+/**
+ * Whether **Send nearby (faster, no data)** is worth offering next to Send: the Internet is up
+ * (with none, nearby is automatic) and a recipient's phone is in Bluetooth range.
+ */
+export function offerSendNearby(input: { online: boolean; wifi: Recipient[] }): boolean {
+  return input.online && input.wifi.length > 0;
 }
 
 /**

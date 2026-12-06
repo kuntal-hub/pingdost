@@ -10,7 +10,9 @@
   <!-- Android 8–11: the old Bluetooth permissions, and BLE scans need location there. -->
   <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
   <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
-  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+  <!-- Declared up to 32 because Wi-Fi Direct (modules/wifi-direct, Phase 52) needs it on 10-12
+       and the merged manifest takes one declaration. Nearby asks for it only up to 30. -->
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
   <!-- The foreground service that keeps links alive with the screen off. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />

@@ -1,0 +1,25 @@
+// Nearby sharing over Wi-Fi Direct (Phase 52, ADR 0056 §8): the sender's phone forms a group
+// (named, with a passphrase; Android 10+) and listens on a TCP port; receivers join with the
+// name and passphrase they got over Bluetooth inside Olm and connect to the group owner.
+// Android's WifiP2pManager only (no Play Services). Local module: autolinked from
+// apps/mobile/modules.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.pingdost.wifidirect'
+version = '0.1.0'
+
+android {
+  namespace "com.pingdost.wifidirect"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // JVM tests of the group config and the socket framing (EPL-1.0, test only).
+  testImplementation 'junit:junit:4.13.2'
+}

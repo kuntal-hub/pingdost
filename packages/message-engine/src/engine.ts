@@ -339,6 +339,29 @@ export class MessageEngine {
     return out;
   }
 
+  /**
+   * The other phones this chat's messages go to, from the cached key directory only (no network,
+   * so it works with no Internet): the app keeps those in Bluetooth range for Wi-Fi Direct
+   * (ADR 0056 §8). This user's own other phones are included; browsers are not.
+   */
+  async cachedRecipientPhones(
+    conversationId: string,
+  ): Promise<{ userId: string; deviceId: string }[]> {
+    const core = this.#core;
+    const conversation = await core.store.getConversation(conversationId);
+    if (!conversation) throw new MessageActionError('not_found', 'unknown conversation');
+    const audience = await this.#audience(conversation);
+    const out: { userId: string; deviceId: string }[] = [];
+    for (const userId of new Set(audience.recipientUserIds)) {
+      const directory = await core.store.getDirectory(userId);
+      for (const device of directory?.devices ?? []) {
+        if (device.platform === 'web' || device.deviceId === core.self.deviceId) continue;
+        out.push({ userId, deviceId: device.deviceId });
+      }
+    }
+    return out;
+  }
+
   // Games (ADR 0049)
 
   /**

@@ -123,12 +123,21 @@ export class TransportRouter {
     return this.#typing.add(listener);
   }
 
-  /** Over the first online transport that relays ephemeral packets; `OFFLINE` if none. */
+  /**
+   * Over the first online transport that relays ephemeral packets everywhere (the Internet),
+   * else one that reaches the recipient device now (a proved nearby link, Phase 52); `NO_ROUTE`
+   * when some can carry them but none reaches it, `OFFLINE` when none can.
+   */
   sendEphemeral(packet: TransportPacket): Promise<SendResult> {
-    const transport = this.#transports.find(
+    const able = this.#transports.filter(
       (t) => t.status$.value === 'online' && t.sendEphemeral !== undefined,
     );
-    return transport?.sendEphemeral?.(packet) ?? Promise.resolve(OFFLINE);
+    const deviceId = packet.dst.length === UUID_BYTES ? bytesToUuid(packet.dst) : undefined;
+    const transport =
+      able.find((t) => t.reaches === undefined) ??
+      (deviceId === undefined ? undefined : able.find((t) => t.reaches?.(deviceId) === true));
+    if (!transport) return Promise.resolve(able.length > 0 ? NO_ROUTE : OFFLINE);
+    return transport.sendEphemeral?.(packet) ?? Promise.resolve(OFFLINE);
   }
 
   onEphemeral(listener: (packet: TransportPacket) => void): Unsubscribe {

@@ -14,14 +14,23 @@ export function sumUploads(up: Record<string, UpProgress>, attachmentId: string)
   let bytes = 0;
   let total = 0;
   let bytesPerSecond = 0;
+  let wifi = false;
   for (const pull of Object.values(up)) {
     if (pull.attachmentId !== attachmentId) continue;
     count++;
     bytes += pull.bytes;
     total += pull.total;
     bytesPerSecond += pull.bytesPerSecond;
+    if (pull.route === 'wifi_direct') wifi = true;
   }
-  return count > 0 ? { count, bytes, total, bytesPerSecond } : undefined;
+  if (count === 0) return undefined;
+  return {
+    count,
+    bytes,
+    total,
+    bytesPerSecond,
+    ...(wifi ? { route: 'wifi_direct' as const } : {}),
+  };
 }
 
 /** This phone's offer for a file it sent, kept current. */
@@ -55,7 +64,14 @@ export function useDirectLive(row: AttachmentRow | undefined): DirectLive | unde
     const pulls = sumUploads(up, id);
     return {
       ...(down
-        ? { down: { state: down.state, bytes: down.bytes, bytesPerSecond: down.bytesPerSecond } }
+        ? {
+            down: {
+              state: down.state,
+              bytes: down.bytes,
+              bytesPerSecond: down.bytesPerSecond,
+              ...(down.route === 'wifi_direct' ? { route: 'wifi_direct' as const } : {}),
+            },
+          }
         : {}),
       ...(pulls ? { up: pulls } : {}),
       ...(offer

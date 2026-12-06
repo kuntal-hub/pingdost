@@ -202,6 +202,12 @@ describe('direct file signaling', () => {
     expect(recipients.map((r) => r.deviceId).sort()).toEqual(
       [aliceWeb.deviceId, bob.deviceId].sort(),
     );
+    // Wi-Fi Direct candidates come from the cache alone, and never include browsers.
+    server.apiDown = true;
+    expect(await alice.engine.cachedRecipientPhones(conversationId)).toEqual([
+      { userId: bob.userId, deviceId: bob.deviceId },
+    ]);
+    server.apiDown = false;
 
     const secrets = await encrypted(200_000);
     const manifest = buildManifest({

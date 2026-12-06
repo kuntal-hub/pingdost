@@ -87,6 +87,27 @@ describe('directUpStatus', () => {
     ).toBe('Sending 25% · to 2 devices');
   });
 
+  it('names Wi-Fi Direct on both sides while a nearby pull runs (Phase 52)', () => {
+    const active = {
+      count: 1,
+      bytes: 10,
+      total: 40,
+      bytesPerSecond: 0,
+      route: 'wifi_direct' as const,
+    };
+    expect(directUpStatus({ ...base, active }).text).toBe('Nearby · Wi-Fi Direct · Sending 25%');
+    expect(
+      directDownStatus({
+        state: 'transferring',
+        bytes: 50 * MB,
+        total: 100 * MB,
+        bytesPerSecond: 0,
+        size: 100 * MB,
+        route: 'wifi_direct',
+      }).text,
+    ).toBe('Nearby · Wi-Fi Direct · Downloading 50%');
+  });
+
   it('words the browser: keep the tab open, allow access again, the computer', () => {
     const web = { ...base, device: 'browser' as const };
     expect(directUpStatus(web).text).toBe(

@@ -15,6 +15,16 @@ export type {
   TransferProgress,
 } from './manager';
 export {
+  NEARBY_HELLO_TIMEOUT_MS,
+  NEARBY_TOKEN_BYTES,
+  NearbyShareHost,
+  pullNearby,
+  readHello,
+  sendHello,
+  socketPipe,
+} from './nearby';
+export type { FrameSocket, NearbyOffer, NearbyServeEvent, NearbyShareHostOptions } from './nearby';
+export {
   fetchFile,
   FRAME_TIMEOUT_MS,
   PIPE_HIGH_WATER,
@@ -30,6 +40,7 @@ export {
   DIRECT_OFFER_TTL_MS,
   DIRECT_ONLY_BYTES,
   iceServersFor,
+  offerSendNearby,
   planSend,
   relayAllowed,
 } from './route';

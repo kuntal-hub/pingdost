@@ -256,6 +256,51 @@ describe('NearbyPeerTransport delivery', () => {
     expect(received).toHaveLength(1);
   });
 
+  it('carries ephemeral packets (file signals) to a proved peer only (Phase 52)', async () => {
+    const { alice, bob, a, b } = await pair();
+    const got: TransportPacket[] = [];
+    b.transport.onEphemeral((packet) => got.push(packet));
+    const ephemeral = (to: Device) => ({
+      ...envelopePacket(alice, to),
+      kind: PacketKind.EPHEMERAL,
+    });
+    expect(await a.transport.sendEphemeral(ephemeral(bob))).toEqual({
+      ok: true,
+      status: 'stored',
+      via: 'nearby',
+    });
+    // Not in range: never held for the mesh.
+    expect(await a.transport.sendEphemeral(ephemeral(device(7)))).toMatchObject({
+      ok: false,
+      code: 'NO_ROUTE',
+    });
+    // An envelope kind is refused on this path.
+    expect(await a.transport.sendEphemeral(envelopePacket(alice, bob))).toMatchObject({
+      code: 'INVALID',
+    });
+    await settle();
+    expect(got).toHaveLength(1);
+    expect(got[0]?.kind).toBe(PacketKind.EPHEMERAL);
+  });
+
+  it('ignores ephemeral packets from a peer that has not proved a key', async () => {
+    const alice = device(1);
+    const stranger = device(9);
+    const a = side(alice, []);
+    await a.transport.start();
+    const s = new FakeLinks();
+    const [, idS] = link(a.links, s);
+    await settle();
+    const got: TransportPacket[] = [];
+    a.transport.onEphemeral((packet) => got.push(packet));
+    await s.send(
+      connectionOf(idS),
+      encodeTransportPacket({ ...envelopePacket(stranger, alice), kind: PacketKind.EPHEMERAL }),
+    );
+    await settle();
+    expect(got).toHaveLength(0);
+  });
+
   it('times out without an ACK, so the sender retries later', async () => {
     const { alice, bob, a, b } = await pair({ ackTimeoutMs: 50 });
     b.transport.onPacket(() => undefined); // never stored

@@ -199,6 +199,7 @@ export class NearbyPeerTransport implements Transport {
   readonly #summary = new ValueStream<NearbySummary>({ peers: [], unknown: 0, pending: 0 });
   readonly #packets = new Listeners<Parameters<PacketListener>>();
   readonly #reach = new Listeners<[]>();
+  readonly #ephemeral = new Listeners<[TransportPacket]>();
   readonly #links = new Map<number, LinkState>();
   readonly #pending = new Map<string, PendingSend>();
   readonly #unsubscribe: Unsubscribe[];
@@ -365,6 +366,37 @@ export class NearbyPeerTransport implements Transport {
     return acked;
   }
 
+  /**
+   * One EPHEMERAL packet (file signals: the Wi-Fi Direct offer, Phase 52) to a proved link of
+   * its recipient device. Not acknowledged and never held for the mesh: `NO_ROUTE` without a
+   * link. The payload is already Olm-encrypted for that device.
+   */
+  async sendEphemeral(packet: TransportPacket): Promise<SendResult> {
+    if (this.#status.value !== 'online') return OFFLINE;
+    if (packet.kind !== PacketKind.EPHEMERAL || packet.dst.length !== UUID_BYTES) {
+      return { ok: false, code: 'INVALID', retryable: false };
+    }
+    const link = this.#linkFor(bytesToUuid(packet.dst));
+    if (!link) return NO_ROUTE;
+    let bytes: Uint8Array;
+    try {
+      bytes = encodeTransportPacket(packet, this.#codec());
+    } catch {
+      return { ok: false, code: 'INVALID', retryable: false };
+    }
+    try {
+      await this.config.links.send(link.connection, bytes);
+    } catch {
+      return NO_ROUTE;
+    }
+    // Handed to the link; nothing acknowledges an ephemeral packet.
+    return { ok: true, status: 'stored', via: 'nearby' };
+  }
+
+  onEphemeral(listener: (packet: TransportPacket) => void): Unsubscribe {
+    return this.#ephemeral.add(listener);
+  }
+
   // Links
 
   #linkFor(deviceId: string): LinkState | undefined {
@@ -465,6 +497,12 @@ export class NearbyPeerTransport implements Transport {
         break;
       case PacketKind.ACK:
         this.#onAck(link, packet.payload);
+        break;
+      case PacketKind.EPHEMERAL:
+        // Only from a contact's device that proved itself on this link, and only for this one.
+        if (link.status === 'known' && bytesEqual(packet.dst, this.#self)) {
+          this.#ephemeral.emit(packet);
+        }
         break;
       case PacketKind.MESH_ENVELOPE:
       case PacketKind.MESH_CHUNK:

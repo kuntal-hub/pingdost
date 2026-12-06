@@ -57,7 +57,7 @@ Status legend: ⬜ todo · 🔄 in progress · ✅ done · ⏸ deferred
 | 49 | [Direct files A: protocol, transfer engine, sim clients](phases/phase-49-direct-files-core.md) | 14, 25, 37 | ✅ |
 | 50 | [Direct files B: Android (any size, bubbles, Transfers screen)](phases/phase-50-direct-files-android.md) | 15, 26, 49 | 🔄 |
 | 51 | [Direct files C: web](phases/phase-51-direct-files-web.md) | 18, 25, 49 | 🔄 |
-| 52 | [Nearby sharing over Wi-Fi Direct (two or more phones)](phases/phase-52-nearby-wifi-direct.md) | 22, 24, 50 | ⬜ |
+| 52 | [Nearby sharing over Wi-Fi Direct (two or more phones)](phases/phase-52-nearby-wifi-direct.md) | 22, 24, 50 | 🔄 |
 
 **Order notes**
 - Phases mostly run in number order. Where dependencies allow, some can move:

@@ -24,8 +24,10 @@ import { Button } from '@/components/button';
 import { FileTextIcon, Icon, MicIcon, MusicIcon } from '@/components/icon';
 import { Notice } from '@/components/notice';
 import { Text, TextInput } from '@/components/text';
+import { useOnline, useWifiRecipients } from '@/nearby/wifi-hooks';
 import { usePalette } from '@/theme/theme-root';
 import { CAPTION_MAX, formatSize, IMAGE_PRESETS, type ImageQuality } from '@pingdost/attachments';
+import { offerSendNearby } from '@pingdost/file-transfer';
 
 type Choice = ImageQuality | 'original' | 'compressed';
 
@@ -171,6 +173,10 @@ export function SendAttachmentScreen() {
         ? 'standard'
         : 'compressed',
   );
+  // Phase 52: phones in Bluetooth range can get it over Wi-Fi Direct.
+  const inRange = useWifiRecipients(conversationId);
+  const online = useOnline();
+  const sendNearby = offerSendNearby({ online, wifi: inRange });
 
   // Leaving without sending drops the app's copy of the file.
   useEffect(
@@ -231,14 +237,20 @@ export function SendAttachmentScreen() {
 
   const busy = stage !== undefined;
 
-  function send() {
+  function send(nearby: boolean) {
     if (!draft || !conversationId) return;
     const compress = choice !== 'original';
     const imageQuality: ImageQuality = choice === 'hd' ? 'hd' : 'standard';
     job.current = sendDraft(
       conversationId,
       draft,
-      { compress, imageQuality, caption, ...(replyTo ? { replyTo } : {}) },
+      {
+        compress,
+        imageQuality,
+        caption,
+        ...(replyTo ? { replyTo } : {}),
+        ...(nearby ? { nearby: true } : {}),
+      },
       setStage,
     );
     job.current.result
@@ -301,6 +313,12 @@ export function SendAttachmentScreen() {
               Encrypted on this phone before it leaves. The server only passes it on and deletes it
               once it is delivered.
             </Text>
+            {inRange.length > 0 && !online ? (
+              <Text className="text-muted">
+                No Internet: it goes over Wi-Fi Direct to{' '}
+                {inRange.length === 1 ? 'the phone' : `${inRange.length} phones`} nearby.
+              </Text>
+            ) : null}
           </>
         )}
       </ScrollView>
@@ -318,7 +336,16 @@ export function SendAttachmentScreen() {
         ) : busy ? (
           <Button label="Cancel" variant="secondary" onPress={() => job.current?.cancel()} />
         ) : (
-          <Button label="Send" onPress={send} />
+          <>
+            <Button label="Send" onPress={() => send(false)} />
+            {sendNearby && (
+              <Button
+                label="Send nearby (faster, no data)"
+                variant="secondary"
+                onPress={() => send(true)}
+              />
+            )}
+          </>
         )}
       </View>
     </View>

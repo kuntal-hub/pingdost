@@ -25,7 +25,7 @@ const row = (overrides: Partial<AttachmentRow> = {}): AttachmentRow => ({
 describe('transferStatus over the mesh', () => {
   it('counts chunks received, with pause and cancel', () => {
     const status = transferStatus(row(), undefined, 10 * 1_048_576, { held: 12, count: 161 });
-    expect(status.text).toBe('Over Bluetooth: 12 / 161 chunks received');
+    expect(status.text).toBe('Nearby · Bluetooth · 12 / 161 chunks received');
     expect(status.progress).toBeCloseTo(12 / 161);
     expect(status.actions).toEqual(['pause', 'cancel']);
     expect(transferStatus(row(), undefined, 1_000).text).toMatch(/^Coming over Bluetooth/);
@@ -40,7 +40,7 @@ describe('transferStatus over the mesh', () => {
       'Forwarded by 2 devices — not yet delivered',
     );
     expect(transferStatus(up, undefined, 1, { count: 161, delivered: 40 }).text).toBe(
-      'Over Bluetooth: 40 / 161 chunks received by the recipient',
+      'Nearby · Bluetooth · 40 / 161 chunks received by the recipient',
     );
     expect(
       transferStatus(row({ state: 'paused' }), undefined, 1, { count: 10, held: 3 }).text,

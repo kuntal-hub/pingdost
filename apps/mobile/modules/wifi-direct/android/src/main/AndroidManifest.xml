@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Nearby sharing over Wi-Fi Direct (Phase 52, ADR 0056 §8). Android 13+: NEARBY_WIFI_DEVICES,
+       which never derives location. Android 10-12: Wi-Fi P2P needs fine location. The nearby
+       module declares the same location permission (both up to API 32, so they merge). -->
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
+    android:usesPermissionFlags="neverForLocation" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
+
+  <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
+</manifest>

@@ -13,6 +13,7 @@ import type { FileSignalData, IncomingFileSignal } from '@pingdost/protocol';
 
 import { bytesEqual, concatBytes } from './bytes';
 import type { DirectSignaling, Offer, OfferStore, SignalResult } from './manager';
+import type { FrameSocket } from './nearby';
 import type { FileSink, FileSource, Pipe, Sha256 } from './types';
 import {
   channelPipe,
@@ -177,6 +178,74 @@ export function pipePair(): [Pipe, Pipe] {
   a.open();
   b.open();
   return pipes;
+}
+
+// Wi-Fi Direct sockets
+
+/** One end of an in-memory TCP connection carrying whole frames (Phase 52). */
+export class FakeFrameSocket implements FrameSocket {
+  other: FakeFrameSocket | undefined;
+  closed = false;
+  /** Frames written by this end (all of them, in order). */
+  readonly written: Uint8Array[] = [];
+  /** Bytes this end wrote. */
+  bytes = 0;
+  /** Drop the connection once this end has written this many bytes. */
+  cutAfterBytes: number | undefined;
+  readonly #inbox: Uint8Array[] = [];
+  #reader: ((frames: Uint8Array[] | null) => void) | undefined;
+
+  write(frames: Uint8Array[]): Promise<void> {
+    if (this.closed) return Promise.reject(new Error('closed'));
+    const copies = frames.map((f) => f.slice());
+    this.written.push(...copies);
+    this.bytes += copies.reduce((sum, f) => sum + f.length, 0);
+    // The OS takes it at once; it arrives on the next tick.
+    setTimeout(() => this.other?.deliver(copies), 0);
+    if (this.cutAfterBytes !== undefined && this.bytes >= this.cutAfterBytes) {
+      this.cutAfterBytes = undefined;
+      setTimeout(() => this.close(), 0);
+    }
+    return Promise.resolve();
+  }
+
+  read(): Promise<Uint8Array[] | null> {
+    if (this.#inbox.length > 0) return Promise.resolve(this.#inbox.splice(0));
+    if (this.closed) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      this.#reader = resolve;
+    });
+  }
+
+  deliver(frames: Uint8Array[]): void {
+    if (this.closed) return;
+    const reader = this.#reader;
+    if (reader) {
+      this.#reader = undefined;
+      reader(frames);
+    } else {
+      this.#inbox.push(...frames);
+    }
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    const reader = this.#reader;
+    this.#reader = undefined;
+    reader?.(null);
+    // Like TCP's FIN: after what was already written arrives.
+    setTimeout(() => this.other?.close(), 0);
+  }
+}
+
+/** A connected socket pair: [the receiver's, the group owner's]. */
+export function frameSocketPair(): [FakeFrameSocket, FakeFrameSocket] {
+  const a = new FakeFrameSocket();
+  const b = new FakeFrameSocket();
+  a.other = b;
+  b.other = a;
+  return [a, b];
 }
 
 // Signaling

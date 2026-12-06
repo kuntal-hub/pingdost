@@ -131,6 +131,35 @@ describe('TransportRouter path selection', () => {
   });
 });
 
+describe('TransportRouter ephemeral packets (Phase 52)', () => {
+  function withEphemeral(t: FakeTransport) {
+    const sent: TransportPacket[] = [];
+    Object.assign(t, {
+      sendEphemeral: (packet: TransportPacket) => {
+        sent.push(packet);
+        return Promise.resolve({ ok: true, status: 'stored', via: t.kind } satisfies SendResult);
+      },
+    });
+    return sent;
+  }
+
+  it('prefers the Internet, goes nearby to a device in range, and NO_ROUTE otherwise', async () => {
+    const { internet, nearby, router, bob, carol } = setup();
+    const overInternet = withEphemeral(internet);
+    const overNearby = withEphemeral(nearby);
+    internet.status$.set('online');
+    nearby.status$.set('online');
+    nearby.setReachable(bob, true);
+    expect(await router.sendEphemeral(packetTo(bob))).toMatchObject({ via: 'internet' });
+    internet.status$.set('offline');
+    expect(await router.sendEphemeral(packetTo(bob))).toMatchObject({ via: 'nearby' });
+    expect(await router.sendEphemeral(packetTo(carol))).toMatchObject({ code: 'NO_ROUTE' });
+    nearby.status$.set('offline');
+    expect(await router.sendEphemeral(packetTo(bob))).toMatchObject({ code: 'OFFLINE' });
+    expect([overInternet.length, overNearby.length]).toEqual([1, 1]);
+  });
+});
+
 describe('TransportRouter flushing', () => {
   it('tells the sender when a route may have appeared', () => {
     const { internet, nearby, router, bob } = setup();

@@ -152,6 +152,12 @@ interface Running {
 }
 
 let current: Running | undefined;
+
+/** Whether this phone has a proved nearby link to `deviceId` now (Wi-Fi Direct candidates). */
+export function nearbyReaches(deviceId: string): boolean {
+  const transport = current?.transport;
+  return transport?.status$.value === 'online' && transport.reaches(deviceId);
+}
 /** `apply` calls run one after another. */
 let queue: Promise<void> = Promise.resolve();
 

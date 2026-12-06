@@ -67,6 +67,17 @@ export function directRetryable(failure: DirectFailure): boolean {
   );
 }
 
+/** How a nearby file moves (Phase 52): the bubbles and the Transfers screen name it. */
+export type NearbyRoute = 'wifi_direct' | 'bluetooth';
+
+export const NEARBY_ROUTE_LABELS: Record<NearbyRoute, string> = {
+  wifi_direct: 'Nearby · Wi-Fi Direct',
+  bluetooth: 'Nearby · Bluetooth',
+};
+
+/** When Send nearby was chosen but neither Wi-Fi Direct nor Bluetooth can carry the file. */
+export const CANT_SEND_NEARBY = "Can't send this nearby";
+
 /** "3.2 MB/s". */
 export function formatSpeed(bytesPerSecond: number): string {
   return `${formatSize(Math.round(bytesPerSecond))}/s`;
@@ -138,6 +149,8 @@ export interface DirectDownInput {
   bytesPerSecond: number;
   /** The file's own size (what the user knows it by). */
   size: number;
+  /** Set while it comes over Wi-Fi Direct (Phase 52). */
+  route?: NearbyRoute | undefined;
 }
 
 /** The receiving side. */
@@ -168,6 +181,7 @@ export function directDownStatus(input: DirectDownInput): DirectStatus {
       };
     case 'transferring': {
       const parts = [`Downloading ${percent}`];
+      if (input.route) parts.unshift(NEARBY_ROUTE_LABELS[input.route]);
       if (input.bytesPerSecond > 0) parts.push(formatSpeed(input.bytesPerSecond));
       const left = timeLeft(input.total - input.bytes, input.bytesPerSecond);
       if (left) parts.push(left.charAt(0).toLowerCase() + left.slice(1));
@@ -208,7 +222,16 @@ export interface DirectUpInput {
    */
   needsAccess?: boolean;
   /** Pulls running now, summed. */
-  active: { count: number; bytes: number; total: number; bytesPerSecond: number } | undefined;
+  active:
+    | {
+        count: number;
+        bytes: number;
+        total: number;
+        bytesPerSecond: number;
+        /** Set when the pulls run over Wi-Fi Direct (Phase 52). */
+        route?: NearbyRoute | undefined;
+      }
+    | undefined;
 }
 
 function downloadedBy(done: number, allowed: number): string {
@@ -242,6 +265,7 @@ export function directUpStatus(input: DirectUpInput): DirectStatus {
     const { bytes, total, bytesPerSecond, count } = input.active;
     const fraction = total > 0 ? Math.min(1, bytes / total) : 0;
     const parts = [`Sending ${Math.floor(fraction * 100)}%`];
+    if (input.active.route) parts.unshift(NEARBY_ROUTE_LABELS[input.active.route]);
     if (bytesPerSecond > 0) parts.push(formatSpeed(bytesPerSecond));
     if (count > 1) parts.push(`to ${count} devices`);
     return { text: parts.join(' · '), progress: fraction, actions: ['stop_sharing'] };
@@ -272,6 +296,6 @@ export function directRefusalText(reason: 'too_many_devices' | 'too_big' | 'offl
     case 'too_big':
       return 'This file is too big to send.';
     case 'offline':
-      return 'Files of 100 MB or more go straight to the other person. Connect to the Internet to send this one.';
+      return 'Files of 100 MB or more go straight to the other person. Connect to the Internet, or come within Bluetooth range with Nearby messaging on, to send this one.';
   }
 }

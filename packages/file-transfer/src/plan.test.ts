@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planSend } from './route';
+import { offerSendNearby, planSend } from './route';
 
 // Shared by the phone and the web (ADR 0056 §9); the web never has the mesh.
 
@@ -27,7 +27,7 @@ describe('planSend', () => {
         selfUserId: 'me',
         online,
       }),
-    ).toEqual({ route: 'direct', original: false });
+    ).toEqual({ route: 'direct', original: false, wifi: [] });
   });
 
   it('stages small files when someone is offline or presence is unknown', () => {
@@ -47,7 +47,7 @@ describe('planSend', () => {
     for (const mesh of [false, true]) {
       expect(
         planSend({ size: 100 * MB, mesh, recipients: bob(2), selfUserId: 'me', online: offline }),
-      ).toEqual({ route: 'direct', original: true });
+      ).toEqual({ route: 'direct', original: true, wifi: [] });
     }
   });
 
@@ -58,5 +58,46 @@ describe('planSend', () => {
     expect(
       planSend({ size: 200 * MB, mesh: false, recipients: bob(17), selfUserId: 'me', online }),
     ).toEqual({ route: 'refused', reason: 'too_many_devices' });
+  });
+
+  const phone = { userId: 'bob', deviceId: 'b0' };
+
+  it('sends over Wi-Fi Direct with no Internet when a phone is in range, before the mesh', () => {
+    for (const size of [5 * MB, 1_024 * MB]) {
+      expect(
+        planSend({ size, mesh: true, recipients: null, selfUserId: 'me', online, wifi: [phone] }),
+      ).toEqual({ route: 'direct', original: size >= 100 * MB, wifi: [phone] });
+    }
+    // Wi-Fi Direct not possible (Android < 10, no hardware): the mesh, else nothing.
+    expect(
+      planSend({ size: 5 * MB, mesh: true, recipients: null, selfUserId: 'me', online, wifi: [] }),
+    ).toEqual({ route: 'mesh' });
+    expect(
+      planSend({ size: 200 * MB, mesh: false, recipients: null, selfUserId: 'me', online }),
+    ).toEqual({ route: 'refused', reason: 'offline' });
+  });
+
+  it('with the Internet, offers Wi-Fi Direct only when the user chose Send nearby', () => {
+    const recipients = [...bob(2), { userId: 'carol', deviceId: 'c0' }];
+    const base = { mesh: false, recipients, selfUserId: 'me', online: offline, wifi: [phone] };
+    expect(planSend({ ...base, size: 5 * MB })).toEqual({ route: 'staged' });
+    // Group: Bob's phone in range pulls nearby; Carol and Bob's other device over the Internet.
+    expect(planSend({ ...base, size: 5 * MB, preferNearby: true })).toEqual({
+      route: 'direct',
+      original: false,
+      wifi: [phone],
+    });
+    // A phone in range that is not a recipient gets nothing.
+    expect(
+      planSend({
+        ...base,
+        size: 5 * MB,
+        preferNearby: true,
+        wifi: [{ userId: 'x', deviceId: 'x0' }],
+      }),
+    ).toEqual({ route: 'staged' });
+    expect(offerSendNearby({ online: true, wifi: [phone] })).toBe(true);
+    expect(offerSendNearby({ online: false, wifi: [phone] })).toBe(false);
+    expect(offerSendNearby({ online: true, wifi: [] })).toBe(false);
   });
 });

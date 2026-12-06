@@ -11,17 +11,17 @@ Contacts in Bluetooth range share files at Wi-Fi speed with no Internet: Bluetoo
 - **Load the `expo:expo-overview` skill first.** Check Android's Wi-Fi P2P documentation for API levels, permissions and current limits before coding (do not trust memory).
 
 ## Tasks
-- [ ] **Native module** (`modules/wifi-direct`, Kotlin, Android's `WifiP2pManager`; no library):
+- [x] **Native module** (`modules/wifi-direct`, Kotlin, Android's `WifiP2pManager`; no library):
   - group owner: `createGroup(WifiP2pConfig.Builder…)` with a random `DIRECT-PD-xxxxxx` name and passphrase (API 29+), a TCP server, and a group that closes 60 s after the last transfer;
   - receiver: `connect` with the same config, then a socket to the group owner;
   - permissions: `NEARBY_WIFI_DEVICES` (13+, `neverForLocation`) or location (10–12); errors `unsupported`, `wifi_off`, `busy`, `permission`;
-  - the socket data path: decide JS frames vs a native file pump after measuring (the bridge cost of 49/50).
-- [ ] **Credentials over BLE:** NEARBY_OFFER `FileTransferSignal` over the proved nearby link inside Olm (`NearbyPeerTransport` must carry it: check whether EPHEMERAL packets go over nearby, and add them if not). `hello{token}` binds each socket to the offer.
-- [ ] **Several receivers:** one group for the sender's open offers; each receiver gets its own token; up to 3 downloads at once (ADR 0056 §5).
-- [ ] **Choice in the chat:** no Internet → automatic. With the Internet and the contact in BLE range → **Send nearby (faster, no data)** next to the normal send. Groups: members in range pull over Wi-Fi Direct, the others over the Internet.
-- [ ] **Fallback:** Android < 10, unsupported phones, or a failed join → the BLE mesh path (ADR 0027) within its limit, else "Can't send this nearby".
-- [ ] **UI:** the route on bubbles and the Transfers screen ("Nearby · Wi-Fi Direct", "Nearby · Bluetooth"); a nearby-contacts strip in the chat's attach sheet.
-- [ ] **Tests:** JVM tests for config and permission choice and socket framing (`:wifi-direct:testDebugUnitTest`); TS tests for routing and the BLE offer.
+  - [~] the socket data path: JS frames, batched per bridge call, with no base64 (ADR 0056 §11). Whether a native file pump is needed waits for the device throughput.
+- [x] **Credentials over BLE:** NEARBY_OFFER `FileTransferSignal` over the proved nearby link inside Olm. `NearbyPeerTransport` did not carry EPHEMERAL packets, so it does now, and the router's `sendEphemeral` falls back to nearby. `hello{token}` binds each socket to the offer.
+- [x] **Several receivers:** one group for the sender's open offers; each receiver gets its own token; up to 3 downloads at once (ADR 0056 §5).
+- [x] **Choice in the chat:** no Internet → automatic. With the Internet and the contact in BLE range → **Send nearby (faster, no data)** next to the normal send. Groups: members in range pull over Wi-Fi Direct, the others over the Internet.
+- [x] **Fallback:** Android < 10, unsupported phones, or a failed join → the BLE mesh path (ADR 0027) within its limit, else "Can't send this nearby".
+- [x] **UI:** the route on bubbles and the Transfers screen ("Nearby · Wi-Fi Direct", "Nearby · Bluetooth"); a nearby-contacts strip in the chat's attach sheet.
+- [x] **Tests:** JVM tests for config and permission choice and socket framing (`:wifi-direct:testDebugUnitTest`); TS tests for routing and the BLE offer.
 - [ ] **Device checks** (two phones; the user arranges them): airplane mode with Wi-Fi on, a 1 GB file A → B, then A → B and C at once (if a third phone is there); a cut and resume; speed recorded in ADR 0056.
 
 ## Out of scope

@@ -150,6 +150,7 @@ import { AttachmentContent } from './attachment-bubble';
 import { EmojiPanel } from './emoji-panel';
 import { takeForwardNotice } from './forward';
 import { GameCard } from './game-card';
+import { NearbyStrip } from './nearby-strip';
 import { MicHold, useVoiceNote, VoiceBar, VoiceHint, type VoiceNote } from './voice-recorder';
 import { CircleAction } from '../circle/circle-action';
 import { BackToGamePill } from '../games/net-parts';
@@ -1331,6 +1332,7 @@ function ComposerView({
           onClose={() => setAttaching(false)}
           title="Send or play"
           layout="tiles"
+          header={attaching ? <NearbyStrip conversationId={conversationId} /> : undefined}
           actions={[
             ...PICK_ACTIONS.map(({ source, label, detail, icon }) => ({
               label,
