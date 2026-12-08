@@ -596,6 +596,12 @@ h2 {
   animation: pd-draw-line 360ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
 
+/* A zoomed board (Dots and Boxes above 6 by 6) glides when a zoom button or key moves it;
+   fingers, the mouse and the wheel move it directly. */
+.pd-zoom-glide {
+  transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 @keyframes pd-mark-in {
   0% {
     opacity: 0;
@@ -1112,6 +1118,10 @@ h2 {
 :root[data-motion='calm'] .pd-drop,
 :root[data-motion='calm'] .pd-draw-line {
   animation: none;
+}
+
+:root[data-motion='calm'] .pd-zoom-glide {
+  transition: none;
 }
 
 /* Calm chess: pieces are simply where they belong (the board doesn't animate moves below Full;

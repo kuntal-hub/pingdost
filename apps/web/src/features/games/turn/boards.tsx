@@ -51,6 +51,7 @@ import { ChessBoard } from './chess-board';
 import { LastCardBoard } from './last-card-board';
 import { PokerBoard } from './poker-board';
 import { TwentyNineBoard } from './twenty-nine-board';
+import { ZoomBoard } from './zoom-board';
 import { ShapeGlyph } from '../shape';
 
 export interface TurnBoardProps<S extends TurnCore = TurnCore, M = unknown> {
@@ -413,146 +414,150 @@ export function DotsBoard({
       .sort((a, b) => a.off - b.off)[0];
     if (best) onMove({ line: best.line });
   };
+  const zooms = n > DOTS_ZOOMS_ABOVE;
+  const board = (
+    <svg
+      ref={svg}
+      viewBox={`0 0 ${size} ${size}`}
+      className="block w-full"
+      role="group"
+      aria-label={`Dots and Boxes board, ${n} by ${n} boxes${buttons ? '' : '. Click between two dots to draw a line'}`}
+    >
+      <rect width={size} height={size} rx={26} fill={colors.board} />
+      {state.boxes.map((owner, box) => {
+        if (owner < 0) return null;
+        const color = DOTS_COLORS[owner] ?? 'red';
+        const look = colors.players[color];
+        const x = pad + (box % n) * gap;
+        const y = pad + Math.floor(box / n) * gap;
+        const fresh = before ? before.boxes[box] === -1 : false;
+        return (
+          <g
+            key={`${box}-${fresh ? last?.id : 'old'}`}
+            role="img"
+            aria-label={`Box closed by ${DOTS_COLOR_NAMES[owner]}`}
+            className={fresh ? 'pd-mark-in' : undefined}
+            style={fresh ? { animationDuration: `${pace.step + 120}ms` } : undefined}
+          >
+            <rect x={x + 8} y={y + 8} width={gap - 16} height={gap - 16} rx={8} fill={look.soft} />
+            <g transform={`translate(${x + gap / 2} ${y + gap / 2})`}>
+              <ShapeGlyph color={color} size={40} fill={look.fill} />
+            </g>
+          </g>
+        );
+      })}
+      {state.lines.map((owner, line) => {
+        const e = ends(line);
+        if (owner >= 0) {
+          const look = colors.players[DOTS_COLORS[owner] ?? 'red'];
+          const fresh = last?.move?.line === line;
+          return (
+            <line
+              key={`${line}-${fresh ? last?.id : 'old'}`}
+              {...e}
+              pathLength={1}
+              stroke={look.fill}
+              strokeWidth={11}
+              strokeLinecap="round"
+              className={fresh ? 'pd-draw-line' : undefined}
+              style={fresh ? { animationDuration: `${pace.step}ms` } : undefined}
+            />
+          );
+        }
+        if (!buttons || !open.has(line)) return null;
+        const at = dotsLineAt(n, line);
+        return (
+          <g
+            key={line}
+            role="button"
+            tabIndex={0}
+            aria-label={`${at.horizontal ? 'Line across' : 'Line down'}, row ${at.row + 1}, column ${at.col + 1}`}
+            className="pd-piece-target cursor-pointer"
+            onClick={() => onMove({ line })}
+            onKeyDown={pressKeys(() => onMove({ line }))}
+          >
+            <line {...e} stroke="transparent" strokeWidth={36} />
+            <line
+              {...e}
+              stroke={colors.dot}
+              strokeOpacity={0.3}
+              strokeWidth={5}
+              strokeDasharray="10 10"
+              strokeLinecap="round"
+            />
+            <line
+              {...e}
+              stroke={colors.dot}
+              strokeWidth={9}
+              strokeLinecap="round"
+              className="pd-piece-focus"
+            />
+          </g>
+        );
+      })}
+      {walls !== '' && (
+        // Starting walls belong to nobody: the dots' color, a little lighter than a player's line.
+        <path
+          d={walls}
+          stroke={colors.dot}
+          strokeOpacity={0.6}
+          strokeWidth={9}
+          strokeLinecap="round"
+          fill="none"
+          aria-hidden
+        />
+      )}
+      {hints !== '' && (
+        <path
+          d={hints}
+          stroke={colors.dot}
+          strokeOpacity={0.3}
+          strokeWidth={5}
+          strokeDasharray="10 10"
+          strokeLinecap="round"
+          fill="none"
+          aria-hidden
+        />
+      )}
+      {Array.from({ length: (n + 1) * (n + 1) }, (_, i) => (
+        <circle
+          key={i}
+          cx={pad + (i % (n + 1)) * gap}
+          cy={pad + Math.floor(i / (n + 1)) * gap}
+          r={9}
+          fill={colors.dot}
+        />
+      ))}
+      {!buttons && open.size > 0 && (
+        <rect
+          width={size}
+          height={size}
+          fill="transparent"
+          className="cursor-pointer"
+          onClick={pick}
+          aria-hidden
+        />
+      )}
+    </svg>
+  );
+  if (!zooms) return board;
+  // Boards above 6 by 6 zoom and move (CHANGES 2026-12-08); `pick` reads the transformed board
+  // through `getScreenCTM`, which includes the zoom.
   return (
-    // Big boards keep boxes at least 22 px and scroll inside the page's column.
-    <div className="w-full overflow-auto">
-      <svg
-        ref={svg}
-        viewBox={`0 0 ${size} ${size}`}
-        className="w-full"
-        style={n > 12 ? { minWidth: n * 22 + 14 } : undefined}
-        role="group"
-        aria-label={`Dots and Boxes board, ${n} by ${n} boxes${buttons ? '' : '. Click between two dots to draw a line'}`}
-      >
-        <rect width={size} height={size} rx={26} fill={colors.board} />
-        {state.boxes.map((owner, box) => {
-          if (owner < 0) return null;
-          const color = DOTS_COLORS[owner] ?? 'red';
-          const look = colors.players[color];
-          const x = pad + (box % n) * gap;
-          const y = pad + Math.floor(box / n) * gap;
-          const fresh = before ? before.boxes[box] === -1 : false;
-          return (
-            <g
-              key={`${box}-${fresh ? last?.id : 'old'}`}
-              role="img"
-              aria-label={`Box closed by ${DOTS_COLOR_NAMES[owner]}`}
-              className={fresh ? 'pd-mark-in' : undefined}
-              style={fresh ? { animationDuration: `${pace.step + 120}ms` } : undefined}
-            >
-              <rect
-                x={x + 8}
-                y={y + 8}
-                width={gap - 16}
-                height={gap - 16}
-                rx={8}
-                fill={look.soft}
-              />
-              <g transform={`translate(${x + gap / 2} ${y + gap / 2})`}>
-                <ShapeGlyph color={color} size={40} fill={look.fill} />
-              </g>
-            </g>
-          );
-        })}
-        {state.lines.map((owner, line) => {
-          const e = ends(line);
-          if (owner >= 0) {
-            const look = colors.players[DOTS_COLORS[owner] ?? 'red'];
-            const fresh = last?.move?.line === line;
-            return (
-              <line
-                key={`${line}-${fresh ? last?.id : 'old'}`}
-                {...e}
-                pathLength={1}
-                stroke={look.fill}
-                strokeWidth={11}
-                strokeLinecap="round"
-                className={fresh ? 'pd-draw-line' : undefined}
-                style={fresh ? { animationDuration: `${pace.step}ms` } : undefined}
-              />
-            );
-          }
-          if (!buttons || !open.has(line)) return null;
-          const at = dotsLineAt(n, line);
-          return (
-            <g
-              key={line}
-              role="button"
-              tabIndex={0}
-              aria-label={`${at.horizontal ? 'Line across' : 'Line down'}, row ${at.row + 1}, column ${at.col + 1}`}
-              className="pd-piece-target cursor-pointer"
-              onClick={() => onMove({ line })}
-              onKeyDown={pressKeys(() => onMove({ line }))}
-            >
-              <line {...e} stroke="transparent" strokeWidth={36} />
-              <line
-                {...e}
-                stroke={colors.dot}
-                strokeOpacity={0.3}
-                strokeWidth={5}
-                strokeDasharray="10 10"
-                strokeLinecap="round"
-              />
-              <line
-                {...e}
-                stroke={colors.dot}
-                strokeWidth={9}
-                strokeLinecap="round"
-                className="pd-piece-focus"
-              />
-            </g>
-          );
-        })}
-        {walls !== '' && (
-          // Starting walls belong to nobody: the dots' color, a little lighter than a player's line.
-          <path
-            d={walls}
-            stroke={colors.dot}
-            strokeOpacity={0.6}
-            strokeWidth={9}
-            strokeLinecap="round"
-            fill="none"
-            aria-hidden
-          />
-        )}
-        {hints !== '' && (
-          <path
-            d={hints}
-            stroke={colors.dot}
-            strokeOpacity={0.3}
-            strokeWidth={5}
-            strokeDasharray="10 10"
-            strokeLinecap="round"
-            fill="none"
-            aria-hidden
-          />
-        )}
-        {Array.from({ length: (n + 1) * (n + 1) }, (_, i) => (
-          <circle
-            key={i}
-            cx={pad + (i % (n + 1)) * gap}
-            cy={pad + Math.floor(i / (n + 1)) * gap}
-            r={9}
-            fill={colors.dot}
-          />
-        ))}
-        {!buttons && open.size > 0 && (
-          <rect
-            width={size}
-            height={size}
-            fill="transparent"
-            className="cursor-pointer"
-            onClick={pick}
-            aria-hidden
-          />
-        )}
-      </svg>
-    </div>
+    <ZoomBoard
+      maxScale={Math.max(2.5, n / 4)}
+      resetKey={n}
+      label={`Board zoom. Ctrl + wheel or pinch to zoom, drag or scroll to move, + − 0 keys`}
+    >
+      {board}
+    </ZoomBoard>
   );
 }
 
 /** Up to this size each open line of Dots and Boxes is its own button. */
 const DOTS_BUTTONS_UP_TO = 8;
+/** Dots and Boxes boards bigger than this zoom. */
+const DOTS_ZOOMS_ABOVE = 6;
 
 const CELL = 100;
 /** The board's rounded corners (`pd-snakes-clip`). */

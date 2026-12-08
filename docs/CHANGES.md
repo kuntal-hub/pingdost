@@ -4,6 +4,13 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-08 — Dots and Boxes: zoom and move boards above 6 by 6
+The user's request: big boards (up to 25 by 25) were hard to play. Done as a follow-up to Phase 43, not a new phase. No REQ deviation.
+- **Phone** (`screens/games/turn/zoom-board.tsx`): a board above 6 by 6 fits its square and zooms. Pinch around the fingers, move it with one finger, or use the **Zoom in / Zoom out / Show the whole board** buttons in its bottom-right corner. It zooms until a box is about 64 pt wide (at least 2.5×). A tap draws the nearest open line under it. The board is scaled on the UI thread (gesture-handler pinch + pan + tap, Reanimated), so it takes no touches itself. With a screen reader on, the board stays as before (per-line buttons up to 8 by 8, a scrolling window for boxes under 28 pt). The old fixed-size scrolling window is gone otherwise. Lines are a little thinner on zooming boards so they don't swell up close.
+- **Web** (`features/games/turn/zoom-board.tsx`): the same for boards above 6 by 6. Ctrl + wheel (or a trackpad pinch) zooms around the pointer. The wheel or a mouse drag moves a zoomed board, and two fingers pinch on a touch screen. Use the three buttons, or the **+ / − / 0** keys with the board focused. A drag never counts as a click. The transform is written to the element directly (no React render per move), and the buttons glide (`pd-zoom-glide`; none at Calm and Off). At the whole board, touch still scrolls the page. The old horizontal scroll for boards above 12 by 12 is gone.
+- Zoom starts at the whole board and resets when the board size changes. It is not saved.
+- *Affects:* 43 (quick games). Phone: JS only, no new build needed.
+
 ### 2026-12-06 — Starred messages, Clear chat, and Back from a chat always goes to the chat list
 The user's requests, done as a follow-up to Phases 11, 17–20 and 39, not a new phase. No REQ deviation: stars and clearing are local, like "delete for me".
 1. **Starred messages** (phone and web). Star or unstar from the selection bar (the star button; it unstars when every selected message is starred) or from a message's menu. A starred message shows a small star by its time.

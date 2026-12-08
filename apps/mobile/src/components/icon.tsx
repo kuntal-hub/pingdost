@@ -132,6 +132,7 @@ import ShapesIcon from 'lucide-react-native/icons/shapes';
 import ShareIcon from 'lucide-react-native/icons/share-2';
 import ShieldIcon from 'lucide-react-native/icons/shield';
 import ShieldCheckIcon from 'lucide-react-native/icons/shield-check';
+import ShrinkIcon from 'lucide-react-native/icons/shrink';
 import SmartphoneIcon from 'lucide-react-native/icons/smartphone';
 import SmileIcon from 'lucide-react-native/icons/smile';
 import SnowflakeIcon from 'lucide-react-native/icons/snowflake';
@@ -163,6 +164,8 @@ import WavesIcon from 'lucide-react-native/icons/waves';
 import WifiOffIcon from 'lucide-react-native/icons/wifi-off';
 import XIcon from 'lucide-react-native/icons/x';
 import ZapIcon from 'lucide-react-native/icons/zap';
+import ZoomInIcon from 'lucide-react-native/icons/zoom-in';
+import ZoomOutIcon from 'lucide-react-native/icons/zoom-out';
 
 import { usePalette } from '@/theme/theme-root';
 import type { EffectIcon } from '@pingdost/call-engine';
@@ -355,6 +358,9 @@ export {
   Gamepad2Icon,
   MedalIcon,
   TrophyIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+  ShrinkIcon,
 };
 export type { LucideIcon };
 
