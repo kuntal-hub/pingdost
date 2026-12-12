@@ -1,7 +1,8 @@
 // Pure call helpers for the phone app (ADR 0029), kept apart from React Native so they run
-// in unit tests: which call actions a chat offers, how a push is classified, what the screen
-// and the missed-call notification say, and when the proximity sensor turns the screen off.
-import type { CallOutcome, CallSnapshot } from '@pingdost/call-engine';
+// in unit tests: which call actions a chat offers, how a push is classified, what the missed-call
+// notification says, and when the proximity sensor turns the screen off. The call screen's
+// wording is shared with the web (@pingdost/chat-core calls.ts).
+import type { CallSnapshot } from '@pingdost/call-engine';
 import type { ConversationRecord } from '@pingdost/message-engine';
 
 import type { AudioRoute } from '../../modules/pingdost-calls/src';
@@ -45,58 +46,6 @@ export function pushKind(data: unknown, depth = 0): PushKind {
   // expo-notifications nests the FCM data under `data` on some paths.
   return depth < 2 ? pushKind(record.data, depth + 1) : 'wake';
 }
-
-export function duration(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1_000));
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
-}
-
-/** The line under the contact's name on the call screen. */
-export function callStatus(call: CallSnapshot, now: number): string {
-  switch (call.state) {
-    case 'incoming':
-      return call.video ? 'Incoming video call' : 'Incoming voice call';
-    case 'outgoing':
-      return 'Calling…';
-    case 'ringing':
-      return 'Ringing…';
-    case 'connecting':
-      return 'Connecting…';
-    case 'reconnecting':
-      return 'Reconnecting…';
-    case 'connected':
-      return duration(now - (call.connectedAt ?? now));
-    case 'ended':
-      return call.outcome ? OUTCOME_TEXT[call.outcome] : 'Call ended';
-    default:
-      return '';
-  }
-}
-
-export const OUTCOME_TEXT: Record<CallOutcome, string> = {
-  completed: 'Call ended',
-  rejected: 'Call declined',
-  busy: 'Busy: in another call',
-  no_answer: 'No answer',
-  missed: 'Missed call',
-  cancelled: 'Call cancelled',
-  failed: 'Call failed',
-  answered_elsewhere: 'Answered on another device',
-  declined_elsewhere: 'Declined on another device',
-};
-
-export const ERROR_TEXT: Record<NonNullable<CallSnapshot['error']>, string> = {
-  media_denied: 'PingDost may not use the microphone or camera. Allow it in the phone’s settings.',
-  media_unavailable: 'The microphone or camera is not available.',
-  no_devices: 'This contact has no device that can take calls.',
-  unreachable: 'Could not reach this contact.',
-  connection: 'The connection could not be made or was lost.',
-  no_route:
-    'The two devices could not reach each other directly, and no relay server is set up to connect them (for example, when one phone is the other’s hotspot).',
-  no_relay: 'Force relay is on, but no relay server is set up. Turn it off in the Calls tab.',
-  signaling: 'The call could not be set up. Check your connection.',
-};
 
 /** The missed-call notification: the name only when previews show senders. */
 export function missedCallContent(

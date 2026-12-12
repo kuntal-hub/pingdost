@@ -1459,7 +1459,9 @@ function BlockedNotice({ peerUserId, name }: { peerUserId: string; name: string 
             useBlocks
               .getState()
               .unblock(peerUserId)
-              .catch(() => Alert.alert('Could not unblock', 'Check your connection and try again.'))
+              .catch(() =>
+                Alert.alert('Could not unblock', 'Check your internet connection and try again.'),
+              )
               .finally(() => setBusy(false));
           }}
         />

@@ -28,6 +28,7 @@ import {
 } from '@pingdost/games';
 
 import { FriendGames, FriendsOnline } from './friend-games';
+import { GamesOfflineNote } from './offline-note';
 
 function players(entry: CatalogEntry): string {
   return entry.minPlayers === entry.maxPlayers
@@ -219,6 +220,7 @@ export function GamesHomeScreen() {
     <View className="flex-1 bg-background">
       <TabHeader title="Games" />
       <ScrollView contentContainerStyle={{ paddingBottom: tabInset, paddingTop: 8, gap: 20 }}>
+        <GamesOfflineNote />
         <FriendGames />
         <ContinueCards />
         {available.map((entry) => (

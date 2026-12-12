@@ -23,6 +23,7 @@ import {
 
 import { GameLogo } from './game-logo';
 import { startGame } from './network';
+import { InviteOfflineNote } from './offline-note';
 import { turnSetupOf, useGames } from './store';
 import { TurnSettingsEditor } from './turn/turn-settings';
 
@@ -171,6 +172,7 @@ export function StartGameDialog({
           {error}
         </p>
       )}
+      <InviteOfflineNote />
       <Button disabled={!client || busy} onClick={() => void invite()}>
         <Send aria-hidden size={18} />
         Send invitation

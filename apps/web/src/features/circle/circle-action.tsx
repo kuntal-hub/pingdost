@@ -17,7 +17,7 @@ export function circleError(error: unknown): string {
     return 'Your circle or your waiting requests are full. Remove someone or withdraw a request first.';
   if (code === 'CONFLICT') return 'You blocked them. Unblock them first.';
   if (code === 'NOT_FOUND') return 'That request is no longer there.';
-  return 'That did not work. Check your connection and try again.';
+  return 'That did not work. Check your internet connection and try again.';
 }
 
 /** Runs a circle change, then has the leader tab reload the lists for every tab. */

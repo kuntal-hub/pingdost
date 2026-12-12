@@ -45,6 +45,7 @@ import {
   useMarkActiveGame,
 } from '../net-parts';
 import { useNow, useTurnNetGame } from '../network';
+import { NetOfflineNote } from '../offline-note';
 import { useGames } from '../store';
 import { TurnBoard } from './boards';
 import { ResultDialog, RulesDialog } from './turn-page';
@@ -186,6 +187,7 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
         />
       </div>
       <DesyncNotice view={view} />
+      <NetOfflineNote />
       {inLobby ? (
         <NetLobby
           view={view}

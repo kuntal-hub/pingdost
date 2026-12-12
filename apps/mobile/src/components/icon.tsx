@@ -31,6 +31,7 @@ import CircleDotIcon from 'lucide-react-native/icons/circle-dot';
 import ClapperboardIcon from 'lucide-react-native/icons/clapperboard';
 import ClockIcon from 'lucide-react-native/icons/clock';
 import CloudIcon from 'lucide-react-native/icons/cloud';
+import CloudOffIcon from 'lucide-react-native/icons/cloud-off';
 import CloudUploadIcon from 'lucide-react-native/icons/cloud-upload';
 import ClubIcon from 'lucide-react-native/icons/club';
 import CoinsIcon from 'lucide-react-native/icons/coins';
@@ -264,6 +265,7 @@ export {
   ChevronUpIcon,
   CircleAlertIcon,
   ClockIcon,
+  CloudOffIcon,
   CloudUploadIcon,
   CopyIcon,
   DatabaseIcon,

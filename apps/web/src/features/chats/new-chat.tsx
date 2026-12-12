@@ -78,7 +78,7 @@ function useServerSearch(query: string, enabled: (q: string) => boolean) {
           setError(
             (caught as { code?: string }).code === 'RATE_LIMITED'
               ? 'Too many searches for now. Wait a moment.'
-              : 'The search did not work. Check your connection.',
+              : 'The search did not work. Check your internet connection.',
           );
         })
         .finally(() => {
@@ -353,7 +353,7 @@ export function NewGroupPage() {
           ? 'That is more people than a group can have.'
           : code === 'NOT_IN_CIRCLE'
             ? 'Only people in your circle can be added.'
-            : 'Could not create the group. Check your connection.',
+            : 'Could not create the group. Check your internet connection.',
       );
     } finally {
       setBusy(false);

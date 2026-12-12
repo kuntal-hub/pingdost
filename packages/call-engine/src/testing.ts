@@ -49,10 +49,15 @@ export class FakeSignalingHub {
     const device: HubDevice = { userId, deviceId, online: true, listeners: new Set() };
     this.#devices.set(deviceId, device);
     return {
+      // Like the server's device list: an offline device cannot ask for it.
       devices: (peerUserId) =>
-        Promise.resolve(
-          [...this.#devices.values()].filter((d) => d.userId === peerUserId).map((d) => d.deviceId),
-        ),
+        device.online
+          ? Promise.resolve(
+              [...this.#devices.values()]
+                .filter((d) => d.userId === peerUserId)
+                .map((d) => d.deviceId),
+            )
+          : Promise.reject(new Error('offline')),
       send: (peerUserId, to, signal) => {
         const sender = this.#devices.get(deviceId)!;
         const recipient = this.#devices.get(to);

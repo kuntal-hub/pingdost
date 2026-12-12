@@ -1,5 +1,5 @@
 // Settings → Storage (REQ §14.1, §14.3; ADR 0018): what PingDost keeps on this phone, automatic
-// downloads, per-chat media, and "Clear cache", which removes previews and temporary files
+// downloads, per-chat media, and "Clear temporary files", which removes previews and temporary files
 // only and says so. The nearby relay cache (ADR 0025) is listed apart from chats, with its own
 // clear action.
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -71,15 +71,15 @@ function useChatNames(): (conversationId: string) => string {
   return (id) => names[id] ?? 'Chat';
 }
 
-/** "Clear relay cache" (REQ §14.3): only other people's relayed messages; never chats. */
+/** "Delete carried messages" (REQ §14.3): only other people's relayed messages; never chats. */
 export function confirmClearRelay(): void {
   Alert.alert(
-    'Clear relay cache?',
-    'This deletes the encrypted messages this phone carries for others. Your own chats and messages stay.',
+    'Delete carried messages?',
+    'This deletes the encrypted messages this phone carries for others nearby. Your own chats and messages stay.',
     [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Clear',
+        text: 'Delete',
         style: 'destructive',
         onPress: () => void clearRelayCache().catch(() => undefined),
       },
@@ -113,12 +113,12 @@ export function StorageScreen() {
   function confirmClear() {
     const cache = usage ? usage.cacheBytes + usage.thumbnailBytes : 0;
     Alert.alert(
-      'Clear cache?',
-      `Removes previews and temporary files${cache > 0 ? ` (${formatSize(cache)})` : ''}. Your messages and downloaded files stay. Cleared previews can't be fetched again.`,
+      'Clear temporary files?',
+      `Removes previews and temporary files${cache > 0 ? ` (${formatSize(cache)})` : ''}. Your messages and downloaded files stay. Previews you clear can't be downloaded again.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Clear cache',
+          text: 'Clear',
           onPress: () => {
             setBusy(true);
             void clearCache()
@@ -296,18 +296,18 @@ export function StorageScreen() {
         />
       </ListSection>
 
-      <ListSection title="Nearby relay cache">
+      <ListSection title="Messages carried for others">
         <ListRow
           title={
             relay.mesh.stored.packets === 0
               ? 'Empty'
               : `${relay.mesh.stored.packets} ${relay.mesh.stored.packets === 1 ? 'message' : 'messages'} · ${formatSize(relay.mesh.stored.bytes)}`
           }
-          subtitle="Encrypted messages this phone carries for others nearby, kept apart from your chats. Clearing one never clears the other."
+          subtitle="Encrypted messages this phone passes on for people nearby, kept apart from your chats. Deleting them never touches your chats."
           onPress={() => router.push('/nearby-relay')}
         />
         <ListRow
-          title="Clear relay cache"
+          title="Delete carried messages"
           subtitle="Deletes only the messages carried for others. Your chats stay."
           {...(relay.mesh.stored.packets > 0 ? { onPress: confirmClearRelay } : {})}
         />
@@ -315,7 +315,7 @@ export function StorageScreen() {
 
       {cleared && <Notice tone="success" message={cleared} />}
       <Button
-        label="Clear cache"
+        label="Clear temporary files"
         variant="secondary"
         loading={busy}
         disabled={!runtime}
@@ -323,8 +323,8 @@ export function StorageScreen() {
         accessibilityHint="Removes previews and temporary files. Messages and downloaded files stay."
       />
       <Text className="text-muted">
-        Clear cache never deletes messages. To delete a chat&apos;s files, open it above; to delete
-        a chat, long-press it in Chats.
+        Clearing temporary files never deletes messages. To delete a chat&apos;s files, open it
+        above; to delete a chat, long-press it in Chats.
       </Text>
     </Screen>
   );

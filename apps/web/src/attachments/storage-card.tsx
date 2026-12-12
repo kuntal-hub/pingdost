@@ -1,5 +1,5 @@
 // Settings → Storage on the web (REQ §14.2–14.3, ADR 0021): what the attachment cache holds,
-// its size limit, how large a file this browser fetches from the phone, and "Clear cache",
+// its size limit, how large a file this browser fetches from the phone, and "Remove saved files",
 // which removes downloaded files only, never messages.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
@@ -27,7 +27,7 @@ export function StorageCard() {
   const [usage, setUsage] = useState<{ files: number; bytes: number }>();
   const [limit, setLimit] = useState(cacheLimitMb);
   const [phoneLimit, setPhoneLimit] = useState(phoneFileLimitMb);
-  const [notice, setNotice] = useState<string>();
+  const [notice, setNotice] = useState<{ tone: 'success' | 'error'; text: string }>();
 
   const refresh = () =>
     void fileCache()
@@ -93,19 +93,25 @@ export function StorageCard() {
         className="self-start"
         disabled={!client || usage?.files === 0}
         onClick={() =>
-          void client?.clearCache().then((freed) => {
-            forgetUrls();
-            setNotice(`Freed ${formatSize(freed)}. Your messages are all still here.`);
-            refresh();
-          })
+          void client?.clearCache().then(
+            (freed) => {
+              forgetUrls();
+              setNotice({
+                tone: 'success',
+                text: `Freed ${formatSize(freed)}. Your messages are all still here.`,
+              });
+              refresh();
+            },
+            () => setNotice({ tone: 'error', text: 'Couldn’t remove the saved files. Try again.' }),
+          )
         }
       >
-        Clear cache
+        Remove saved files
       </Button>
-      {notice && <Alert tone="success">{notice}</Alert>}
+      {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
       <p className="text-sm text-muted">
-        Big files (100 MB and up) sent straight from another device are kept apart from this cache
-        until you delete them.{' '}
+        Big files (100 MB and up) sent straight from another device are kept apart from these saved
+        files until you delete them.{' '}
         <Link to="/transfers" className="font-semibold text-accent hover:underline">
           Direct files: Transfers
         </Link>

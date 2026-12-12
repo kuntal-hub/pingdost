@@ -64,7 +64,7 @@ export function ProfileCard() {
     try {
       took(await api.account.removeAvatar());
     } catch {
-      setError('The picture could not be removed. Check your connection.');
+      setError('The picture could not be removed. Check your internet connection.');
     } finally {
       setBusy(false);
     }
@@ -78,7 +78,7 @@ export function ProfileCard() {
       took(await api.account.updateMe({ avatarPrivacy: change }));
       setDraft(null);
     } catch {
-      setError('Could not save that. Check your connection.');
+      setError('Could not save that. Check your internet connection.');
     } finally {
       setShown(null);
       setBusy(false);

@@ -672,6 +672,9 @@ importers:
       '@pingdost/attachments':
         specifier: workspace:*
         version: link:../attachments
+      '@pingdost/call-engine':
+        specifier: workspace:*
+        version: link:../call-engine
       '@pingdost/message-engine':
         specifier: workspace:*
         version: link:../message-engine
@@ -10928,9 +10931,7 @@ snapshots:
       metro-runtime: 0.87.1
     transitivePeerDependencies:
       - '@babel/core'
-      - bufferutil
       - supports-color
-      - utf-8-validate
 
   '@react-native/normalize-colors@0.88.0': {}
 

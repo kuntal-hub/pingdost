@@ -28,7 +28,7 @@ import {
 const ROLE_LABEL: Record<GroupRole, string> = { owner: 'Owner', admin: 'Admin', member: '' };
 
 function failed(action: string): void {
-  Alert.alert(`Could not ${action}`, 'Check your connection and try again.');
+  Alert.alert(`Could not ${action}`, 'Check your internet connection and try again.');
 }
 
 function MemberRow({

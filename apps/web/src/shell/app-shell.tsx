@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn';
 import { useSession } from '@/session/session';
 import type { TransportStatus } from '@pingdost/transport';
 
+import { OfflineBanner } from './offline-banner';
 import { PhoneRequests } from './phone-requests';
 
 const STATUS_TEXT: Record<TransportStatus, string> = {
@@ -21,6 +22,9 @@ const STATUS_TEXT: Record<TransportStatus, string> = {
   connecting: 'Connecting…',
   offline: 'Offline',
 };
+
+/** Pages that say what being offline means for them, in place of the app's banner. */
+const OWN_OFFLINE_NOTE = ['/chat/', '/games/play/', '/games/friends/'];
 
 const TABS: { to: string; label: string; icon: LucideIcon; match: (path: string) => boolean }[] = [
   {
@@ -139,6 +143,8 @@ export function AppShell() {
           !pathname.startsWith('/chat/') && 'pb-20',
         )}
       >
+        {/* An open chat, a game with friends and the friends picker say it in their own words. */}
+        {!OWN_OFFLINE_NOTE.some((path) => pathname.startsWith(path)) && <OfflineBanner />}
         <PhoneRequests />
         {error && (
           <p

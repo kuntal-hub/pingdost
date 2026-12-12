@@ -11,10 +11,11 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RTCView } from 'react-native-webrtc';
 
-import { callStatus, ERROR_TEXT, inCall, showsRemoteVideo } from '@/calls/logic';
+import { inCall, showsRemoteVideo } from '@/calls/logic';
 import {
   accept,
   acceptVideo,
+  callAgain,
   cancelVideoRequest,
   clearEnded,
   decline,
@@ -53,14 +54,17 @@ import {
   VideoIcon,
   VideoOffIcon,
   Volume2Icon,
+  XIcon,
   type LucideIcon,
 } from '@/components/icon';
 import { Tap } from '@/components/tap';
 import { Text } from '@/components/text';
 import { contactName } from '@/engine/contacts';
 import { useContact } from '@/engine/hooks';
+import { useReach } from '@/engine/reach';
 import { CSS_EASE_OUT, useMotion } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-root';
+import { callErrorText, callPathText, callStatusText, canCallAgain } from '@pingdost/chat-core';
 
 import { EffectPicker } from './effect-picker';
 import { SelfView } from './self-view';
@@ -213,6 +217,7 @@ export function CallScreen() {
   const { palette } = useTheme();
   const name = contactName(contact);
   const now = useNow();
+  const reach = useReach();
   const [routePicker, setRoutePicker] = useState(false);
   const [shareSheet, setShareSheet] = useState(false);
   const [effectsOpen, setEffectsOpen] = useState(false);
@@ -256,7 +261,8 @@ export function CallScreen() {
         if (router.canGoBack()) router.back();
         else router.replace('/chats');
       },
-      call ? (call.error ? 4_000 : 1_500) : 8_000,
+      // A call worth trying again stays a while for its Call again button.
+      call ? (canCallAgain(call) ? 12_000 : call.error ? 4_000 : 1_500) : 8_000,
     );
     return () => clearTimeout(timer);
   }, [call, router]);
@@ -286,6 +292,11 @@ export function CallScreen() {
   const minimize = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/chats');
+  };
+  /** Leaves an ended call's screen now, instead of waiting for it to close by itself. */
+  const close = () => {
+    clearEnded();
+    minimize();
   };
   const live = ['outgoing', 'ringing', 'connecting', 'connected', 'reconnecting'].includes(
     call.state,
@@ -376,15 +387,17 @@ export function CallScreen() {
             {name}
           </Text>
           <Text className="text-base font-semibold text-white/90" accessibilityLiveRegion="polite">
-            {callStatus(call, now)}
+            {callStatusText(call, now, reach)}
             {call.remoteMuted && call.state === 'connected' ? ' · their microphone is off' : ''}
             {call.remoteScreenSharing ? ' · sharing their screen' : ''}
           </Text>
           {call.relayOnly && call.state === 'connected' ? (
-            <Text className="text-xs text-white/70">Relayed (TURN), forced</Text>
+            <Text className="text-xs text-white/70">{callPathText(true, true)}</Text>
           ) : null}
           {call.error ? (
-            <Text className="text-center text-sm text-white/80">{ERROR_TEXT[call.error]}</Text>
+            <Text className="text-center text-sm text-white/80">
+              {callErrorText(call.error, 'phone')}
+            </Text>
           ) : null}
         </View>
       </Fade>
@@ -595,6 +608,17 @@ export function CallScreen() {
                   icon={PhoneOffIcon}
                   tone="danger"
                   onPress={() => void hangup()}
+                />
+              </>
+            ) : canCallAgain(call) ? (
+              <>
+                <RoundButton label="Close" icon={XIcon} onPress={close} />
+                <RoundButton
+                  label="Call again"
+                  description={`Call ${name} again`}
+                  icon={call.video ? VideoIcon : PhoneIcon}
+                  tone="accept"
+                  onPress={() => void callAgain()}
                 />
               </>
             ) : null}

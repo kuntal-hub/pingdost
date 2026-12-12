@@ -31,6 +31,7 @@ import { create } from 'zustand';
 
 import { api } from '@/api';
 import { contactName, loadContact } from '@/engine/contacts';
+import { currentReach } from '@/engine/reach';
 import { ensureChannels, MISSED_CALLS_CHANNEL } from '@/push/notifications';
 import { useNotificationPrefs } from '@/push/prefs';
 import {
@@ -45,6 +46,7 @@ import {
   type ScreenSurface,
   type VideoEffect,
 } from '@pingdost/call-engine';
+import { callBlockedReason, canCallAgain } from '@pingdost/chat-core';
 import type { MessageEngine } from '@pingdost/message-engine';
 
 import { CallKitBridge } from './callkit';
@@ -453,28 +455,53 @@ async function notifyMissed(call: CallSnapshot): Promise<void> {
   }
 }
 
-/** Calls `peerUserId`; false when it did not start (no permission, or already in a call). */
+/** A dial between the tap and the manager's call: a second tap meanwhile is the same call. */
+let dialing = false;
+
+/**
+ * Calls `peerUserId`; false when it did not start (offline, no permission, already in a call,
+ * or a tap while the same dial is still starting). `notice` then says why, except for the
+ * repeated tap.
+ */
 export async function dial(peerUserId: string, video: boolean): Promise<boolean> {
   const r = running;
-  if (!r) return false;
-  useCalls.setState({ notice: null });
-  if (!(await grantCallPermissions(video))) {
-    const settings = Platform.OS === 'ios' ? 'Settings' : 'Android settings';
-    useCalls.setState({
-      notice: video
-        ? `Video calls need the microphone and camera. Allow them in ${settings}.`
-        : `Calls need the microphone. Allow it in ${settings}.`,
-    });
-    return false;
-  }
+  if (!r || dialing) return false;
+  dialing = true;
   try {
-    await r.manager.dial(peerUserId, { video });
-    return true;
-  } catch (error) {
-    if (!(error instanceof CallError)) throw error;
-    useCalls.setState({ notice: 'You are already in a call.' });
-    return false;
+    useCalls.setState({ notice: null });
+    // Calls need the internet: say so at once, instead of ringing into nothing.
+    const blocked = callBlockedReason(await currentReach());
+    if (blocked) {
+      useCalls.setState({ notice: blocked });
+      return false;
+    }
+    if (!(await grantCallPermissions(video))) {
+      const settings = Platform.OS === 'ios' ? 'Settings' : 'Android settings';
+      useCalls.setState({
+        notice: video
+          ? `Video calls need the microphone and camera. Allow them in ${settings}.`
+          : `Calls need the microphone. Allow it in ${settings}.`,
+      });
+      return false;
+    }
+    try {
+      await r.manager.dial(peerUserId, { video });
+      return true;
+    } catch (error) {
+      if (!(error instanceof CallError)) throw error;
+      useCalls.setState({ notice: 'You’re already in a call.' });
+      return false;
+    }
+  } finally {
+    dialing = false;
   }
+}
+
+/** "Call again" after a call that failed or went unanswered: the same person, the same kind. */
+export async function callAgain(): Promise<boolean> {
+  const call = useCalls.getState().call;
+  if (!call || !canCallAgain(call)) return false;
+  return dial(call.peerUserId, call.video);
 }
 
 export async function accept(callId?: string): Promise<void> {

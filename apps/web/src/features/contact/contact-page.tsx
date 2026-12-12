@@ -39,7 +39,7 @@ export function ContactPage() {
       }));
       prefsChanged();
     } catch {
-      setError('Could not change that. Check your connection.');
+      setError('Could not change that. Check your internet connection.');
     }
   }
 

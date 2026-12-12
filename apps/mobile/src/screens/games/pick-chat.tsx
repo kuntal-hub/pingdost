@@ -13,6 +13,8 @@ import { useConversations } from '@/engine/hooks';
 import { catalogEntry, type GameId } from '@pingdost/games';
 import type { ConversationRecord } from '@pingdost/message-engine';
 
+import { InviteOfflineNote } from './offline-note';
+
 function ChatRow({
   conversation,
   onPick,
@@ -71,9 +73,12 @@ export function PickChatScreen({ game }: { game: GameId }) {
       data={chats}
       keyExtractor={(c) => c.conversationId}
       ListHeaderComponent={
-        <Text className="px-5 pb-2 pt-4 text-sm text-muted">
-          Where should the {catalogEntry(game).name} invitation go?
-        </Text>
+        <View className="gap-3 pt-4">
+          <InviteOfflineNote className="mx-5" />
+          <Text className="px-5 pb-2 text-sm text-muted">
+            Where should the {catalogEntry(game).name} invitation go?
+          </Text>
+        </View>
       }
       renderItem={({ item }) => (
         <ChatRow

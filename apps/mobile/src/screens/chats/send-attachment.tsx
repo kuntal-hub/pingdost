@@ -311,12 +311,12 @@ export function SendAttachmentScreen() {
             />
             <Text className="text-muted">
               {draft.size >= DIRECT_ONLY_BYTES
-                ? "Encrypted on this phone and sent straight to your contact's devices: nothing is stored on the server. Keep PingDost open until they've downloaded it."
-                : "Encrypted on this phone before it leaves. If everyone is online it goes straight to their devices; otherwise the server keeps the encrypted file only until your contact's devices have it."}
+                ? "Encrypted on this phone and sent straight to your contact's devices: PingDost never stores it. Keep PingDost open until they've downloaded it."
+                : "Encrypted on this phone before it leaves. If everyone is online it goes straight to their devices; otherwise PingDost keeps the encrypted file only until your contact's devices have it."}
             </Text>
             {inRange.length > 0 && !online ? (
               <Text className="text-muted">
-                No Internet: it goes over Wi-Fi Direct to{' '}
+                No internet: it goes phone to phone over Wi-Fi to{' '}
                 {inRange.length === 1 ? 'the phone' : `${inRange.length} phones`} nearby.
               </Text>
             ) : null}

@@ -1,9 +1,11 @@
+import { useRef } from 'react';
 import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { usePalette, useTheme } from '@/theme/theme-root';
 import { brandGradient } from '@pingdost/ui-tokens';
 
 import { Icon, type LucideIcon } from './icon';
+import { isRepeatPress } from './press';
 import { Tap, type TapProps } from './tap';
 import { Text } from './text';
 
@@ -47,6 +49,13 @@ export function Button({
   const { card, prefs } = useTheme();
   const palette = usePalette();
   const inactive = disabled || loading;
+  const lastPress = useRef(-Infinity);
+  const press = () => {
+    const at = Date.now();
+    if (isRepeatPress(lastPress.current, at)) return;
+    lastPress.current = at;
+    onPress();
+  };
   const look: StyleProp<ViewStyle> =
     variant === 'primary'
       ? {
@@ -64,7 +73,7 @@ export function Button({
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
-      onPress={onPress}
+      onPress={press}
       {...(feedback ? { feedback } : {})}
       className={`min-h-[52px] flex-row items-center justify-center gap-2 rounded-lg px-5 py-3 ${
         inactive ? 'opacity-60' : ''

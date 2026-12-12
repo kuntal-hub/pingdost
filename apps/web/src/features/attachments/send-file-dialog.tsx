@@ -128,8 +128,8 @@ export function SendFileDialog({
       />
       <p className="text-sm text-muted">
         {big
-          ? `Encrypted on this computer and sent straight to your contact's devices: nothing is stored on the server. Keep this tab open until they've downloaded it.${handle ? '' : ' If the tab closes, sharing stops.'}`
-          : "Encrypted on this computer before it leaves. If everyone is online it goes straight to their devices; otherwise the server keeps the encrypted file only until your contact's devices have it."}
+          ? `Encrypted on this computer and sent straight to your contact's devices: PingDost never stores it. Keep this tab open until they've downloaded it.${handle ? '' : ' If the tab closes, sharing stops.'}`
+          : "Encrypted on this computer before it leaves. If everyone is online it goes straight to their devices; otherwise PingDost keeps the encrypted file only until your contact's devices have it."}
       </p>
       {error && (
         <p role="alert" className="text-sm text-danger">

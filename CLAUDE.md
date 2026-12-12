@@ -80,6 +80,7 @@ Summarize ROADMAP and the top PROGRESS entry in a few lines.
 - **Phone spacing:** a class outside the scale in `ui-tokens` (`h-13`) silently does nothing. Add a step or use `h-[52px]`.
 - **Web:** `theme.ts` sets `--pd-*` variables through the CSSOM. Motion classes are `pd-*` in `styles.css`, with Calm and Off handled there. `pd-card`, `pd-floating` and `bg-brand` follow the chosen look.
 - Emoji are content only (reactions, messages). Everything else is an icon.
+- **Offline (CHANGES 2026-12-12):** decide "offline" only through `reachOf` (`@pingdost/chat-core` `connection.ts`): phone `useReach` / `useSettledReach` / `currentReach` in `src/engine/reach.ts`, web the same in `src/chat/reach.ts`. Offline and call wording lives in `chat-core` (`connection.ts`, `calls.ts`), shared by both apps. Things that travel as messages (chats, game invitations and moves) are queued offline and explained, never blocked; calls are refused offline. User-facing text says "internet connection", "PingDost", "relay", "temporary files": never server, socket, cache, TURN or sync jargon.
 
 ## Commands
 - `pnpm install`: install everything (pnpm 10.28.1 via `packageManager`). Shared exact versions live in the `catalog:` in `pnpm-workspace.yaml`.

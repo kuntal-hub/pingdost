@@ -208,7 +208,7 @@ export function describeNearby(
 /** The path a delivery took, for message info. */
 export function pathLabel(via: 'internet' | 'nearby' | 'mesh' | undefined): string | null {
   if (via === 'nearby') return 'Over Bluetooth, directly to this phone';
-  if (via === 'internet') return 'Over the internet, through the server';
-  if (via === 'mesh') return 'Over Bluetooth, through other phones nearby (relays)';
+  if (via === 'internet') return 'Over the internet, through PingDost';
+  if (via === 'mesh') return 'Over Bluetooth, passed along by other phones nearby';
   return null;
 }

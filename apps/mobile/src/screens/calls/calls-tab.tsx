@@ -1,12 +1,11 @@
 // The Calls tab (Phase 26, ADR 0029): this phone's call history (kept only here, in the
 // encrypted database; the server keeps no call record), call back, and the call settings:
 // whether incoming calls may open over the lock screen (Android 14+ lets the user turn that
-// off), and "Force relay (TURN)" for testing.
+// off), and "Always use the relay" for networks that block direct calls.
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState, FlatList, Platform, View } from 'react-native';
 
-import { OUTCOME_TEXT, duration } from '@/calls/logic';
 import { useCallPrefs } from '@/calls/prefs';
 import { dial, useCalls } from '@/calls/runtime';
 import { Avatar } from '@/components/avatar';
@@ -29,6 +28,12 @@ import { contactName } from '@/engine/contacts';
 import { useContact } from '@/engine/hooks';
 import { useChatStore } from '@/engine/runtime';
 import { useTheme } from '@/theme/theme-root';
+import {
+  CALL_OUTCOME_TEXT,
+  callDuration,
+  RELAY_SETTING_DETAIL,
+  RELAY_SETTING_LABEL,
+} from '@pingdost/chat-core';
 import type { CallHistoryEntry } from '@pingdost/message-engine';
 
 import { PingdostCalls } from '../../../modules/pingdost-calls/src';
@@ -40,7 +45,7 @@ function Row({ entry }: { entry: CallHistoryEntry }) {
   const missed = entry.direction === 'in' && entry.outcome === 'missed';
   const detail = [
     entry.video ? 'Video' : 'Voice',
-    entry.durationMs > 0 ? duration(entry.durationMs) : OUTCOME_TEXT[entry.outcome],
+    entry.durationMs > 0 ? callDuration(entry.durationMs) : CALL_OUTCOME_TEXT[entry.outcome],
     new Date(entry.startedAt).toLocaleString(),
   ].join(' · ');
   const direction = missed
@@ -116,14 +121,11 @@ function Settings() {
       ) : null}
       <View className="flex-row items-center gap-3 rounded-xl bg-surface p-4" style={card}>
         <View className="flex-1 gap-1">
-          <Text className="text-base font-bold text-foreground">Force relay (TURN)</Text>
-          <Text className="text-sm text-muted">
-            For testing: every call goes through the relay (TURN) server instead of straight between
-            the devices, as on a network that blocks direct calls. Calls fail if no relay is set up.
-          </Text>
+          <Text className="text-base font-bold text-foreground">{RELAY_SETTING_LABEL}</Text>
+          <Text className="text-sm text-muted">{RELAY_SETTING_DETAIL}</Text>
         </View>
         <Toggle
-          accessibilityLabel="Force relay (TURN)"
+          accessibilityLabel={RELAY_SETTING_LABEL}
           value={relay}
           onValueChange={(value) => void useCallPrefs.getState().update({ forceRelay: value })}
         />
@@ -131,7 +133,8 @@ function Settings() {
       <Text className="px-1 text-xs text-muted">
         This list is kept only on this phone. PingDost keeps no record of your calls. Calls are
         end-to-end encrypted and go straight between the two devices when they can; otherwise
-        PingDost&apos;s relay server forwards the encrypted media, which it cannot hear or see.
+        PingDost&apos;s relay passes on the encrypted sound and video, which it can&apos;t hear or
+        see.
       </Text>
     </View>
   );
@@ -141,6 +144,12 @@ export function CallsTabScreen() {
   const runtime = useChatStore((state) => state.runtime);
   const ended = useCalls((state) => state.call?.endedAt ?? null);
   const notice = useCalls((state) => state.notice);
+  // A notice (offline, no microphone) is for the tap that caused it: it fades after a while.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => useCalls.setState({ notice: null }), 6_000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const [entries, setEntries] = useState<CallHistoryEntry[]>([]);
   const tabInset = useTabBarInset();
 

@@ -220,7 +220,7 @@ export async function unlink(): Promise<void> {
       await api.devices.revoke(device.deviceId);
     } catch {
       notice =
-        "This browser's PingDost data was deleted, but the server could not be reached. Remove it from your phone's Devices list too.";
+        "This browser's PingDost data was deleted, but PingDost couldn't be reached to unlink it. Remove it from your phone's Devices list too.";
     }
   }
   await signOut(notice);

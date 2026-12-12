@@ -80,7 +80,7 @@ export function SettingsPage() {
       useChat.setState({ privacy: me.privacy });
       prefsChanged();
     } catch {
-      setError('Could not save that. Check your connection.');
+      setError('Could not save that. Check your internet connection.');
     }
   }
 

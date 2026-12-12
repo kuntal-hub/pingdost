@@ -32,6 +32,7 @@ import { Virtuoso, type VirtuosoHandle } from 'react-virtuoso';
 
 import { contactName, useContact } from '@/chat/contacts';
 import { useConversation, useGroup, useNames, usePresence } from '@/chat/hooks';
+import { useSettledReach } from '@/chat/reach';
 import { dropStars, setStarred, starredIn, useStars } from '@/chat/starred';
 import { prefsChanged } from '@/chat/start';
 import { useChat, useChatClient, useCircleState } from '@/chat/store';
@@ -523,6 +524,8 @@ export function ChatView() {
   const names = useNames();
   const deviceId = useSession((state) => state.device?.deviceId);
   const status = useChat((state) => state.status);
+  // The pill waits a moment before calling a slow start "can't reach" (no flash on open).
+  const reach = useSettledReach();
   const privacy = useChat((state) => state.privacy);
   const blockedIds = useChat((state) => state.blocked);
   const [conversation, setConversation] = useState<ConversationRecord>();
@@ -878,14 +881,14 @@ export function ChatView() {
         />
       )}
       {!selecting && <BackToGamePill conversationId={conversation.conversationId} />}
-      {status !== 'online' && (
+      {reach !== 'online' && (
         <p
           className="pd-rise absolute inset-x-6 top-22 z-10 rounded-lg bg-warning/20 px-4 py-1 text-center text-sm font-semibold backdrop-blur"
           role="status"
         >
-          {status === 'connecting'
-            ? 'Connecting…'
-            : 'Offline. Messages you write wait here and go out when you are back.'}
+          {reach === 'connecting'
+            ? 'Can’t reach PingDost right now. Trying again… Messages you write wait in this browser.'
+            : 'You’re offline. Messages you write wait in this browser and go out when you’re back online.'}
         </p>
       )}
       <div

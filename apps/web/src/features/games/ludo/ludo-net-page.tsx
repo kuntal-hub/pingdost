@@ -49,6 +49,7 @@ import {
   useMarkActiveGame,
 } from '../net-parts';
 import { useNow, useLudoNetGame } from '../network';
+import { NetOfflineNote } from '../offline-note';
 import { useGames } from '../store';
 import { LudoBoard } from './board';
 import { useGameSounds, useLastDice } from './ludo-page';
@@ -174,6 +175,7 @@ export function LudoNetPage() {
       </div>
 
       <DesyncNotice view={view} />
+      <NetOfflineNote />
 
       {game.phase === 'lobby' || game.phase === 'missing' || game.phase === 'invalid' || !board ? (
         <NetLobby

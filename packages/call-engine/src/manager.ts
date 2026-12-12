@@ -274,10 +274,16 @@ export class CallManager {
     });
     if (!this.#apply(active, { type: 'dial' })) throw new Error('unreachable');
     const [devices, iceServers] = await Promise.all([
-      signaling.devices(peerUserId).catch(() => [] as string[]),
+      // A lookup that fails (offline, PingDost unreachable) is not "no devices": it is the
+      // connection, and calling again can work.
+      signaling.devices(peerUserId).catch(() => null),
       platform.iceServers().catch(() => []),
     ]);
     if (!this.#current(active)) return { ...active.snap };
+    if (devices === null) {
+      this.#fail(active, 'signaling');
+      return { ...active.snap };
+    }
     if (devices.length === 0) {
       this.#fail(active, 'no_devices');
       return { ...active.snap };

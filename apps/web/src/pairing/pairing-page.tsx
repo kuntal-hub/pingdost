@@ -107,7 +107,7 @@ export function PairingPage() {
               )}
               {phase === 'failed' && (
                 <Alert tone="error">
-                  This browser could not be linked. Check your connection and try again.
+                  This browser could not be linked. Check your internet connection and try again.
                 </Alert>
               )}
               {offline && phase === 'waiting' && (

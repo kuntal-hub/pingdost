@@ -150,7 +150,7 @@ export function AvatarCropDialog({
       setError(
         caught instanceof AvatarImageError
           ? caught.message
-          : 'The picture could not be uploaded. Check your connection.',
+          : 'The picture could not be uploaded. Check your internet connection.',
       );
     } finally {
       setBusy(false);

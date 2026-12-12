@@ -12,7 +12,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RTCView } from 'react-native-webrtc';
 
-import { callStatus, inCall, showsRemoteVideo } from '@/calls/logic';
+import { inCall, showsRemoteVideo } from '@/calls/logic';
 import { useCalls } from '@/calls/runtime';
 import { Avatar } from '@/components/avatar';
 import { Icon, MicOffIcon, VideoIcon } from '@/components/icon';
@@ -20,7 +20,9 @@ import { Tap } from '@/components/tap';
 import { Text } from '@/components/text';
 import { contactName } from '@/engine/contacts';
 import { useContact } from '@/engine/hooks';
+import { useReach } from '@/engine/reach';
 import { usePalette } from '@/theme/theme-root';
+import { callStatusText } from '@pingdost/chat-core';
 
 const MARGIN = 12;
 const LIVE = ['outgoing', 'ringing', 'connecting', 'connected', 'reconnecting'];
@@ -39,6 +41,7 @@ export function CallMiniWindow() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const reach = useReach();
   const { width, height } = useWindowDimensions();
   const call = useCalls((state) => state.call);
   const remote = useCalls((state) => state.remote);
@@ -91,7 +94,7 @@ export function CallMiniWindow() {
   if (!shown) return null;
   const name = contactName(contact);
   const asked = call.videoRequest === 'in';
-  const status = asked ? 'Wants to switch to video' : callStatus(call, now);
+  const status = asked ? 'Wants to switch to video' : callStatusText(call, now, reach);
   return (
     <GestureDetector gesture={pan}>
       <Animated.View

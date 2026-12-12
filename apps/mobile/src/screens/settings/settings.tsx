@@ -87,7 +87,7 @@ export function SettingsScreen() {
             void removeDataFromThisPhone().catch(() =>
               Alert.alert(
                 'Not removed',
-                'PingDost could not reach the server, so nothing was deleted. Connect to the internet and try again.',
+                'Couldn’t reach PingDost, so nothing was deleted. Connect to the internet and try again.',
               ),
             ),
         },
@@ -163,7 +163,7 @@ export function SettingsScreen() {
           <ListRow
             icon={DatabaseIcon}
             title="Storage"
-            subtitle="Space used, automatic downloads, clear cache"
+            subtitle="Space used, automatic downloads, temporary files"
             onPress={() => router.push('/storage')}
           />
           <ListRow

@@ -60,6 +60,7 @@ import {
   RematchButton,
   useMarkActiveGame,
 } from '../net-parts';
+import { NetOfflineNote } from '../offline-note';
 
 export function LudoNetScreen({ gameId, join }: { gameId: string; join: boolean }) {
   const { dark } = useTheme();
@@ -172,6 +173,7 @@ export function LudoNetScreen({ gameId, join }: { gameId: string; join: boolean 
         }}
       />
       <DesyncNotice view={view} />
+      <NetOfflineNote />
       {game.phase === 'lobby' || game.phase === 'missing' || game.phase === 'invalid' || !board ? (
         <NetLobby
           view={view}

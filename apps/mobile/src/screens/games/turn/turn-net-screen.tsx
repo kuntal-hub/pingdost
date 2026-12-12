@@ -66,6 +66,7 @@ import {
   RematchButton,
   useMarkActiveGame,
 } from '../net-parts';
+import { NetOfflineNote } from '../offline-note';
 
 export function TurnNetScreen({
   gameId,
@@ -249,6 +250,7 @@ export function TurnNetScreen({
           }
         >
           <DesyncNotice view={view} />
+          <NetOfflineNote />
           {inLobby ? (
             <View className="w-full flex-1">{lobby}</View>
           ) : (
@@ -271,7 +273,12 @@ export function TurnNetScreen({
         </CardScreen>
       )}
       {!cards && <Stack.Screen options={{ title: entry.name, headerRight: () => barButtons }} />}
-      {!cards && <DesyncNotice view={view} />}
+      {!cards && (
+        <>
+          <DesyncNotice view={view} />
+          <NetOfflineNote />
+        </>
+      )}
       {cards ? null : inLobby ? (
         lobby
       ) : (

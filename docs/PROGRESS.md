@@ -17,6 +17,21 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-12 — Change: offline audit (calls, games, banners, plain wording, double taps) — 🔄 code done; phone check pending
+**Done:** (CHANGES 2026-12-12, the top entry)
+- Shared rules and wording: `@pingdost/chat-core` `connection.ts` (`reachOf`, banners, call and game notices) and `calls.ts` (status, outcomes, errors, Call again, relay setting). Phone `src/engine/reach.ts`, web `src/chat/reach.ts`.
+- Phone: banner (`components/offline-banner.tsx`, now also "Can't reach PingDost"), `calls/runtime.ts` (`dial` offline check and double-tap guard, `callAgain`), call screen (Call again / Close, offline status), Calls tab, games notes (`screens/games/offline-note.tsx`), `Button` repeat-press guard, wording in Storage, relay, nearby strip, send screen.
+- Web: `shell/offline-banner.tsx`, chat pill, call buttons, call overlay (Call again, path line), calls card, games notes (`features/games/offline-note.tsx`), Storage card (Remove saved files, failure shown).
+- Call engine: a failed device lookup is `signaling`, not `no_devices` (+ test; the fake hub refuses an offline device's lookup).
+**Remaining:**
+- [ ] On a phone (Metro `--clear`): airplane mode → the chat list and Games tab notes, a call from a chat and from the Calls tab shows the offline message, Call again after a declined/unanswered call, a friend game's note; stop the server with the phone online → "Can't reach PingDost" after ~6 s, gone on reconnect.
+- [ ] Earlier entries' device checks (below).
+**Verification results:**
+- Tests: chat-core 89 (15 new), call-engine 58 (1 new), mobile 234, web 44. Typecheck and ESLint for all four; Prettier. Web `build`. Phone `expo export --platform android` (all routes, Hermes) passed. `calls.int.test.ts` + `calls-webrtc.int.test.ts` 7/7 with coturn up.
+- Chrome on the dev server (the user's linked browser, offline simulated by overriding `navigator.onLine`): the banner on Chats and Games, the friends picker's note (no double banner), the chat pill, a Voice call click → the offline message (nothing sent), Ludo setup opens offline, five offline/online flips leave the right state, back online clears it. Server stopped: no banner for the first seconds, "Can't reach PingDost" after the grace, gone ~29 s after the restart.
+- Not checked: no phone was attached.
+**Next:** the phone checks above.
+
 ## 2026-12-06 — Change: starred messages, Clear chat, Back to the chat list — 🔄 code done; device check pending
 **Done:** (CHANGES 2026-12-06, the top entry)
 - Engine `clearConversation(conversationId, { keep })` (+ test in `features/features.test.ts`). Shared logic `@pingdost/chat-core` `starred.ts` (`starrable`, `starAction`, `starredList`, `staleStars`, `starNotice`, `clearChatPrompt`).

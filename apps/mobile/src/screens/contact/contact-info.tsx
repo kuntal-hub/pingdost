@@ -84,7 +84,7 @@ export function ContactInfoScreen({ userId }: { userId: string }) {
       .catch(() =>
         Alert.alert(
           block ? 'Could not block' : 'Could not unblock',
-          'Check your connection and try again.',
+          'Check your internet connection and try again.',
         ),
       )
       .finally(() => setBusy(false));

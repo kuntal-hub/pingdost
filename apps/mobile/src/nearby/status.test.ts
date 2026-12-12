@@ -147,7 +147,8 @@ describe('helpers', () => {
 
   it('names the path of a delivery', () => {
     expect(pathLabel('nearby')).toContain('Bluetooth');
-    expect(pathLabel('internet')).toContain('server');
+    expect(pathLabel('internet')).toBe('Over the internet, through PingDost');
+    expect(pathLabel('mesh')).toContain('other phones nearby');
     expect(pathLabel(undefined)).toBeNull();
   });
 

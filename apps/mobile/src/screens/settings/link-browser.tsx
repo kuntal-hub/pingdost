@@ -47,7 +47,7 @@ function messageFor(error: unknown): string {
     case 'FORBIDDEN':
       return 'Only your main phone can link a browser.';
     default:
-      return 'Could not link the browser. Check your connection and try again.';
+      return 'Could not link the browser. Check your internet connection and try again.';
   }
 }
 

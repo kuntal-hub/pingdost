@@ -8,6 +8,7 @@
 import { create } from 'zustand';
 
 import type { ChatClient } from '@/chat/client';
+import { currentReach } from '@/chat/reach';
 import { useChat } from '@/chat/store';
 import { api } from '@/session/session';
 import {
@@ -20,6 +21,7 @@ import {
   type ScreenSurface,
   type VideoEffect,
 } from '@pingdost/call-engine';
+import { callBlockedReason, canCallAgain } from '@pingdost/chat-core';
 
 import { WebCallPlatform, type CallPath } from './platform';
 import { callPrefs } from './prefs';
@@ -257,11 +259,37 @@ export function startCalls(self: { userId: string; deviceId: string }): () => vo
   };
 }
 
-/** Calls `peerUserId` from this tab. */
+/** A dial between the click and the manager's call: a second click meanwhile is the same call. */
+let dialing = false;
+
+/** Calls `peerUserId` from this tab; offline, `notice` says calls need the internet. */
 export async function dial(peerUserId: string, video: boolean): Promise<void> {
+  if (dialing) return;
+  dialing = true;
+  try {
+    await dialOnce(peerUserId, video);
+  } finally {
+    dialing = false;
+  }
+}
+
+/** "Call again" after a call that failed or went unanswered: the same person, the same kind. */
+export function callAgain(): Promise<void> {
+  const call = useCalls.getState().call;
+  if (!call || !canCallAgain(call)) return Promise.resolve();
+  return dial(call.peerUserId, call.video);
+}
+
+async function dialOnce(peerUserId: string, video: boolean): Promise<void> {
   const r = runtime;
   if (!r) return;
   useCalls.setState({ notice: null });
+  // Calls need the internet: say so at once, instead of ringing into nothing.
+  const blocked = callBlockedReason(currentReach());
+  if (blocked) {
+    useCalls.setState({ notice: blocked });
+    return;
+  }
   if (r.manager.busy) return;
   const release = await takeLock();
   if (!release) {
@@ -279,7 +307,7 @@ export async function dial(peerUserId: string, video: boolean): Promise<void> {
     release();
     r.release = null;
     if (!(error instanceof CallError)) throw error;
-    useCalls.setState({ notice: 'You are already in a call.' });
+    useCalls.setState({ notice: 'You’re already in a call.' });
   }
 }
 

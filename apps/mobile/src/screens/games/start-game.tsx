@@ -27,6 +27,7 @@ import {
 } from '@pingdost/games';
 
 import { ToggleRow } from './ludo/ludo-setup';
+import { InviteOfflineNote } from './offline-note';
 import { TurnSettingsEditor } from './turn/turn-setup';
 
 type Playable = 'ludo' | TurnGameId;
@@ -183,6 +184,7 @@ export function StartGameScreen({
             {error}
           </Text>
         )}
+        <InviteOfflineNote />
         <Button
           label="Send invitation"
           icon={SendIcon}

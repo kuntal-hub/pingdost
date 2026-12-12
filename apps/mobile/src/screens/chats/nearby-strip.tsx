@@ -25,8 +25,8 @@ export function NearbyStrip({ conversationId }: { conversationId: string }) {
         Nearby: {people.join(', ')}.{' '}
         <Text className="text-muted">
           {online
-            ? 'Files can go over Wi-Fi Direct (Send nearby).'
-            : 'Files go over Wi-Fi Direct, no Internet needed.'}
+            ? 'Files can go phone to phone over Wi-Fi (Send nearby).'
+            : 'Files go phone to phone over Wi-Fi, no internet needed.'}
         </Text>
       </Text>
     </View>

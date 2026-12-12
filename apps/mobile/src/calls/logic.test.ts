@@ -4,7 +4,6 @@ import type { CallSnapshot } from '@pingdost/call-engine';
 
 import {
   callActionsFor,
-  callStatus,
   missedCallContent,
   pushKind,
   routeAfterSwitch,
@@ -66,16 +65,7 @@ describe('push kind', () => {
   });
 });
 
-describe('call screen wording', () => {
-  it('describes each state', () => {
-    expect(callStatus(snapshot({ state: 'incoming', video: true }), 0)).toBe('Incoming video call');
-    expect(callStatus(snapshot({ state: 'ringing' }), 0)).toBe('Ringing…');
-    expect(callStatus(snapshot({ state: 'connected', connectedAt: 1_000 }), 66_000)).toBe('1:05');
-    expect(callStatus(snapshot({ state: 'ended', outcome: 'busy' }), 0)).toBe(
-      'Busy: in another call',
-    );
-  });
-
+describe('missed-call wording', () => {
   it('names the caller in a missed-call notice only when previews show senders', () => {
     expect(missedCallContent({ video: false }, 'Asha')).toEqual({
       title: 'Missed call',

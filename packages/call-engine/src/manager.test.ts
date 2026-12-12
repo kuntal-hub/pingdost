@@ -206,6 +206,17 @@ describe('CallManager', () => {
     expect(alice.ended[0]).toMatchObject({ outcome: 'failed', error: 'no_devices' });
   });
 
+  it('blames the connection, not the contact, when the device list cannot be fetched', async () => {
+    const { hub, alice, bob } = setup();
+    hub.setOnline(alice.deviceId, false);
+    await alice.manager.dial(bob.userId, { video: false });
+    expect(alice.ended[0]).toMatchObject({ outcome: 'failed', error: 'signaling' });
+    // Back online, the same call goes through.
+    hub.setOnline(alice.deviceId, true);
+    await alice.manager.dial(bob.userId, { video: false });
+    await until(() => state(bob) === 'incoming');
+  });
+
   it('resolves glare: both keep the call with the lower ID', async () => {
     const { alice, bob } = setup();
     const [a, b] = await Promise.all([

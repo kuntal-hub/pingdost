@@ -9,6 +9,8 @@ import { EmptyState } from '@/components/ui/controls';
 import { groupName } from '@/features/chats/format';
 import { catalogEntry, isPlayableGameType } from '@pingdost/games';
 
+import { InviteOfflineNote } from './offline-note';
+
 export function PickChatPage() {
   const { game = '' } = useParams();
   const type = isPlayableGameType(game) ? game : 'ludo';
@@ -24,6 +26,7 @@ export function PickChatPage() {
       <h1 className="font-display text-2xl font-extrabold">
         Play {catalogEntry(type).name} with friends
       </h1>
+      <InviteOfflineNote />
       <p className="text-sm text-muted">Where should the invitation go?</p>
       {!loading && chats.length === 0 ? (
         <EmptyState icon={MessageCircle} title="No chats yet">

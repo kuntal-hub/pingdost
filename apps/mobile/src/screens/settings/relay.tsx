@@ -187,7 +187,7 @@ export function NearbyRelayScreen() {
         </>
       )}
 
-      <ListSection title="Relay cache">
+      <ListSection title="Messages carried for others">
         <ListRow
           title={
             mesh.stored.packets === 0
@@ -197,7 +197,7 @@ export function NearbyRelayScreen() {
           subtitle={`Since PingDost started: ${mesh.carried} taken for others, ${mesh.handedOver} handed to their recipient`}
         />
         <ListRow
-          title="Clear relay cache"
+          title="Delete carried messages"
           subtitle="Deletes only messages carried for others. Your chats stay."
           {...(mesh.stored.packets > 0 ? { onPress: confirmClearRelay } : {})}
         />

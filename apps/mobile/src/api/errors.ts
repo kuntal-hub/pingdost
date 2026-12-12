@@ -84,7 +84,7 @@ export function describeError(
   if (!(error instanceof ApiError)) return { message: 'Something went wrong. Try again.' };
   if (error.kind === 'network' || error.kind === 'timeout') {
     return {
-      message: "Can't reach PingDost. Check your connection and try again.",
+      message: "Can't reach PingDost. Check your internet connection and try again.",
       offline: true,
     };
   }

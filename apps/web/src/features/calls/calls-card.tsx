@@ -1,9 +1,10 @@
-// Settings → Calls (ADR 0028): the "Force relay (TURN)" debug toggle, and in dev builds the
-// generated test media.
+// Settings → Calls (ADR 0028): "Always use the relay" (for networks that block direct calls),
+// and in dev builds the generated test media.
 import { useState } from 'react';
 
 import { Card, CardTitle } from '@/components/ui/card';
 import { Toggle } from '@/components/ui/input';
+import { RELAY_SETTING_DETAIL, RELAY_SETTING_LABEL } from '@pingdost/chat-core';
 
 import { callPrefs } from './prefs';
 
@@ -15,12 +16,12 @@ export function CallsCard() {
       <CardTitle className="mb-2">Calls</CardTitle>
       <p className="mb-2 text-sm text-muted">
         Calls are end-to-end encrypted and go straight between the two devices when they can. When
-        they cannot, PingDost&apos;s relay server forwards the encrypted media; it cannot hear or
-        see it. No call is recorded or logged.
+        they can&apos;t, PingDost&apos;s relay passes on the encrypted sound and video, which it
+        can&apos;t hear or see. No call is recorded or logged.
       </p>
       <Toggle
-        label="Force relay (TURN)"
-        description="For testing: every call goes through the relay (TURN) server instead of straight between the devices, as on a network that blocks direct calls. Calls fail if no relay is set up."
+        label={RELAY_SETTING_LABEL}
+        description={RELAY_SETTING_DETAIL}
         checked={relay}
         onChange={(value) => {
           callPrefs.setForceRelay(value);

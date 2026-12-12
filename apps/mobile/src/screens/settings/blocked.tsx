@@ -29,7 +29,9 @@ function BlockedRow({ userId }: { userId: string }) {
             useBlocks
               .getState()
               .unblock(userId)
-              .catch(() => Alert.alert('Could not unblock', 'Check your connection and try again.'))
+              .catch(() =>
+                Alert.alert('Could not unblock', 'Check your internet connection and try again.'),
+              )
               .finally(() => setBusy(false));
           }}
         />

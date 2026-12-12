@@ -31,16 +31,26 @@ import {
 } from 'react';
 
 import { contactName, useContact } from '@/chat/contacts';
+import { useReach } from '@/chat/reach';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import type { CallSnapshot, ScreenSurface } from '@pingdost/call-engine';
+import {
+  CALL_OUTCOME_TEXT,
+  callDuration,
+  callErrorText,
+  callPathText,
+  callStatusText,
+  canCallAgain,
+} from '@pingdost/chat-core';
 
 import { EffectsPanel } from './effects-panel';
 import { callPrefs } from './prefs';
 import {
   accept,
   acceptVideo,
+  callAgain,
   cameraCount,
   cancelVideoRequest,
   clearEnded,
@@ -60,41 +70,11 @@ import {
   useCalls,
 } from './runtime';
 
-const ENDED_TEXT: Record<NonNullable<CallSnapshot['outcome']>, string> = {
-  completed: 'Call ended',
-  rejected: 'Call declined',
-  busy: 'Busy: they are in another call',
-  no_answer: 'No answer',
-  missed: 'Missed call',
-  cancelled: 'Call cancelled',
-  failed: 'Call failed',
-  answered_elsewhere: 'Answered on another device',
-  declined_elsewhere: 'Declined on another device',
-};
-
-const ERROR_TEXT: Record<NonNullable<CallSnapshot['error']>, string> = {
-  media_denied: 'PingDost may not use the microphone or camera. Allow it in the site settings.',
-  media_unavailable: 'No microphone or camera was found.',
-  no_devices: 'This contact has no device that can take calls.',
-  unreachable: 'Could not reach this contact.',
-  connection: 'The connection could not be made or was lost.',
-  no_route:
-    'The two devices could not reach each other directly, and no relay server is set up to connect them (for example, when a phone is this computer’s hotspot).',
-  no_relay: 'Force relay is on, but no relay server is set up. Turn it off in Settings → Calls.',
-  signaling: 'The call could not be set up. Check your connection.',
-};
-
 /** How long "They declined video" stays. */
 const DECLINED_NOTICE_MS = 4_000;
 
 /** In a video call the controls hide after this long without a click, move or key. */
 const CONTROLS_HIDE_MS = 10_000;
-
-function duration(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1_000));
-  const m = Math.floor(seconds / 60);
-  return `${m}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 function useNow(active: boolean): number {
   const [now, setNow] = useState(() => Date.now());
@@ -104,23 +84,6 @@ function useNow(active: boolean): number {
     return () => clearInterval(timer);
   }, [active]);
   return now;
-}
-
-function statusText(call: CallSnapshot, now: number): string {
-  switch (call.state) {
-    case 'outgoing':
-      return 'Calling…';
-    case 'ringing':
-      return 'Ringing…';
-    case 'connecting':
-      return 'Connecting…';
-    case 'reconnecting':
-      return 'Reconnecting…';
-    case 'connected':
-      return duration(now - (call.connectedAt ?? now));
-    default:
-      return '';
-  }
 }
 
 /** The other side's picture is worth showing: their camera in a video call, or their screen. */
@@ -540,6 +503,7 @@ function InCall({ call }: { call: CallSnapshot }) {
   const path = useCalls((state) => state.path);
   const mirrorSelf = useCalls((state) => state.mirrorSelf);
   const now = useNow(true);
+  const reach = useReach();
   const [panel, setPanel] = useState<'devices' | 'share' | 'effects' | null>(null);
   const [cameras, setCameras] = useState(0);
   const effect = useCalls((state) => state.effect);
@@ -659,16 +623,18 @@ function InCall({ call }: { call: CallSnapshot }) {
             <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
               <p className="truncate text-lg font-semibold">{name}</p>
               <p className="text-sm" aria-live="polite">
-                {statusText(call, now)}
+                {callStatusText(call, now, reach)}
                 {call.remoteMuted && call.state === 'connected' ? ' · their microphone is off' : ''}
                 {call.remoteScreenSharing ? ' · sharing their screen' : ''}
               </p>
               {path && call.state === 'connected' && (
                 <p className="text-xs text-white/70">
-                  {path.relayed ? 'Relayed (TURN)' : 'Direct'} · {path.localType}/{path.remoteType}{' '}
-                  · {path.protocol}
-                  {call.relayOnly ? ' · relay forced' : ''} ·{' '}
-                  {((path.bytesSent + path.bytesReceived) / 1_048_576).toFixed(1)} MB
+                  {callPathText(path.relayed, call.relayOnly)}
+                  {/* The candidate types and protocol help only when debugging. */}
+                  {import.meta.env.DEV
+                    ? ` · ${path.localType}/${path.remoteType} · ${path.protocol}`
+                    : ''}{' '}
+                  · {((path.bytesSent + path.bytesReceived) / 1_048_576).toFixed(1)} MB used
                 </p>
               )}
             </div>
@@ -769,6 +735,7 @@ function Minimized({ call }: { call: CallSnapshot }) {
   const name = contactName(peer);
   const remote = useCalls((state) => state.remote);
   const now = useNow(true);
+  const reach = useReach();
   const showRemoteVideo = showsRemoteVideo(call, remote);
   useAutoPictureInPicture(showRemoteVideo);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -812,7 +779,7 @@ function Minimized({ call }: { call: CallSnapshot }) {
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{name}</p>
           <p className="truncate text-xs text-white/80" aria-live="polite">
-            {needsAttention ? 'Wants to switch to video' : statusText(call, now)}
+            {needsAttention ? 'Wants to switch to video' : callStatusText(call, now, reach)}
             {call.screenSharing ? ' · sharing your screen' : ''}
           </p>
         </div>
@@ -840,10 +807,12 @@ function Minimized({ call }: { call: CallSnapshot }) {
 }
 
 function Ended({ call }: { call: CallSnapshot }) {
+  const retry = canCallAgain(call);
   useEffect(() => {
-    const timer = setTimeout(clearEnded, call.error ? 6_000 : 3_000);
+    // A call worth trying again stays a while for its Call again button.
+    const timer = setTimeout(clearEnded, retry ? 12_000 : call.error ? 6_000 : 3_000);
     return () => clearTimeout(timer);
-  }, [call]);
+  }, [call, retry]);
   // Another tab or device took it: nothing to tell.
   if (call.outcome === 'answered_elsewhere' && call.direction === 'in') return null;
   return (
@@ -851,10 +820,23 @@ function Ended({ call }: { call: CallSnapshot }) {
       role="status"
       className="fixed inset-x-0 top-4 z-50 mx-auto w-[min(92vw,26rem)] rounded-lg border border-border bg-surface p-4 text-foreground shadow-xl"
     >
-      <p className="font-semibold">{call.outcome ? ENDED_TEXT[call.outcome] : 'Call ended'}</p>
-      {call.error && <p className="text-sm text-muted">{ERROR_TEXT[call.error]}</p>}
+      <p className="font-semibold">
+        {call.outcome ? CALL_OUTCOME_TEXT[call.outcome] : 'Call ended'}
+      </p>
+      {call.error && <p className="text-sm text-muted">{callErrorText(call.error, 'browser')}</p>}
       {call.connectedAt !== null && call.endedAt !== null && (
-        <p className="text-sm text-muted">{duration(call.endedAt - call.connectedAt)}</p>
+        <p className="text-sm text-muted">{callDuration(call.endedAt - call.connectedAt)}</p>
+      )}
+      {retry && (
+        <div className="mt-3 flex justify-end gap-2">
+          <Button variant="ghost" onClick={clearEnded}>
+            Close
+          </Button>
+          <Button onClick={() => void callAgain()}>
+            {call.video ? <Video aria-hidden size={18} /> : <Phone aria-hidden size={18} />}
+            Call again
+          </Button>
+        </div>
       )}
     </div>
   );
