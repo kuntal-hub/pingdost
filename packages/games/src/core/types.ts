@@ -21,7 +21,13 @@ export const BOT_LEVELS: readonly BotLevel[] = ['easy', 'medium', 'hard'];
  * Who plays a seat. `you`: this device's user. `computer`: a computer player (solo games only).
  * `friend`: another person, playing on their own device (games with friends, Phase 42).
  */
-export type SeatKind = 'you' | 'computer' | 'friend';
+/** `player`: one of several people sharing this device (pass and play). */
+export type SeatKind = 'you' | 'computer' | 'friend' | 'player';
+
+/** Someone at this device plays the seat: the user, or a person they pass the device to. */
+export function playsHere(kind: SeatKind | undefined): boolean {
+  return kind === 'you' || kind === 'player';
+}
 
 /**
  * A game's rules, as every game module provides them. The generic parts (lobby, event log,

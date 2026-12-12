@@ -12,7 +12,7 @@ import {
   type TurnStep,
   type TurnStepKind,
 } from './turn';
-import type { BotLevel, SeatKind } from './types';
+import { playsHere, type BotLevel, type SeatKind } from './types';
 
 /**
  * `you`: the user plays now. `rolling`: a die tumbles. `moving`: a step is shown. `them`:
@@ -66,8 +66,11 @@ export class TurnController<S extends TurnCore, M, Settings> {
 
   constructor(options: TurnControllerOptions<S, M, Settings>) {
     this.#options = options;
+    // Pass and play has no `you` seat: every seat is a person at this device (−1 as when watching).
     const you = options.seats.indexOf('you');
-    if (you < 0) throw new Error('a solo game needs the user in it');
+    if (!options.seats.some(playsHere)) {
+      throw new Error('a game on this device needs a person in it');
+    }
     this.#reportedOver = options.state.ranks !== null;
     this.#view = {
       state: options.state,
@@ -99,31 +102,33 @@ export class TurnController<S extends TurnCore, M, Settings> {
     return this.#options.pace ?? NORMAL_TURN_PACE;
   }
 
-  /** The user's move. */
+  /** The move of the person whose turn it is (the user, or in pass and play whoever holds it). */
   move(move: M): void {
-    const { state, waiting, you } = this.#view;
-    if (waiting !== 'you' || this.#rules.dice || state.current !== you) return;
+    const { state, waiting, seats } = this.#view;
+    if (waiting !== 'you' || this.#rules.dice || !playsHere(seats[state.current])) return;
     if (!this.#rules.isLegal(state, move)) return;
-    this.#show('move', you, state, this.#rules.apply(state, move), move);
+    this.#show('move', state.current, state, this.#rules.apply(state, move), move);
   }
 
-  /** The user's roll (dice games). */
+  /** The roll of the person whose turn it is (dice games). */
   roll(): void {
-    const { state, waiting, you } = this.#view;
-    if (waiting !== 'you' || !this.#rules.dice || state.current !== you) return;
-    this.#rollFor(you);
+    const { state, waiting, seats } = this.#view;
+    if (waiting !== 'you' || !this.#rules.dice || !playsHere(seats[state.current])) return;
+    this.#rollFor(state.current);
   }
 
   /**
    * The user quits before the end (Chess: resigns), which counts as a loss: the game ends at
    * once with them last (`onOver` runs before this returns, so the screen may leave right after).
+   * In pass and play (no `you` seat) the player whose turn it is resigns.
    */
   resign(): void {
     const { state, you } = this.#view;
     if (state.ranks || this.#disposed) return;
     this.#clearTimers();
-    const next = forfeitTurn(this.#rules, state, you);
-    const step: TurnStep<S, M> = { kind: 'leave', seat: you, before: state, state: next };
+    const seat = you >= 0 ? you : state.current;
+    const next = forfeitTurn(this.#rules, state, seat);
+    const step: TurnStep<S, M> = { kind: 'leave', seat, before: state, state: next };
     this.#set({ state: next, last: { ...step, id: ++this.#counter } });
     this.#options.onState?.(next);
     this.#next();
@@ -178,7 +183,8 @@ export class TurnController<S extends TurnCore, M, Settings> {
       this.#set({ waiting: 'over', legal: [] });
       if (!this.#reportedOver) {
         this.#reportedOver = true;
-        this.#options.onOver?.(state.ranks[you]!, state);
+        // Only a game with the user in it has a result for them (pass and play keeps none).
+        if (you >= 0) this.#options.onOver?.(state.ranks[you]!, state);
       }
       return;
     }
@@ -192,7 +198,7 @@ export class TurnController<S extends TurnCore, M, Settings> {
       return;
     }
     const seat = state.current;
-    if (seats[seat] === 'you') {
+    if (playsHere(seats[seat])) {
       this.#set({ waiting: 'you', legal: this.#rules.dice ? [] : this.#rules.legal(state) });
       return;
     }

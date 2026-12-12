@@ -4,7 +4,7 @@ import { YARD } from './board';
 import { chooseLudoToken } from './bot';
 import { FAST_PACE, LudoController } from './controller';
 import { ludoStatus } from './labels';
-import type { LudoState } from './rules';
+import { roll, setupLudo, type LudoState } from './rules';
 import { createLudoSolo, DEFAULT_LUDO_SOLO, restoreLudoSolo } from './solo';
 import { seededRandom } from '../core/random';
 
@@ -211,5 +211,59 @@ describe('solo games', () => {
     };
     expect(restoreLudoSolo(broken)).toBeNull();
     expect(restoreLudoSolo(JSON.parse(JSON.stringify(solo)))).toEqual(solo);
+  });
+});
+
+describe('LudoController in pass and play', () => {
+  const people = ['player', 'player', 'player', 'player'] as const;
+
+  it('four people roll and move in turn to the end, and no result is reported', () => {
+    const over = vi.fn();
+    const controller = new LudoController({
+      state: setupLudo(['red', 'green', 'yellow', 'blue']),
+      seats: people,
+      level: 'medium',
+      random: seededRandom(11),
+      pace: FAST_PACE,
+      onOver: over,
+    });
+    expect(controller.getView().you).toBe(-1);
+    const rolled = new Set<number>();
+    const helper = seededRandom(12);
+    for (let step = 0; step < 40_000; step++) {
+      const view = controller.getView();
+      if (view.waiting === 'over') break;
+      if (view.waiting === 'you-roll') {
+        rolled.add(view.state.current);
+        controller.roll();
+      } else if (view.waiting === 'you-move') {
+        controller.move(chooseLudoToken(view.state, 'medium', helper));
+      } else vi.advanceTimersByTime(100);
+    }
+    expect(controller.getView().waiting).toBe('over');
+    expect(rolled).toEqual(new Set([0, 1, 2, 3]));
+    expect(over).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  it('a game saved in the middle of a move resumes on that player’s move', () => {
+    // Seats 0 and 1 roll a 3 with every piece in the yard (no move); seat 2 rolls a 6.
+    let state = setupLudo(['red', 'green', 'yellow', 'blue']);
+    state = roll(state, 3).state;
+    state = roll(state, 3).state;
+    state = roll(state, 6).state;
+    expect(state.phase).toBe('move');
+    const controller = new LudoController({
+      state,
+      seats: people,
+      level: 'medium',
+      random: seededRandom(13),
+      pace: FAST_PACE,
+    });
+    const view = controller.getView();
+    expect(view.waiting).toBe('you-move');
+    expect(view.state.current).toBe(2);
+    expect(view.movable.length).toBeGreaterThan(0);
+    controller.dispose();
   });
 });

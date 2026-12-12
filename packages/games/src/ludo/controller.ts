@@ -15,7 +15,7 @@ import {
   type RollResult,
 } from './rules';
 import type { Random } from '../core/random';
-import type { BotLevel, SeatKind } from '../core/types';
+import { playsHere, type BotLevel, type SeatKind } from '../core/types';
 
 /** Timings in milliseconds. `fastPace` suits Motion Off (moves are still visible). */
 export interface LudoPace {
@@ -81,8 +81,11 @@ export class LudoController {
 
   constructor(options: LudoControllerOptions) {
     this.#options = options;
+    // Pass and play has no `you` seat: every seat is a person at this device.
     const you = options.seats.indexOf('you');
-    if (you < 0) throw new Error('a solo game needs the user in it');
+    if (!options.seats.some(playsHere)) {
+      throw new Error('a game on this device needs a person in it');
+    }
     this.#view = {
       state: options.state,
       seats: options.seats,
@@ -125,7 +128,8 @@ export class LudoController {
 
   /**
    * The user quits before the end, which counts as a loss: the game ends at once with them last
-   * (`onOver` runs before this returns, so the screen may leave right after).
+   * (`onOver` runs before this returns, so the screen may leave right after). In pass and play
+   * (no `you` seat) the player whose turn it is quits.
    */
   resign(): void {
     const { you } = this.#view;
@@ -133,7 +137,7 @@ export class LudoController {
     if (state.phase === 'over' || this.#disposed) return;
     this.#clearTimers();
     this.#passed = null;
-    const next = forfeitLudo(state, you);
+    const next = forfeitLudo(state, you >= 0 ? you : state.current);
     this.#update({ state: next });
     this.#options.onState?.(next);
     this.#settle();
@@ -185,7 +189,7 @@ export class LudoController {
 
   #afterRoll(): void {
     const { state } = this.#view;
-    if (state.current === this.#view.you) {
+    if (playsHere(this.#view.seats[state.current])) {
       const distinct = distinctTokens(state);
       if (this.#options.autoMove && distinct.length === 1) {
         this.#update({ waiting: 'moving', movable: [] });
@@ -222,12 +226,15 @@ export class LudoController {
       this.#update({ waiting: 'over', movable: [] });
       if (!this.#reportedOver) {
         this.#reportedOver = true;
-        const place = standings(state).findIndex((entry) => entry.seat === you) + 1;
-        this.#options.onOver?.(place);
+        // Only a game with the user in it has a result for them (pass and play keeps none).
+        if (you >= 0) {
+          const place = standings(state).findIndex((entry) => entry.seat === you) + 1;
+          this.#options.onOver?.(place);
+        }
       }
       return;
     }
-    const mine = state.current === you;
+    const mine = playsHere(seats[state.current]);
     if (state.phase === 'move') {
       // Restored in the middle of a move.
       this.#afterRoll();
