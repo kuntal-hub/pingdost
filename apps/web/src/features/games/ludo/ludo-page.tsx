@@ -286,9 +286,9 @@ function LudoGame({ game, onPlayAgain }: { game: LudoSoloGame; onPlayAgain: () =
 
 /**
  * Sounds for the game (ADR 0050): the rattle as a die starts tumbling, a tick per hop, a capture
- * or home chime as the piece lands, and a fanfare when the user wins.
+ * or home chime as the piece lands, and a fanfare when the user wins. With `everyone` (pass and
+ * play) the fanfare plays for whoever wins.
  */
-/** everyone (pass and play): the fanfare plays for whoever wins. */
 export function useGameSounds(
   view: LudoView | null,
   pace: LudoPace,

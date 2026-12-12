@@ -2,9 +2,19 @@
 // the solo screens ask first. Leaving the screen only pauses the game.
 import { Alert } from 'react-native';
 
-export function confirmQuit(title: string, confirm: string, onQuit: () => void): void {
-  Alert.alert(title, 'An unfinished game counts as a loss.', [
+/** Asks before something that can't be undone; the other button keeps playing. */
+export function confirmAction(
+  title: string,
+  message: string,
+  confirm: string,
+  onConfirm: () => void,
+): void {
+  Alert.alert(title, message, [
     { text: 'Keep playing', style: 'cancel' },
-    { text: confirm, style: 'destructive', onPress: onQuit },
+    { text: confirm, style: 'destructive', onPress: onConfirm },
   ]);
+}
+
+export function confirmQuit(title: string, confirm: string, onQuit: () => void): void {
+  confirmAction(title, 'An unfinished game counts as a loss.', confirm, onQuit);
 }

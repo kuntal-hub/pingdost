@@ -145,6 +145,8 @@ function Screens() {
       <Stack.Screen name="game/[gameId]" options={{ title: 'Ludo' }} />
       <Stack.Screen name="game/setup" options={{ title: 'Play' }} />
       <Stack.Screen name="game/play" options={{ title: 'Game' }} />
+      <Stack.Screen name="game/pass-setup" options={{ title: 'Pass and play' }} />
+      <Stack.Screen name="game/pass" options={{ title: 'Game' }} />
       <Stack.Screen
         name="game/start"
         options={{ title: 'Play a game', presentation: 'modal', ...MODAL }}

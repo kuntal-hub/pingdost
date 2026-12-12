@@ -32,6 +32,8 @@ export const SETTING_KEYS = {
   gameSolo: 'game_solo',
   /** Unfinished solo turn games (Phase 43), one per game, saved after every step. */
   gameTurnSolo: 'game_turn_solo',
+  /** Unfinished pass-and-play games (`{ ludo, turn }`), saved after every step. */
+  gamePass: 'game_pass',
 } as const;
 
 export async function readSetting<T>(

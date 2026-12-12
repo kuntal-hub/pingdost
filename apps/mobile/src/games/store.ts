@@ -7,26 +7,40 @@ import { create } from 'zustand';
 import { getCryptoContext } from '@/crypto/bootstrap';
 import { readSetting, SETTING_KEYS, writeSetting } from '@/db/settings';
 import {
+  createLudoPass,
   createLudoSolo,
+  createTurnPass,
   createTurnSolo,
+  DEFAULT_LUDO_PASS,
   DEFAULT_LUDO_SOLO,
+  defaultTurnPassOptions,
   defaultTurnSoloOptions,
+  normalizeLudoPassOptions,
   normalizeLudoSoloOptions,
+  normalizePassNames,
+  normalizeTurnPassOptions,
   normalizeStats,
   normalizeTurnSoloOptions,
   recordResult,
+  PASS_GAME_IDS,
+  restoreLudoPass,
   restoreLudoSolo,
+  restoreTurnPass,
   restoreTurnSolo,
   TURN_GAME_IDS,
   turnRules,
   type BotLevel,
   type GameId,
+  type LudoPassGame,
+  type LudoPassOptions,
   type LudoSoloGame,
   type LudoSoloOptions,
   type LudoState,
   type StatsBook,
   type TurnCore,
   type TurnGameId,
+  type TurnPassGame,
+  type TurnPassOptions,
   type TurnSoloGame,
   type TurnSoloOptions,
 } from '@pingdost/games';
@@ -35,6 +49,8 @@ const Stored = z.unknown();
 
 type TurnSetups = Partial<Record<TurnGameId, TurnSoloOptions>>;
 type TurnSolos = Partial<Record<TurnGameId, TurnSoloGame>>;
+type TurnPassSetups = Partial<Record<TurnGameId, TurnPassOptions>>;
+type TurnPasses = Partial<Record<TurnGameId, TurnPassGame>>;
 
 interface GamesState {
   loaded: boolean;
@@ -49,6 +65,12 @@ interface GamesState {
   solo: LudoSoloGame | null;
   /** The unfinished solo game of each turn game. */
   turnSolo: TurnSolos;
+  /** Pass and play: the last setups, the names last typed (four), the unfinished games. */
+  ludoPassSetup: LudoPassOptions;
+  turnPassSetups: TurnPassSetups;
+  passNames: string[];
+  ludoPass: LudoPassGame | null;
+  turnPass: TurnPasses;
   load(): Promise<void>;
   /** Starts a new solo game with these options; replacing an unfinished one records a loss. */
   startSolo(options: LudoSoloOptions): LudoSoloGame;
@@ -60,6 +82,12 @@ interface GamesState {
   /** Saves a solo turn game's state, if it is still the saved one. */
   saveTurnState(game: TurnGameId, startedAt: number, state: TurnCore): void;
   clearTurnSolo(game: TurnGameId): void;
+  /** A new pass-and-play game; it replaces an unfinished one and keeps no result. */
+  startLudoPass(options: LudoPassOptions, first?: number): LudoPassGame;
+  /** Saves the state if `startedAt` is still the saved game's (a replaced game's screen can't). */
+  saveLudoPassState(startedAt: number, state: LudoState): void;
+  startTurnPass(game: TurnGameId, options: TurnPassOptions, first?: number): TurnPassGame;
+  saveTurnPassState(game: TurnGameId, startedAt: number, state: TurnCore): void;
   setAutoMove(autoMove: boolean): void;
   setSounds(sounds: boolean): void;
   record(game: GameId, mode: { solo: BotLevel } | 'friends', won: boolean): void;
@@ -68,6 +96,21 @@ interface GamesState {
 /** The setup to show for a turn game: the last one used, else the defaults. */
 export function turnSetupOf(state: Pick<GamesState, 'turnSetups'>, game: TurnGameId) {
   return state.turnSetups[game] ?? defaultTurnSoloOptions(turnRules(game));
+}
+
+/** The pass-and-play setup to show: the last one used, with the names last typed. */
+export function ludoPassSetupOf(
+  state: Pick<GamesState, 'ludoPassSetup' | 'passNames'>,
+): LudoPassOptions {
+  return { ...state.ludoPassSetup, names: state.passNames };
+}
+
+export function turnPassSetupOf(
+  state: Pick<GamesState, 'turnPassSetups' | 'passNames'>,
+  game: TurnGameId,
+): TurnPassOptions {
+  const setup = state.turnPassSetups[game] ?? defaultTurnPassOptions(turnRules(game));
+  return { ...setup, names: state.passNames };
 }
 
 // Writes go out one at a time, in order, so a later save never lands before an earlier one.
@@ -114,6 +157,9 @@ function prefsOf(state: GamesState): unknown {
   return {
     ludoSetup: state.ludoSetup,
     turnSetups: state.turnSetups,
+    ludoPassSetup: state.ludoPassSetup,
+    turnPassSetups: state.turnPassSetups,
+    passNames: state.passNames,
     autoMove: state.autoMove,
     sounds: state.sounds,
     stats: state.stats,
@@ -139,6 +185,35 @@ function readTurnSolos(raw: unknown): TurnSolos {
   return out;
 }
 
+function passesOf(state: GamesState): unknown {
+  return { ludo: state.ludoPass, turn: state.turnPass };
+}
+
+function readTurnPasses(
+  rawSetups: unknown,
+  rawGames: unknown,
+): { setups: TurnPassSetups; games: TurnPasses } {
+  const setupsIn = (typeof rawSetups === 'object' && rawSetups !== null ? rawSetups : {}) as Record<
+    string,
+    unknown
+  >;
+  const gamesIn = (typeof rawGames === 'object' && rawGames !== null ? rawGames : {}) as Record<
+    string,
+    unknown
+  >;
+  const setups: TurnPassSetups = {};
+  const games: TurnPasses = {};
+  for (const id of PASS_GAME_IDS) {
+    if (id === 'ludo') continue;
+    if (setupsIn[id] !== undefined) {
+      setups[id] = normalizeTurnPassOptions(turnRules(id), setupsIn[id]);
+    }
+    const game = restoreTurnPass(turnRules(id), gamesIn[id]);
+    if (game) games[id] = game;
+  }
+  return { setups, games };
+}
+
 export const useGames = create<GamesState>()((set, get) => ({
   loaded: false,
   ludoSetup: DEFAULT_LUDO_SOLO,
@@ -148,19 +223,30 @@ export const useGames = create<GamesState>()((set, get) => ({
   stats: {},
   solo: null,
   turnSolo: {},
+  ludoPassSetup: DEFAULT_LUDO_PASS,
+  turnPassSetups: {},
+  passNames: normalizePassNames([]),
+  ludoPass: null,
+  turnPass: {},
 
   async load() {
     if (get().loaded) return;
     const { db } = (await getCryptoContext()).database;
-    const [prefs, solo, turnSolo] = await Promise.all([
+    const [prefs, solo, turnSolo, passes] = await Promise.all([
       readSetting(db, SETTING_KEYS.games, Stored),
       readSetting(db, SETTING_KEYS.gameSolo, Stored),
       readSetting(db, SETTING_KEYS.gameTurnSolo, Stored),
+      readSetting(db, SETTING_KEYS.gamePass, Stored),
     ]);
     const value = (typeof prefs === 'object' && prefs !== null ? prefs : {}) as Record<
       string,
       unknown
     >;
+    const saved = (typeof passes === 'object' && passes !== null ? passes : {}) as Record<
+      string,
+      unknown
+    >;
+    const turnPasses = readTurnPasses(value.turnPassSetups, saved.turn);
     set({
       loaded: true,
       ludoSetup: normalizeLudoSoloOptions(value.ludoSetup),
@@ -170,6 +256,13 @@ export const useGames = create<GamesState>()((set, get) => ({
       stats: normalizeStats(value.stats),
       solo: restoreLudoSolo(solo),
       turnSolo: readTurnSolos(turnSolo),
+      ludoPassSetup: value.ludoPassSetup
+        ? normalizeLudoPassOptions(value.ludoPassSetup)
+        : DEFAULT_LUDO_PASS,
+      turnPassSetups: turnPasses.setups,
+      passNames: normalizePassNames(value.passNames),
+      ludoPass: restoreLudoPass(saved.ludo),
+      turnPass: turnPasses.games,
     });
   },
 
@@ -228,6 +321,42 @@ export const useGames = create<GamesState>()((set, get) => ({
     set({ turnSolo: next });
     unsaved.delete(SETTING_KEYS.gameTurnSolo);
     persist(SETTING_KEYS.gameTurnSolo, next);
+  },
+
+  startLudoPass(options, first = 0) {
+    const game = createLudoPass(options, Date.now(), first);
+    set({ ludoPass: game, ludoPassSetup: game.options, passNames: game.options.names });
+    unsaved.delete(SETTING_KEYS.gamePass);
+    persist(SETTING_KEYS.gamePass, passesOf(get()));
+    persist(SETTING_KEYS.games, prefsOf(get()));
+    return game;
+  },
+
+  saveLudoPassState(startedAt, state) {
+    const current = get().ludoPass;
+    if (!current || current.startedAt !== startedAt) return;
+    set({ ludoPass: { ...current, state } });
+    persistSoon(SETTING_KEYS.gamePass, () => passesOf(get()));
+  },
+
+  startTurnPass(game, options, first = 0) {
+    const created = createTurnPass(turnRules(game), options, Date.now(), first);
+    set({
+      turnPass: { ...get().turnPass, [game]: created },
+      turnPassSetups: { ...get().turnPassSetups, [game]: created.options },
+      passNames: created.options.names,
+    });
+    unsaved.delete(SETTING_KEYS.gamePass);
+    persist(SETTING_KEYS.gamePass, passesOf(get()));
+    persist(SETTING_KEYS.games, prefsOf(get()));
+    return created;
+  },
+
+  saveTurnPassState(game, startedAt, state) {
+    const current = get().turnPass[game];
+    if (!current || current.startedAt !== startedAt) return;
+    set({ turnPass: { ...get().turnPass, [game]: { ...current, state } } });
+    persistSoon(SETTING_KEYS.gamePass, () => passesOf(get()));
   },
 
   setAutoMove(autoMove) {

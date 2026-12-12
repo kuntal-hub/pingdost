@@ -20,6 +20,7 @@ import {
   LUDO_COLOR_NAMES,
   LUDO_COLORS,
   type BotLevel,
+  type LudoColor,
   type LudoSettings,
   type LudoSoloOptions,
 } from '@pingdost/games';
@@ -55,8 +56,94 @@ export function ToggleRow({
   );
 }
 
-export function LudoSetupScreen() {
+/** The four colours to pick from (solo: the user's; pass and play: Player 1's). */
+export function LudoColorPicker({
+  title,
+  value,
+  onChange,
+}: {
+  title: string;
+  value: LudoColor;
+  onChange: (color: LudoColor) => void;
+}) {
   const { dark } = useTheme();
+  const colors = gameBoardColors(dark);
+  return (
+    <View className="gap-2">
+      <Text accessibilityRole="header" className="px-2 font-bold text-muted">
+        {title}
+      </Text>
+      <View className="flex-row justify-around">
+        {LUDO_COLORS.map((color) => {
+          const look = colors.players[color];
+          const selected = value === color;
+          return (
+            <Tap
+              key={color}
+              accessibilityRole="radio"
+              accessibilityLabel={LUDO_COLOR_NAMES[color]}
+              accessibilityState={{ selected }}
+              feedback="selection"
+              onPress={() => onChange(color)}
+              className="items-center gap-1 p-1"
+            >
+              <View
+                className="items-center justify-center rounded-full"
+                style={{
+                  width: 52,
+                  height: 52,
+                  backgroundColor: look.fill,
+                  borderWidth: 3,
+                  borderColor: look.ring,
+                  boxShadow: selected ? `0 0 0 4px ${look.ring}` : undefined,
+                }}
+              >
+                <ShapeGlyph color={color} size={22} fill={look.on} />
+              </View>
+              <Text className={`text-sm ${selected ? 'font-bold text-foreground' : 'text-muted'}`}>
+                {LUDO_COLOR_NAMES[color]}
+              </Text>
+            </Tap>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Ludo's rule switches. */
+export function LudoRulesSection({
+  settings,
+  onChange,
+}: {
+  settings: LudoSettings;
+  onChange: (change: Partial<LudoSettings>) => void;
+}) {
+  return (
+    <ListSection title="Rules">
+      <ToggleRow
+        title="Roll a 6 to start"
+        subtitle="Off: any roll brings a piece out."
+        value={settings.needSix}
+        onChange={(needSix) => onChange({ needSix })}
+      />
+      <ToggleRow
+        title="Walls"
+        subtitle="Two of your pieces on one square block everyone else."
+        value={settings.blockades}
+        onChange={(blockades) => onChange({ blockades })}
+      />
+      <ToggleRow
+        title="End at the first winner"
+        subtitle="Off: the others play on for places."
+        value={settings.stopAtFirstWinner}
+        onChange={(stopAtFirstWinner) => onChange({ stopAtFirstWinner })}
+      />
+    </ListSection>
+  );
+}
+
+export function LudoSetupScreen() {
   const loaded = useGames((state) => state.loaded);
   const saved = useGames((state) => state.solo);
   const autoMove = useGames((state) => state.autoMove);
@@ -72,7 +159,6 @@ export function LudoSetupScreen() {
 
   const setRule = (change: Partial<LudoSettings>) =>
     setOptions((current) => ({ ...current, settings: { ...current.settings, ...change } }));
-  const colors = gameBoardColors(dark);
   const unfinished = saved !== null && saved.state.phase !== 'over';
 
   return (
@@ -107,68 +193,13 @@ export function LudoSetupScreen() {
           <Text className="px-2 text-sm text-muted">{LEVEL_DETAIL[options.level]}</Text>
         </View>
 
-        <View className="gap-2">
-          <Text accessibilityRole="header" className="px-2 font-bold text-muted">
-            Your color
-          </Text>
-          <View className="flex-row justify-around">
-            {LUDO_COLORS.map((color) => {
-              const look = colors.players[color];
-              const selected = options.you === color;
-              return (
-                <Tap
-                  key={color}
-                  accessibilityRole="radio"
-                  accessibilityLabel={LUDO_COLOR_NAMES[color]}
-                  accessibilityState={{ selected }}
-                  feedback="selection"
-                  onPress={() => setOptions({ ...options, you: color })}
-                  className="items-center gap-1 p-1"
-                >
-                  <View
-                    className="items-center justify-center rounded-full"
-                    style={{
-                      width: 52,
-                      height: 52,
-                      backgroundColor: look.fill,
-                      borderWidth: 3,
-                      borderColor: look.ring,
-                      boxShadow: selected ? `0 0 0 4px ${look.ring}` : undefined,
-                    }}
-                  >
-                    <ShapeGlyph color={color} size={22} fill={look.on} />
-                  </View>
-                  <Text
-                    className={`text-sm ${selected ? 'font-bold text-foreground' : 'text-muted'}`}
-                  >
-                    {LUDO_COLOR_NAMES[color]}
-                  </Text>
-                </Tap>
-              );
-            })}
-          </View>
-        </View>
+        <LudoColorPicker
+          title="Your color"
+          value={options.you}
+          onChange={(you) => setOptions({ ...options, you })}
+        />
 
-        <ListSection title="Rules">
-          <ToggleRow
-            title="Roll a 6 to start"
-            subtitle="Off: any roll brings a piece out."
-            value={options.settings.needSix}
-            onChange={(needSix) => setRule({ needSix })}
-          />
-          <ToggleRow
-            title="Walls"
-            subtitle="Two of your pieces on one square block everyone else."
-            value={options.settings.blockades}
-            onChange={(blockades) => setRule({ blockades })}
-          />
-          <ToggleRow
-            title="End at the first winner"
-            subtitle="Off: the others play on for places."
-            value={options.settings.stopAtFirstWinner}
-            onChange={(stopAtFirstWinner) => setRule({ stopAtFirstWinner })}
-          />
-        </ListSection>
+        <LudoRulesSection settings={options.settings} onChange={setRule} />
 
         <ListSection title="While playing">
           <ToggleRow

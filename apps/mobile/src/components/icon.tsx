@@ -7,6 +7,7 @@ import ArchiveIcon from 'lucide-react-native/icons/archive';
 import ArchiveRestoreIcon from 'lucide-react-native/icons/archive-restore';
 import ArrowDownIcon from 'lucide-react-native/icons/arrow-down';
 import ArrowLeftIcon from 'lucide-react-native/icons/arrow-left';
+import ArrowLeftRightIcon from 'lucide-react-native/icons/arrow-left-right';
 import BadgeCheckIcon from 'lucide-react-native/icons/badge-check';
 import BanIcon from 'lucide-react-native/icons/ban';
 import BellIcon from 'lucide-react-native/icons/bell';
@@ -249,6 +250,7 @@ export {
   ArchiveRestoreIcon,
   ArrowDownIcon,
   ArrowLeftIcon,
+  ArrowLeftRightIcon,
   BadgeCheckIcon,
   BanIcon,
   BellIcon,

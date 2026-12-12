@@ -107,6 +107,14 @@ const router = createBrowserRouter([
         ...page(() => import('@/features/games/pick-chat-page').then((m) => m.PickChatPage)),
       },
       {
+        path: 'games/pass/:game/setup',
+        ...page(() => import('@/features/games/pass/pass-setup-page').then((m) => m.PassSetupPage)),
+      },
+      {
+        path: 'games/pass/:game',
+        ...page(() => import('@/features/games/pass/pass-page').then((m) => m.PassPage)),
+      },
+      {
         path: 'games/:game/setup',
         ...page(() => import('@/features/games/turn/turn-setup-page').then((m) => m.TurnSetupPage)),
       },

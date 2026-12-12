@@ -5,6 +5,8 @@ import { Dialog } from '@/components/ui/menu';
 
 export interface QuitAsk {
   title: string;
+  /** What happens; default: an unfinished game counts as a loss. */
+  message?: string;
   confirm: string;
   run: () => void;
 }
@@ -17,7 +19,7 @@ export function QuitDialog({ ask, onClose }: { ask: QuitAsk | null; onClose: () 
         if (!open) onClose();
       }}
       title={ask?.title ?? 'End this game?'}
-      description="An unfinished game counts as a loss."
+      description={ask?.message ?? 'An unfinished game counts as a loss.'}
     >
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>
