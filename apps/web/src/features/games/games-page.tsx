@@ -1,7 +1,7 @@
 // The Games page (Phases 41–43, ADR 0049): games with friends (your turn, playing, invitations),
 // unfinished solo games, the games to play, friends online to invite, the results kept in this
 // browser, and what is coming. Games with friends live in their chat.
-import { Play, UsersRound } from 'lucide-react';
+import { ArrowLeftRight, Play, UsersRound } from 'lucide-react';
 import { Link } from 'react-router';
 
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,12 @@ import {
   BOT_LEVELS,
   catalogEntry,
   GAME_CATALOG,
+  isPassGame,
   isTurnGameId,
   LUDO_COLOR_NAMES,
+  ludoPassPlayer,
+  PASS_GAME_IDS,
+  passSummary,
   totals,
   TURN_GAME_IDS,
   turnRules,
@@ -21,6 +25,7 @@ import {
 
 import { FriendGames, FriendsOnline } from './friend-games';
 import { GameLogo } from './game-logo';
+import { passPlayPath, passSetupPath } from './pass/pass-empty';
 import { useGames } from './store';
 
 function players(entry: CatalogEntry): string {
@@ -84,6 +89,41 @@ function ContinueCards() {
   return <>{cards}</>;
 }
 
+function PassContinueCards() {
+  const ludoPass = useGames((state) => state.ludoPass);
+  const turnPass = useGames((state) => state.turnPass);
+  const cards = [];
+  if (ludoPass && ludoPass.state.phase !== 'over') {
+    const { options, state } = ludoPass;
+    cards.push(
+      <ContinueCard
+        key="pass-ludo"
+        game="ludo"
+        to={passPlayPath('ludo')}
+        detail={passSummary(
+          options.names,
+          options.players,
+          ludoPassPlayer(ludoPass, state.current),
+        )}
+      />,
+    );
+  }
+  for (const id of PASS_GAME_IDS) {
+    if (id === 'ludo') continue;
+    const game = turnPass[id];
+    if (!game || game.state.ranks) continue;
+    cards.push(
+      <ContinueCard
+        key={`pass-${id}`}
+        game={id}
+        to={passPlayPath(id)}
+        detail={passSummary(game.options.names, game.options.players, game.state.current)}
+      />,
+    );
+  }
+  return <>{cards}</>;
+}
+
 function GameCard({ entry }: { entry: CatalogEntry }) {
   return (
     <section className="pd-card flex flex-col gap-3 rounded-2xl p-4">
@@ -108,6 +148,14 @@ function GameCard({ entry }: { entry: CatalogEntry }) {
             Friends
           </Link>
         </Button>
+        {isPassGame(entry.id) && (
+          <Button asChild variant="secondary" className="col-span-2">
+            <Link to={passSetupPath(entry.id)} title="Several people take turns on this computer">
+              <ArrowLeftRight aria-hidden size={18} />
+              Pass and play
+            </Link>
+          </Button>
+        )}
       </div>
     </section>
   );
@@ -161,6 +209,7 @@ export function GamesPage() {
       <h1 className="font-display text-2xl font-extrabold">Games</h1>
       <FriendGames />
       <ContinueCards />
+      <PassContinueCards />
       <div className="grid gap-4 sm:grid-cols-2">
         {available.map((entry) => (
           <GameCard key={entry.id} entry={entry} />
@@ -187,8 +236,8 @@ export function GamesPage() {
         </section>
       )}
       <p className="text-xs text-muted">
-        Games against the computer run only in this browser, and your results stay here. PingDost
-        keeps no record of the games you play.
+        Games against the computer and pass and play run only in this browser, and your results stay
+        here. PingDost keeps no record of the games you play.
       </p>
     </div>
   );

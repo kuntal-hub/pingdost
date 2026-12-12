@@ -8,7 +8,7 @@ import { ScrollView, View } from 'react-native';
 import { Button } from '@/components/button';
 import { useTabBarInset } from '@/components/floating-tab-bar';
 import { GameLogo } from '@/components/game-logo';
-import { PlayIcon, UsersRoundIcon } from '@/components/icon';
+import { ArrowLeftRightIcon, PlayIcon, UsersRoundIcon } from '@/components/icon';
 import { TabHeader } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useGames } from '@/games/store';
@@ -20,6 +20,9 @@ import {
   GAME_CATALOG,
   isTurnGameId,
   LUDO_COLOR_NAMES,
+  ludoPassPlayer,
+  PASS_GAME_IDS,
+  passSummary,
   totals,
   turnRules,
   TURN_GAME_IDS,
@@ -99,6 +102,42 @@ function ContinueCards() {
   return <>{cards}</>;
 }
 
+function PassContinueCards() {
+  const ludoPass = useGames((state) => state.ludoPass);
+  const turnPass = useGames((state) => state.turnPass);
+  const play = (game: string) => router.push({ pathname: '/game/pass', params: { game } });
+  const cards = [];
+  if (ludoPass && ludoPass.state.phase !== 'over') {
+    const { options, state } = ludoPass;
+    cards.push(
+      <ContinueCard
+        key="pass-ludo"
+        game="ludo"
+        detail={passSummary(
+          options.names,
+          options.players,
+          ludoPassPlayer(ludoPass, state.current),
+        )}
+        onContinue={() => play('ludo')}
+      />,
+    );
+  }
+  for (const id of PASS_GAME_IDS) {
+    if (id === 'ludo') continue;
+    const game = turnPass[id];
+    if (!game || game.state.ranks) continue;
+    cards.push(
+      <ContinueCard
+        key={`pass-${id}`}
+        game={id}
+        detail={passSummary(game.options.names, game.options.players, game.state.current)}
+        onContinue={() => play(id)}
+      />,
+    );
+  }
+  return <>{cards}</>;
+}
+
 function GameCard({ entry }: { entry: CatalogEntry }) {
   const { card } = useTheme();
   const solo = () =>
@@ -129,6 +168,16 @@ function GameCard({ entry }: { entry: CatalogEntry }) {
           />
         </View>
       </View>
+      {entry.passAndPlay && (
+        <Button
+          label="Pass and play"
+          icon={ArrowLeftRightIcon}
+          variant="secondary"
+          feedback="selection"
+          accessibilityHint="Several people take turns on this phone"
+          onPress={() => router.push({ pathname: '/game/pass-setup', params: { game: entry.id } })}
+        />
+      )}
     </View>
   );
 }
@@ -223,6 +272,7 @@ export function GamesHomeScreen() {
         <GamesOfflineNote />
         <FriendGames />
         <ContinueCards />
+        <PassContinueCards />
         {available.map((entry) => (
           <GameCard key={entry.id} entry={entry} />
         ))}
@@ -230,8 +280,8 @@ export function GamesHomeScreen() {
         <Records />
         <ComingSoon />
         <Text className="px-6 text-xs text-muted">
-          Games against the computer run only on this phone, and your results stay here. PingDost
-          keeps no record of the games you play.
+          Games against the computer and pass and play run only on this phone, and your results stay
+          here. PingDost keeps no record of the games you play.
         </Text>
       </ScrollView>
     </View>
