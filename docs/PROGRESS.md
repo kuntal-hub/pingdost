@@ -17,6 +17,21 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-13 — Phone checks and speed pass (vivo V2437, Android 16, 120 Hz) — 🔄 partial
+**Done:** (CHANGES 2026-12-12, "Phone speed"; branch `pass-and-play`)
+- On the phone: pass and play (Ludo with 4 players, Chess resign, Tic-Tac-Toe offline), the offline banners, a call refused offline.
+- Tabs: Chats, Calls and Games render their screen directly (`Slot`), no single-screen native stack. Game logos: expo-image from `gameLogoSvg` (ui-tokens, 5 tests) instead of react-native-svg.
+**Remaining:**
+- [ ] Opening a chat: one frame of ~130–250 ms (view creation ~80 ms, first draw ~135 ms, about 80% of it react-native-svg icons and the full-screen wallpaper; `backgroundImage` gradients are parsed on the UI thread).
+- [ ] The first touch costs 20–30 ms on the UI thread (not looked at yet).
+- [ ] Memory: the dev build reaches ~700 MB on this phone (native heap ~300 MB, JS heap ~21 MB), and vivo's memory guard kills it every 2½ min (`dumpsys activity exit-info`: SIGNALED 9, importance 100). The served bundle is 13.8 MB of JS compiled on the phone; check a release-style build (Hermes bytecode) before blaming the app. A try with a bytecode file through a manifest proxy did not load it.
+- [ ] Still unchecked on the phone: "Can't reach PingDost" with the server stopped, Call again after an unanswered call.
+**Verification results:**
+- `pnpm turbo run typecheck lint test` for mobile, ui-tokens and web: 9/9 tasks, 1,061 tests.
+- Slowest frame per tab switch (gfxinfo framestats, production JS on the dev build): Games 200–290 → 124–136 ms, Calls ~100 → 66–77, Chats ~89 → 52–56, Settings 83–109 (unchanged).
+**Known issues:** react-native-svg on Android paints each `SvgView` into a new bitmap on the UI thread, again after every detach or prop change; fixing that in the library needs a native build (ask the user first). The dev build is debuggable, so its Java/Kotlin runs slower than release.
+**Next:** the remaining items above, then merge `pass-and-play` to main when the user agrees.
+
 ## 2026-12-12 — Change: pass and play (several people on one device) — 🔄 code done; phone check pending
 **Done:** (CHANGES 2026-12-12, the top entry; ADR 0049 amendment 2026-12-12; branch `pass-and-play`)
 - Games package: seat kind `'player'` + `playsHere` (both controllers), `CatalogEntry.passAndPlay`, `core/turn-pass.ts` (names, options, saves, `passSummary`), `ludo/pass.ts`, `turnPassStatus` / `ludoPassStatus`; tests.

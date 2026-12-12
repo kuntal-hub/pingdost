@@ -369,3 +369,77 @@ export const GAME_LOGOS: Record<GameLogoKey, GameLogo> = {
     ],
   },
 };
+
+/** `rgba(r, g, b, a)` as a hex color and its opacity; other colors pass through. */
+function splitColor(color: string): { color: string; opacity?: number } {
+  const match = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/.exec(color);
+  if (!match) return { color };
+  const hex = match
+    .slice(1, 4)
+    .map((part) => Number(part).toString(16).padStart(2, '0'))
+    .join('');
+  return { color: `#${hex.toUpperCase()}`, opacity: Number(match[4]) };
+}
+
+/** The fill and stroke attributes, with rgba() split into color and opacity. */
+function paintOf(kind: 'fill' | 'stroke', color: string | undefined): string {
+  if (!color) return kind === 'fill' ? ' fill="none"' : '';
+  if (color === 'none') return ` ${kind}="none"`;
+  const split = splitColor(color);
+  return (
+    ` ${kind}="${split.color}"` +
+    (split.opacity === undefined ? '' : ` ${kind}-opacity="${split.opacity}"`)
+  );
+}
+
+function shapeSvg(shape: GameLogoShape, shadow: boolean): string {
+  const fill = shadow ? (shape.fill ? GAME_LOGO_SHADOW : undefined) : shape.fill;
+  const stroke = shadow ? (shape.stroke ? GAME_LOGO_SHADOW : undefined) : shape.stroke;
+  const paint =
+    paintOf('fill', fill) +
+    paintOf('stroke', stroke) +
+    (shape.strokeWidth === undefined ? '' : ` stroke-width="${shape.strokeWidth}"`) +
+    ' stroke-linecap="round" stroke-linejoin="round"';
+  const move = shadow ? 'translate(0 1.5) ' : '';
+  const transform = (extra: string | undefined) => {
+    const value = `${move}${extra ?? ''}`.trim();
+    return value ? ` transform="${value}"` : '';
+  };
+  switch (shape.kind) {
+    case 'rect':
+      return (
+        `<rect x="${shape.x}" y="${shape.y}" width="${shape.w}" height="${shape.h}" ` +
+        `rx="${shape.r ?? 0}"${transform(shape.transform)}${paint}/>`
+      );
+    case 'circle':
+      return (
+        `<circle cx="${shape.cx}" cy="${shape.cy + (shadow ? 1.5 : 0)}" r="${shape.r}"` +
+        `${shape.dash ? ` stroke-dasharray="${shape.dash}"` : ''}${paint}/>`
+      );
+    case 'path':
+      return `<path d="${shape.d}"${transform(shape.transform)}${paint}/>`;
+  }
+}
+
+/**
+ * A logo as a standalone SVG document on its 48 by 48 grid: the same drawing as the apps'
+ * components (tile gradient, rounded clip, shadows, sheen). The phone hands it to its image
+ * loader, which draws it away from the UI thread and keeps it in memory (CHANGES 2026-12-12).
+ */
+export function gameLogoSvg(key: GameLogoKey): string {
+  const art = GAME_LOGOS[key];
+  const shapes = art.shapes
+    .map((shape) => (shape.shadow ? shapeSvg(shape, true) : '') + shapeSvg(shape, false))
+    .join('');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${GAME_LOGO_SIZE}" height="${GAME_LOGO_SIZE}" ` +
+    `viewBox="0 0 ${GAME_LOGO_SIZE} ${GAME_LOGO_SIZE}">` +
+    `<defs><linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="${art.tile[0]}"/><stop offset="1" stop-color="${art.tile[1]}"/>` +
+    `</linearGradient><clipPath id="clip"><rect width="${GAME_LOGO_SIZE}" height="${GAME_LOGO_SIZE}" ` +
+    `rx="${GAME_LOGO_RADIUS}"/></clipPath></defs>` +
+    `<g clip-path="url(#clip)"><rect width="${GAME_LOGO_SIZE}" height="${GAME_LOGO_SIZE}" fill="url(#tile)"/>` +
+    shapes +
+    `<path d="${GAME_LOGO_SHEEN.d}"${paintOf('fill', GAME_LOGO_SHEEN.fill)}/></g></svg>`
+  );
+}

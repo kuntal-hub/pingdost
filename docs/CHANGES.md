@@ -4,6 +4,14 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-12 — Phone speed: lighter tab switches and game logos
+The user's request: the app should feel as smooth as WhatsApp, measured on their phone (vivo, Android 16, 120 Hz). Done as a follow-up to Phases 35 and 43, not a new phase. No REQ deviation; nothing looks different.
+1. **Tabs:** the Chats, Calls and Games tabs each held a native stack with a single screen. Every time a tab came back into view, Android rebuilt that stack's screen and app bar, which cost one long frame on each tab switch and on Back from a chat. These tabs now render their screen directly (`Slot` in their `_layout.tsx`); Settings keeps its stack (it has many screens). The screens use nothing stack-specific.
+2. **Game logos:** react-native-svg paints each drawing into a new bitmap on the main thread the first time it shows, and again after every re-attach. The 13 logos took about 270 ms per Games tab visit. `GameLogo` on the phone now shows the same drawing as an SVG image through expo-image (`gameLogoSvg` in `@pingdost/ui-tokens`, decoded off the main thread and kept in memory). The web keeps drawing them inline.
+3. **Measured** (production JavaScript on the dev build; slowest frame of a tab switch): Games 200–290 ms → 124–136 ms, Calls ~100 → 66–77 ms, Chats ~89 → 52–56 ms; Settings unchanged (83–109 ms). Dev builds are slower than release builds, so these are upper bounds.
+- *Still open:* opening a chat has one frame of roughly 130–250 ms (creating its views and drawing its icons and wallpaper). The dev build used ~700 MB on this phone and vivo's memory guard closed it every 2½ minutes; most of that is the dev setup compiling 13.8 MB of JavaScript on the phone, which a release build doesn't do (not yet proven on the device).
+- *Affects:* 35 (tab bar), 43 (game logos). Phone: JS only, no new build needed.
+
 ### 2026-12-12 — Pass and play: several people take turns on one device
 The user's request: "multiple people can play in one device", for every game where it works (up to each game's player limit, Ludo four), but not the card games, since every player's cards must stay hidden. Done as a follow-up to Phases 41–44, not a new phase. No REQ deviation. Design: `docs/superpowers/specs/2026-12-12-pass-and-play-design.md`; ADR 0049 amendment 2026-12-12.
 1. **Games:** Ludo, Snakes and Ladders, Dots and Boxes (2–4 players), Tic-Tac-Toe, Connect Four and Chess (2). Last Card, Call Bridge, Poker and 29 have no pass and play.
