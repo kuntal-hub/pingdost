@@ -312,27 +312,37 @@ function LudoGame({ game, onPlayAgain }: { game: LudoSoloGame; onPlayAgain: () =
   );
 }
 
-/** A haptic for captures, pieces reaching home, and the user's rolls. */
-export function useEventHaptics(view: LudoView | null): void {
+/**
+ * A haptic for captures and pieces reaching home: the user's own, or with `everyone` (pass and
+ * play) anyone's.
+ */
+export function useEventHaptics(view: LudoView | null, everyone = false): void {
   const seen = useRef({ move: 0, roll: 0 });
   useEffect(() => {
     if (!view) return;
     const move = view.lastMove;
     if (move && move.id !== seen.current.move) {
       seen.current.move = move.id;
-      const involvesYou = move.seat === view.you || move.captures.some((c) => c.seat === view.you);
+      const involvesYou =
+        everyone || move.seat === view.you || move.captures.some((c) => c.seat === view.you);
       if (move.captures.length > 0 && involvesYou) haptic('medium');
-      else if (move.to === HOME && move.seat === view.you) haptic('success');
+      else if (move.to === HOME && (everyone || move.seat === view.you)) haptic('success');
     }
-  }, [view]);
+  }, [view, everyone]);
 }
 
 /**
  * Sounds for the game (ADR 0050): the rattle as a die starts tumbling, a tick per hop, a capture
  * or home chime as the piece lands, and a fanfare when the user wins. Scheduled sounds keep
- * playing across re-renders and stop when the screen closes.
+ * playing across re-renders and stop when the screen closes. `everyone` (pass and play): the
+ * fanfare plays for whoever wins.
  */
-export function useGameSounds(view: LudoView | null, pace: LudoPace, moves: boolean): void {
+export function useGameSounds(
+  view: LudoView | null,
+  pace: LudoPace,
+  moves: boolean,
+  everyone = false,
+): void {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seen = useRef<{ move: number; rolling: boolean; over: boolean } | null>(null);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -363,9 +373,9 @@ export function useGameSounds(view: LudoView | null, pace: LudoPace, moves: bool
     }
     if (view.waiting === 'over' && !seen.current.over) {
       seen.current.over = true;
-      if (view.state.players[view.you]?.rank === 1) at(400, 'win');
+      if (everyone || view.state.players[view.you]?.rank === 1) at(400, 'win');
     }
-  }, [view, pace, moves]);
+  }, [view, pace, moves, everyone]);
 }
 
 /** Each player's last roll, for the die in their panel. */

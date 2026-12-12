@@ -300,7 +300,6 @@ export function TurnDie({
   state,
   waiting,
   last,
-  you,
   moves,
   pace,
   onRoll,
@@ -309,7 +308,6 @@ export function TurnDie({
   state: TurnCore;
   waiting: TurnWaiting;
   last: TurnLast<TurnCore, unknown> | null;
-  you: number;
   moves: boolean;
   pace: TurnPace;
   onRoll: () => void;
@@ -327,7 +325,8 @@ export function TurnDie({
         rolling={rolling}
         rollId={last?.id ?? 0}
         look={look}
-        ready={waiting === 'you' && state.current === you}
+        // `you` waiting means someone at this device rolls now (pass and play: whoever's turn).
+        ready={waiting === 'you'}
         onRoll={onRoll}
         size={56}
         moves={moves}
@@ -344,12 +343,16 @@ interface StepView {
   last: TurnLast<TurnCore, unknown> | null;
 }
 
-/** Sounds per step (ADR 0050's set) and a haptic for the result; a restored game is silent. */
+/**
+ * Sounds per step (ADR 0050's set) and a haptic for the result; a restored game is silent.
+ * `everyone` (pass and play): every player's closed box buzzes, and any win plays the fanfare.
+ */
 export function useTurnFeedback(
   rules: AnyTurnRules,
   view: StepView | null,
   pace: TurnPace,
   moves: boolean,
+  everyone = false,
 ): void {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seen = useRef<{ step: number; rolling: boolean; over: boolean } | null>(null);
@@ -390,15 +393,20 @@ export function useTurnFeedback(
             (s, i) => s > (last.before as DotsState).scores[i]!,
           );
         playGameSound(closed ? 'capture' : 'hop');
-        if (closed && last.seat === view.you) haptic('light');
+        if (closed && (everyone || last.seat === view.you)) haptic('light');
       }
     }
     if (view.waiting === 'over' && !seen.current.over) {
       seen.current.over = true;
-      const place = view.you >= 0 ? view.state.ranks?.[view.you] : undefined;
-      const won = place === 1 && !view.state.left[view.you] && !isDraw(view.state);
-      if (won) at(400, 'win');
-      if (view.you >= 0) haptic(won ? 'success' : 'warning');
+      if (everyone) {
+        if (!isDraw(view.state)) at(400, 'win');
+        haptic('success');
+      } else {
+        const place = view.you >= 0 ? view.state.ranks?.[view.you] : undefined;
+        const won = place === 1 && !view.state.left[view.you] && !isDraw(view.state);
+        if (won) at(400, 'win');
+        if (view.you >= 0) haptic(won ? 'success' : 'warning');
+      }
     }
-  }, [rules, view, pace, moves]);
+  }, [rules, view, pace, moves, everyone]);
 }

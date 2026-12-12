@@ -315,7 +315,7 @@ export function LudoBoard({
   onMove,
 }: LudoBoardProps) {
   const colors = gameBoardColors(dark);
-  const { state, lastMove, movable, you, waiting } = view;
+  const { state, lastMove, movable, waiting } = view;
   const moverHops = lastMove ? (lastMove.from === YARD ? 1 : lastMove.to - lastMove.from) : 0;
   const hopFor = (seat: number, token: number, color: LudoColor): Hop | null => {
     if (!lastMove) return null;
@@ -344,7 +344,8 @@ export function LudoBoard({
   const pieces = ludoStacks(state, rotation)
     .map((piece) => ({
       ...piece,
-      movable: piece.seat === you && piece.seat === state.current && movable.includes(piece.token),
+      // Filled only while someone at this device picks a piece (pass and play: whoever's turn).
+      movable: piece.seat === state.current && movable.includes(piece.token),
     }))
     .sort((a, b) => Number(a.movable) - Number(b.movable) || a.y - b.y || a.layer - b.layer);
 

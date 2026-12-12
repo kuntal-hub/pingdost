@@ -281,7 +281,6 @@ function TurnSoloGameView({
             state={view.state}
             waiting={view.waiting}
             last={view.last}
-            you={view.you}
             animate={motion === 'full'}
             pace={pace}
             onRoll={() => controller.roll()}

@@ -256,7 +256,6 @@ export function TurnNetPage({ gameId, rules }: { gameId: string; rules: AnyTurnR
             state={state}
             waiting={view.waiting}
             last={view.last}
-            you={view.you}
             animate={motion === 'full'}
             pace={pace}
             onRoll={() => controller.roll()}

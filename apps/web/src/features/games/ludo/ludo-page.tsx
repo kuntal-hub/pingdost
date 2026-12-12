@@ -288,7 +288,13 @@ function LudoGame({ game, onPlayAgain }: { game: LudoSoloGame; onPlayAgain: () =
  * Sounds for the game (ADR 0050): the rattle as a die starts tumbling, a tick per hop, a capture
  * or home chime as the piece lands, and a fanfare when the user wins.
  */
-export function useGameSounds(view: LudoView | null, pace: LudoPace, animate: boolean): void {
+/** everyone (pass and play): the fanfare plays for whoever wins. */
+export function useGameSounds(
+  view: LudoView | null,
+  pace: LudoPace,
+  animate: boolean,
+  everyone = false,
+): void {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seen = useRef<{ move: number; rolling: boolean; over: boolean } | null>(null);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -319,9 +325,9 @@ export function useGameSounds(view: LudoView | null, pace: LudoPace, animate: bo
     }
     if (view.waiting === 'over' && !seen.current.over) {
       seen.current.over = true;
-      if (view.state.players[view.you]?.rank === 1) at(400, 'win');
+      if (everyone || view.state.players[view.you]?.rank === 1) at(400, 'win');
     }
-  }, [view, pace, animate]);
+  }, [view, pace, animate, everyone]);
 }
 
 /** Each player's last roll, for the die in their panel. */

@@ -387,7 +387,7 @@ export function LudoPieces({
   onMove,
 }: PiecesProps) {
   const cell = size / 15;
-  const { state, lastMove, movable, you } = view;
+  const { state, lastMove, movable } = view;
   const moverHops = lastMove ? (lastMove.from === YARD ? 1 : lastMove.to - lastMove.from) : 0;
 
   const hopFor = (seat: number, token: number, color: LudoColor): Hop | null => {
@@ -434,9 +434,9 @@ export function LudoPieces({
           rotation={rotation}
           hop={hopFor(piece.seat, piece.token, piece.color)}
           popDelay={moverHops * hopMs}
-          movable={
-            piece.seat === you && piece.seat === state.current && movable.includes(piece.token)
-          }
+          // `movable` is filled only while someone at this device picks a piece (the user, or in
+          // pass and play whoever's turn it is), so it never lets a computer's or friend's go.
+          movable={piece.seat === state.current && movable.includes(piece.token)}
           onPress={onMove}
           dark={dark}
           moves={moves}

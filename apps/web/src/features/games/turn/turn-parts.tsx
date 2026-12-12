@@ -215,7 +215,6 @@ export function TurnDie({
   state,
   waiting,
   last,
-  you,
   animate,
   pace,
   onRoll,
@@ -224,7 +223,6 @@ export function TurnDie({
   state: TurnCore;
   waiting: TurnWaiting;
   last: TurnLast<TurnCore, unknown> | null;
-  you: number;
   animate: boolean;
   pace: TurnPace;
   onRoll: () => void;
@@ -240,7 +238,8 @@ export function TurnDie({
       rolling={rolling}
       rollId={last?.id ?? 0}
       look={look}
-      ready={waiting === 'you' && state.current === you}
+      // `you` waiting means someone at this device rolls now (pass and play: whoever's turn).
+      ready={waiting === 'you'}
       animate={animate}
       duration={pace.roll}
       size={56}
@@ -290,12 +289,16 @@ interface StepView {
   last: TurnLast<TurnCore, unknown> | null;
 }
 
-/** Sounds per step (ADR 0050's set); a restored game is silent. */
+/**
+ * Sounds per step (ADR 0050's set); a restored game is silent. `everyone` (pass and play): any
+ * win plays the fanfare.
+ */
 export function useTurnSounds(
   rules: AnyTurnRules,
   view: StepView | null,
   pace: TurnPace,
   animate: boolean,
+  everyone = false,
 ): void {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const seen = useRef<{ step: number; rolling: boolean; over: boolean } | null>(null);
@@ -341,12 +344,13 @@ export function useTurnSounds(
     }
     if (view.waiting === 'over' && !seen.current.over) {
       seen.current.over = true;
-      const won =
-        view.you >= 0 &&
-        view.state.ranks?.[view.you] === 1 &&
-        !view.state.left[view.you] &&
-        !isDraw(view.state);
+      const won = everyone
+        ? !isDraw(view.state)
+        : view.you >= 0 &&
+          view.state.ranks?.[view.you] === 1 &&
+          !view.state.left[view.you] &&
+          !isDraw(view.state);
       if (won) at(400, 'win');
     }
-  }, [rules, view, pace, animate]);
+  }, [rules, view, pace, animate, everyone]);
 }
