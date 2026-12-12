@@ -27,6 +27,10 @@ export const PRIVACY_EXPLAINER: readonly PrivacySection[] = [
     body: 'Only people in your circle can message you, call you or add you to a group. To enforce that, our server keeps the list of who is in whose circle until either of you removes the other or deletes the account, and keeps circle requests for at most 30 days. A request shows the other person only your public profile.',
   },
   {
+    title: 'Your profile picture',
+    body: 'If you add a picture, our server keeps a small and a large copy so others can see it; it is not end-to-end encrypted. You choose who sees it: everyone, your circle, your circle except some people, only some people, or only you. Our server checks that choice every time someone loads it; everyone else, and anyone you block, sees your initials. Removing it or deleting your account deletes it from our server.',
+  },
+  {
     title: 'Without a backup, history cannot come back',
     body: 'If you lose every device and have no backup, your messages are gone: we never had them, so we cannot restore them. Make a backup in Settings → Backup and keep the recovery phrase safe.',
   },

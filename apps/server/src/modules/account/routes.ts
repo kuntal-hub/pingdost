@@ -1,16 +1,17 @@
 /**
- * Account module: `GET/PATCH /v1/me`, exact username lookup and signed avatar uploads
- * (Phases 5–6). Group names and avatars are not here: they are E2EE group content.
+ * Account module: `GET/PATCH /v1/me`, the profile picture (`PUT/DELETE /v1/me/avatar`, ADR
+ * 0057), exact username lookup and people search (Phases 5–6, 38). Group names and pictures are
+ * not here: they are E2EE group content.
  */
 import type { FastifyPluginCallback, preHandlerAsyncHookHandler } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import {
-  AvatarUploadSignatureSchema,
   DeleteAccountRequestSchema,
   MeResponseSchema,
   UpdateMeRequestSchema,
+  UploadAvatarRequestSchema,
   UserLookupResponseSchema,
   UserSearchQuerySchema,
   UserSearchResponseSchema,
@@ -18,9 +19,9 @@ import {
   UsernameSchema,
   type MeResponse,
   type UpdateMeRequest,
+  type UserLookupResponse,
 } from '@pingdost/shared-types';
 
-import { isOwnAvatarUrl, signAvatarUpload, type CloudinarySettings } from './cloudinary';
 import type { AccountDeletion } from './deletion';
 import { searchWordsOf, type UserSearch } from './search';
 import type { Clock } from '../../infra/clock';
@@ -31,6 +32,8 @@ import type { Budget } from '../../infra/throttles';
 import { authOf } from '../auth/guard';
 import { DEFAULT_PRIVACY, type AuthCollections, type UserDoc } from '../auth/repo';
 import { contextOf } from '../auth/routes';
+import type { AvatarService } from '../avatars/service';
+import { privacyOf } from '../avatars/visibility';
 
 export interface AccountRoutesOptions {
   collections: AuthCollections;
@@ -38,8 +41,8 @@ export interface AccountRoutesOptions {
   limits: RouteLimits;
   clock: Clock;
   lookupBudget: Budget;
-  /** Undefined when the Cloudinary variables are not set: avatars are then disabled. */
-  cloudinary: CloudinarySettings | undefined;
+  /** Profile pictures (ADR 0057). */
+  avatars: AvatarService;
   /** After a user changed their privacy preferences (the presence cache). */
   onPrivacyChanged?: (userId: string) => void;
   /** Account deletion (ADR 0036). */
@@ -48,7 +51,7 @@ export interface AccountRoutesOptions {
   search: UserSearch;
 }
 
-export function toMe(user: UserDoc): MeResponse {
+export function toMe(user: UserDoc, avatars: Pick<AvatarService, 'ownUrl'>): MeResponse {
   return {
     userId: user._id,
     username: user.username,
@@ -56,7 +59,8 @@ export function toMe(user: UserDoc): MeResponse {
     status: user.status,
     authProviders: user.authProviders,
     displayName: user.displayName,
-    avatarUrl: user.avatarUrl,
+    avatarUrl: avatars.ownUrl(user),
+    avatarPrivacy: privacyOf(user),
     // Accounts made before a preference existed get its default.
     privacy: { ...DEFAULT_PRIVACY, ...user.privacy },
     accountIdentityKey: user.accountIdentityKey,
@@ -70,7 +74,7 @@ export const accountRoutes: FastifyPluginCallback<AccountRoutesOptions> = (
   done,
 ) => {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
-  const { collections, authenticate, limits, clock, cloudinary } = options;
+  const { collections, authenticate, limits, clock, avatars } = options;
   const lookups = new WindowCounter(
     options.lookupBudget.limit,
     options.lookupBudget.windowMs,
@@ -83,27 +87,27 @@ export const accountRoutes: FastifyPluginCallback<AccountRoutesOptions> = (
     return user;
   }
 
-  function changes(userId: string, input: UpdateMeRequest): Record<string, unknown> {
+  function changes(user: UserDoc, input: UpdateMeRequest): Record<string, unknown> {
     const set: Record<string, unknown> = {};
     if (input.displayName !== undefined) {
       set.displayName = input.displayName;
       set.searchWords = searchWordsOf(input.displayName);
     }
-    if (input.avatarUrl !== undefined) {
-      const ours =
-        input.avatarUrl === null ||
-        (cloudinary !== undefined && isOwnAvatarUrl(cloudinary, userId, input.avatarUrl));
-      if (!ours) {
-        throw new AppError('VALIDATION_FAILED', {
-          detail: 'avatarUrl must be your uploaded avatar.',
-        });
-      }
-      set.avatarUrl = input.avatarUrl;
-    }
+    if (input.avatarPrivacy) set.avatarPrivacy = avatars.privacyUpdate(user, input.avatarPrivacy);
     for (const [name, value] of Object.entries(input.privacy ?? {})) {
       if (value !== undefined) set[`privacy.${name}`] = value;
     }
     return set;
+  }
+
+  /** Someone's public profile as `viewerId` sees it. */
+  async function profileFor(user: UserDoc, viewerId: string): Promise<UserLookupResponse> {
+    return {
+      userId: user._id,
+      username: user.username!,
+      displayName: user.displayName,
+      avatarUrl: await avatars.urlFor(user, viewerId),
+    };
   }
 
   app.get(
@@ -113,7 +117,7 @@ export const accountRoutes: FastifyPluginCallback<AccountRoutesOptions> = (
       preHandler: authenticate,
       schema: { response: { 200: MeResponseSchema } },
     },
-    async (request) => toMe(await currentUser(authOf(request).userId)),
+    async (request) => toMe(await currentUser(authOf(request).userId), avatars),
   );
 
   app.patch(
@@ -127,13 +131,43 @@ export const accountRoutes: FastifyPluginCallback<AccountRoutesOptions> = (
       const { userId } = authOf(request);
       const user = await collections.users.findOneAndUpdate(
         { _id: userId },
-        { $set: { ...changes(userId, request.body), updatedAt: new Date(clock.now()) } },
+        {
+          $set: {
+            ...changes(await currentUser(userId), request.body),
+            updatedAt: new Date(clock.now()),
+          },
+        },
         { returnDocument: 'after' },
       );
       if (!user) throw new AppError('UNAUTHENTICATED');
       if (request.body.privacy) options.onPrivacyChanged?.(userId);
-      return toMe(user);
+      if (request.body.avatarPrivacy) avatars.changed(userId);
+      return toMe(user, avatars);
     },
+  );
+
+  // The profile picture (ADR 0057): both sizes in one request, made by the app.
+  app.put(
+    '/v1/me/avatar',
+    {
+      config: { rateLimit: limits.avatarChange },
+      preHandler: authenticate,
+      schema: { body: UploadAvatarRequestSchema, response: { 200: MeResponseSchema } },
+    },
+    async (request) => {
+      const { userId } = authOf(request);
+      return toMe(await avatars.upload(userId, request.body), avatars);
+    },
+  );
+
+  app.delete(
+    '/v1/me/avatar',
+    {
+      config: { rateLimit: limits.avatarChange },
+      preHandler: authenticate,
+      schema: { response: { 200: MeResponseSchema } },
+    },
+    async (request) => toMe(await avatars.remove(authOf(request).userId), avatars),
   );
 
   app.get(
@@ -147,7 +181,8 @@ export const accountRoutes: FastifyPluginCallback<AccountRoutesOptions> = (
       },
     },
     async (request) => {
-      const budget = lookups.hit(authOf(request).userId);
+      const viewerId = authOf(request).userId;
+      const budget = lookups.hit(viewerId);
       if (!budget.allowed) {
         throw new AppError('RATE_LIMITED', { retryAfterSeconds: budget.retryAfterSeconds });
       }
@@ -157,12 +192,7 @@ export const accountRoutes: FastifyPluginCallback<AccountRoutesOptions> = (
         status: 'active',
       });
       if (!user?.username) throw new AppError('NOT_FOUND');
-      return {
-        userId: user._id,
-        username: user.username,
-        displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-      };
+      return profileFor(user, viewerId);
     },
   );
 
@@ -197,27 +227,7 @@ export const accountRoutes: FastifyPluginCallback<AccountRoutesOptions> = (
         status: 'active',
       });
       if (!user?.username) throw new AppError('NOT_FOUND');
-      return {
-        userId: user._id,
-        username: user.username,
-        displayName: user.displayName,
-        avatarUrl: user.avatarUrl,
-      };
-    },
-  );
-
-  app.post(
-    '/v1/me/avatar/sign',
-    {
-      config: { rateLimit: limits.avatarSign },
-      preHandler: authenticate,
-      schema: { response: { 200: AvatarUploadSignatureSchema } },
-    },
-    (request) => {
-      if (!cloudinary) {
-        throw new AppError('UNAVAILABLE', { detail: 'Avatar uploads are not configured.' });
-      }
-      return signAvatarUpload(cloudinary, authOf(request).userId, clock.now());
+      return profileFor(user, authOf(request).userId);
     },
   );
 

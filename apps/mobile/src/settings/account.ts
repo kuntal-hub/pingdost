@@ -10,6 +10,7 @@ import {
   type MeResponse,
   type PrivacyPrefs,
   type UpdateMeRequest,
+  type UploadAvatarRequest,
 } from '@pingdost/shared-types';
 
 interface AccountState {
@@ -18,6 +19,8 @@ interface AccountState {
   privacy: PrivacyPrefs | null;
   load(): Promise<MeResponse>;
   update(body: UpdateMeRequest): Promise<MeResponse>;
+  /** Sets the profile picture (ADR 0057); null removes it. */
+  setAvatar(pictures: UploadAvatarRequest | null): Promise<MeResponse>;
 }
 
 async function cachePrivacy(privacy: PrivacyPrefs): Promise<void> {
@@ -47,6 +50,13 @@ export const useAccount = create<AccountState>()((set) => ({
     const me = await api.account.updateMe(body);
     set({ me, privacy: me.privacy });
     await cachePrivacy(me.privacy).catch(() => undefined);
+    return me;
+  },
+  async setAvatar(pictures) {
+    const me = pictures
+      ? await api.account.uploadAvatar(pictures)
+      : await api.account.removeAvatar();
+    set({ me, privacy: me.privacy });
     return me;
   },
 }));

@@ -15,6 +15,7 @@ import {
 } from '@pingdost/shared-types';
 
 import { circleStateOf, type CircleState } from './circle-logic';
+import { syncProfiles } from './contacts';
 
 export { circleStateOf, type CircleState } from './circle-logic';
 
@@ -83,6 +84,10 @@ export const useCircle = create<CircleStoreState>()((set, get) => ({
         const next = { members, incoming: requests.incoming, outgoing: requests.outgoing };
         set({ ...next, loaded: true });
         await cache(next).catch(() => undefined);
+        // Pictures and names in chats come from the contacts cache (ADR 0057).
+        await syncProfiles([...members, ...requests.incoming, ...requests.outgoing]).catch(
+          () => undefined,
+        );
       } finally {
         loading = undefined;
       }

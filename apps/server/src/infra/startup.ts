@@ -16,7 +16,6 @@ const GROUP_SECRETS: Readonly<Record<string, readonly string[]>> = {
   objectStore: ['accessKey', 'secretKey'],
   zeptomail: ['apiKey'],
   facebook: ['appSecret'],
-  cloudinary: ['apiSecret'],
   fcm: ['serviceAccountJsonBase64'],
   webPush: ['vapidPrivateKey'],
   turn: ['sharedSecret'],

@@ -10,7 +10,7 @@ import type {
   HistorySyncStatus,
 } from '@pingdost/message-engine';
 import type { IncomingCallSignal } from '@pingdost/protocol';
-import type { PrivacyPrefs } from '@pingdost/shared-types';
+import type { MeResponse, PrivacyPrefs } from '@pingdost/shared-types';
 import type { TransportStatus } from '@pingdost/transport';
 
 import {
@@ -45,6 +45,7 @@ export type BusMessage =
   | { type: 'presence'; userId: string; online: boolean }
   | {
       type: 'prefs';
+      me: MeResponse | null;
       privacy: PrivacyPrefs | null;
       blocked: string[];
       circle: CircleLists | null;

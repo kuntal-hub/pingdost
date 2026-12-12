@@ -1,8 +1,10 @@
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { describeError } from '@/api/errors';
 import { ProfileFormSchema } from '@/auth/forms';
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { ListRow, ListSection } from '@/components/list-row';
 import { Notice } from '@/components/notice';
@@ -10,17 +12,17 @@ import { Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { useForm } from '@/forms/use-form';
 import { useAccount } from '@/settings/account';
-import { AvatarError, avatarUploadsEnabled, pickAndUploadAvatar } from '@/settings/avatar';
+import { AvatarError, pickAvatar } from '@/settings/avatar';
 import { usePalette } from '@/theme/theme-root';
+import { avatarVisibilitySummary } from '@pingdost/chat-core';
 
 type Status = { tone: 'error' | 'success'; message: string } | null;
 
 export function ProfileScreen() {
+  const router = useRouter();
   const palette = usePalette();
   const me = useAccount((state) => state.me);
   const [loadError, setLoadError] = useState<string | null>(null);
-  // Hidden until the server confirms it can sign uploads (Cloudinary configured).
-  const [avatars, setAvatars] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const form = useForm(ProfileFormSchema, { displayName: me?.displayName ?? '' });
@@ -33,7 +35,6 @@ export function ProfileScreen() {
         (loaded) => form.setValue('displayName', loaded.displayName ?? ''),
         (error: unknown) => setLoadError(describeError(error).message),
       );
-    avatarUploadsEnabled().then(setAvatars, () => setAvatars(false));
     // Once, on arrival.
   }, []);
 
@@ -47,9 +48,9 @@ export function ProfileScreen() {
     setAvatarBusy(true);
     setStatus(null);
     try {
-      const avatarUrl = remove ? null : await pickAndUploadAvatar();
-      if (avatarUrl === null && !remove) return;
-      await useAccount.getState().update({ avatarUrl });
+      const pictures = remove ? null : await pickAvatar();
+      if (pictures === null && !remove) return;
+      await useAccount.getState().setAvatar(pictures);
       setStatus({ tone: 'success', message: remove ? 'Picture removed.' : 'Picture updated.' });
     } catch (error) {
       const message = error instanceof AvatarError ? error.message : describeError(error).message;
@@ -71,36 +72,41 @@ export function ProfileScreen() {
     );
   }
 
+  const name = me.displayName ?? (me.username ? `@${me.username}` : me.email);
+
   return (
     <Screen offlineBanner>
-      {avatars && (
-        <View className="items-center gap-3">
+      <View className="items-center gap-3">
+        <View
+          accessible
+          accessibilityLabel={me.avatarUrl ? 'Your profile picture' : 'Your initials'}
+        >
+          <Avatar url={me.avatarUrl} name={name} size={112} />
+        </View>
+        <View className="flex-row gap-3">
+          <Button
+            label={me.avatarUrl ? 'Change picture' : 'Add picture'}
+            variant="secondary"
+            loading={avatarBusy}
+            onPress={() => void changeAvatar(false)}
+          />
           {me.avatarUrl && (
-            <Image
-              source={{ uri: me.avatarUrl }}
-              accessibilityIgnoresInvertColors
-              accessibilityLabel="Your profile picture"
-              className="h-[96px] w-[96px] rounded-full"
+            <Button
+              label="Remove"
+              variant="ghost"
+              disabled={avatarBusy}
+              onPress={() => void changeAvatar(true)}
             />
           )}
-          <View className="flex-row gap-3">
-            <Button
-              label={me.avatarUrl ? 'Change picture' : 'Add picture'}
-              variant="secondary"
-              loading={avatarBusy}
-              onPress={() => void changeAvatar(false)}
-            />
-            {me.avatarUrl && (
-              <Button
-                label="Remove"
-                variant="ghost"
-                disabled={avatarBusy}
-                onPress={() => void changeAvatar(true)}
-              />
-            )}
-          </View>
         </View>
-      )}
+      </View>
+      <ListSection>
+        <ListRow
+          title="Who can see my picture"
+          subtitle={avatarVisibilitySummary(me.avatarPrivacy)}
+          onPress={() => router.push('/avatar-privacy')}
+        />
+      </ListSection>
 
       <TextField
         label="Display name"

@@ -38,7 +38,7 @@ A linked browser (ADR 0019) must chat with the same engine as the phone (REQ §8
    - message info, search (highlights) and settings (privacy synced with the account, notifications, shortcuts, unlink);
    - shortcuts: Ctrl+K, Alt+N, Enter, Shift+Enter, ↑, Esc.
    - Screens and the engine load on demand: the first chunk is about 264 kB.
-7. **CSP:** `img-src` adds `https://res.cloudinary.com` (public profile pictures, ADR 0008).
+7. **CSP:** `img-src` adds `https://res.cloudinary.com` (public profile pictures, ADR 0008). *Since ADR 0057 (2026-12-12): the API origin instead; pictures come from our server.*
 
 ## Consequences
 - **Phase 18** adds attachments to `features/attachments/attachment-view.tsx` (a placeholder now) and sync to the leader runtime. The chat client already exposes `attachmentRecipients`, `sendAttachment` and `releaseAttachment`.

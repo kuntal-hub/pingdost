@@ -6,8 +6,9 @@ import { installNotices } from '@/push/push';
 import { onSignedOut, signOut } from '@/session/session';
 
 import { CHANNEL, leaderGreeting, RemoteChat, type BusMessage } from './bus';
+import { syncContacts } from './contacts';
 import { startLeader, type LeaderRuntime } from './leader';
-import { useChat } from './store';
+import { circlePeople, useChat } from './store';
 
 const LOCK = 'pingdost-connection';
 const REVOKED = 'This browser was unlinked from your phone, so its PingDost data was deleted.';
@@ -54,10 +55,12 @@ export function startChat(): () => void {
         break;
       case 'prefs':
         useChat.setState({
+          me: message.me,
           privacy: message.privacy,
           blocked: message.blocked,
           circle: message.circle,
         });
+        if (message.circle) syncContacts(circlePeople(message.circle));
         break;
       default:
         remote.handle(message);

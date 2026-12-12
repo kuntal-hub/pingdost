@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { UsernameSchema } from './auth';
 import { EpochMsSchema, IdSchema } from './common';
-import { DisplayNameSchema } from './profile';
+import { AvatarUrlSchema, DisplayNameSchema } from './profile';
 
 /** People one account's circle can hold. */
 export const MAX_CIRCLE = 1_000;
@@ -17,12 +17,15 @@ export const CIRCLE_REQUESTS_PER_DAY = 20;
 /** Requests one account may have waiting at once. */
 export const MAX_PENDING_CIRCLE_REQUESTS = 100;
 
-/** The other person, as the server shows them: their public profile only. */
+/**
+ * The other person, as the server shows them: their public profile only. The picture is null
+ * when they have none or do not show it to the caller (ADR 0057).
+ */
 export const CirclePersonSchema = z.object({
   userId: IdSchema,
   username: UsernameSchema.nullable(),
   displayName: DisplayNameSchema.nullable(),
-  avatarUrl: z.url().nullable(),
+  avatarUrl: AvatarUrlSchema.nullable(),
 });
 export type CirclePerson = z.infer<typeof CirclePersonSchema>;
 

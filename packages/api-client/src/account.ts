@@ -1,5 +1,4 @@
 import {
-  AvatarUploadSignatureSchema,
   ClaimKeysResponseSchema,
   DeviceChallengeResponseSchema,
   DeviceOwnerResponseSchema,
@@ -10,7 +9,6 @@ import {
   UserKeysResponseSchema,
   UserLookupResponseSchema,
   UserSearchResponseSchema,
-  type AvatarUploadSignature,
   type ClaimKeysResponse,
   type DeleteAccountRequest,
   type DeviceChallengeResponse,
@@ -20,6 +18,7 @@ import {
   type RegisterDeviceRequest,
   type RegisterDeviceResponse,
   type UpdateMeRequest,
+  type UploadAvatarRequest,
   type UploadKeysRequest,
   type UserKeysResponse,
   type UserLookupResponse,
@@ -40,7 +39,12 @@ export interface AccountApi {
    * At most 10 results with their circle state, never an email.
    */
   searchUsers(q: string, signal?: AbortSignal): Promise<UserSearchResult[]>;
-  signAvatarUpload(): Promise<AvatarUploadSignature>;
+  /**
+   * Sets the profile picture (ADR 0057): the app's square picture (at most 500×500) and its
+   * thumbnail (at most 100×100), WebP or JPEG, base64.
+   */
+  uploadAvatar(body: UploadAvatarRequest): Promise<MeResponse>;
+  removeAvatar(): Promise<MeResponse>;
   /** Emails a code that confirms deleting the account (ADR 0036). */
   sendDeletionCode(): Promise<void>;
   /** Deletes the account for good: every device is revoked and the account record removed. */
@@ -74,12 +78,16 @@ export function accountApi(client: ApiClient): AccountApi {
         path: `/v1/users/${encodeURIComponent(userId)}`,
         response: UserLookupResponseSchema,
       }),
-    signAvatarUpload: () =>
+    uploadAvatar: (body) =>
       client.request({
-        method: 'POST',
-        path: '/v1/me/avatar/sign',
-        response: AvatarUploadSignatureSchema,
+        method: 'PUT',
+        path: '/v1/me/avatar',
+        body,
+        response: MeResponseSchema,
+        timeoutMs: 60_000,
       }),
+    removeAvatar: () =>
+      client.request({ method: 'DELETE', path: '/v1/me/avatar', response: MeResponseSchema }),
     sendDeletionCode: () => client.request({ method: 'POST', path: '/v1/me/delete/code' }),
     deleteAccount: (body) => client.request({ method: 'POST', path: '/v1/me/delete', body }),
   };

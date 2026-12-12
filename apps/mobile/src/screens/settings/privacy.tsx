@@ -9,6 +9,7 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useBlocks } from '@/engine/blocks';
 import { useAccount } from '@/settings/account';
+import { avatarVisibilitySummary } from '@pingdost/chat-core';
 import type { PrivacyPrefs } from '@pingdost/shared-types';
 
 const options: { key: keyof PrivacyPrefs; title: string; subtitle: string }[] = [
@@ -47,6 +48,7 @@ export function PrivacyScreen() {
   const router = useRouter();
   const blockedCount = useBlocks((state) => state.ids.length);
   const privacy = useAccount((state) => state.privacy);
+  const avatarPrivacy = useAccount((state) => state.me?.avatarPrivacy);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,6 +93,11 @@ export function PrivacyScreen() {
         ))}
       </ListSection>
       <ListSection>
+        <ListRow
+          title="Profile picture"
+          subtitle={avatarPrivacy ? avatarVisibilitySummary(avatarPrivacy) : 'Everyone'}
+          onPress={() => router.push('/avatar-privacy')}
+        />
         <ListRow
           title="Blocked contacts"
           subtitle={blockedCount === 0 ? 'None' : String(blockedCount)}

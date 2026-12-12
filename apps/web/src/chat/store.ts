@@ -3,7 +3,13 @@
 // settings and blocks.
 import { create } from 'zustand';
 
-import type { CircleMember, CircleRequest, PrivacyPrefs } from '@pingdost/shared-types';
+import type {
+  CircleMember,
+  CirclePerson,
+  CircleRequest,
+  MeResponse,
+  PrivacyPrefs,
+} from '@pingdost/shared-types';
 import type { TransportStatus } from '@pingdost/transport';
 
 import type { ChatClient } from './client';
@@ -14,6 +20,11 @@ export interface CircleLists {
   members: CircleMember[];
   incoming: CircleRequest[];
   outgoing: CircleRequest[];
+}
+
+/** Everyone in the lists, members and requests. */
+export function circlePeople(circle: CircleLists): CirclePerson[] {
+  return [...circle.members, ...circle.incoming, ...circle.outgoing];
 }
 
 /** How a person relates to this user's circle. */
@@ -33,6 +44,8 @@ interface ChatState {
   role: ChatRole;
   status: TransportStatus;
   presence: Record<string, boolean>;
+  /** This account's profile (picture and who sees it, ADR 0057); null until loaded. */
+  me: MeResponse | null;
   privacy: PrivacyPrefs | null;
   blocked: string[];
   /** The circle and its requests (Phase 37); null until loaded. */
@@ -46,6 +59,7 @@ export const useChat = create<ChatState>()(() => ({
   role: 'waiting',
   status: 'connecting',
   presence: {},
+  me: null,
   privacy: null,
   blocked: [],
   circle: null,

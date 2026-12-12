@@ -31,6 +31,7 @@ import { AppError } from '../../infra/errors';
 import type { IndexSetup } from '../../infra/mongo';
 import type { Budget } from '../../infra/throttles';
 import type { AuthCollections } from '../auth/repo';
+import { AVATAR_FIELDS, avatarUrlFor, type AvatarSigner } from '../avatars/visibility';
 
 export interface CircleLinkDoc {
   /** The two user IDs, sorted, joined by `:`. */
@@ -69,6 +70,10 @@ export interface CircleServiceDeps {
   clock: Clock;
   /** New requests per account (`CIRCLE_REQUESTS_PER_DAY`). */
   requestBudget: Budget;
+  /** Signs each person's picture for the caller (ADR 0057). */
+  avatars: AvatarSigner;
+  /** Of `others`, those `userId` blocked or who blocked `userId` (pictures in requests). */
+  blockedBetween: (userId: string, others: readonly string[]) => Promise<Set<string>>;
   /** Whether `blockerUserId` blocked `userId` (ADR 0014). */
   isBlocked: (blockerUserId: string, userId: string) => Promise<boolean>;
   /** `userId`'s lists changed because of `otherUserId`: their sockets get `CircleChanged`. */
@@ -106,6 +111,11 @@ export class CircleService {
     await this.#circleOf(userId);
   }
 
+  /** The user IDs in the user's circle (cached; e.g. who to tell about a new picture). */
+  memberIds(userId: string): Promise<ReadonlySet<string>> {
+    return this.#circleOf(userId);
+  }
+
   /** Where each of `others` stands with `userId`'s circle (people search, Phase 38). */
   async statesFor(userId: string, others: readonly string[]): Promise<Map<string, CircleState>> {
     const circle = await this.#circleOf(userId);
@@ -140,7 +150,13 @@ export class CircleService {
       userId: link.users[0] === userId ? link.users[1] : link.users[0],
       since: link.since.getTime(),
     }));
-    const people = await this.#people(others.map((other) => other.userId));
+    // A block severs the link (`sever`), so no member is blocked.
+    const people = await this.#people(
+      userId,
+      others.map((other) => other.userId),
+      true,
+      new Set(),
+    );
     return others.flatMap(({ userId: id, since }) => {
       const person = people.get(id);
       return person ? [{ ...person, since }] : [];
@@ -159,10 +175,11 @@ export class CircleService {
         .sort({ createdAt: -1 })
         .toArray(),
     ]);
-    const people = await this.#people([
-      ...incoming.map((doc) => doc.from),
-      ...outgoing.map((doc) => doc.to),
-    ]);
+    // Requests are between people outside each other's circle. A blocked sender still sees
+    // their request as waiting, but never the picture of whoever blocked them.
+    const others = [...incoming.map((doc) => doc.from), ...outgoing.map((doc) => doc.to)];
+    const blocked = await this.d.blockedBetween(userId, others);
+    const people = await this.#people(userId, others, false, blocked);
     const view = (doc: CircleRequestDoc, other: string): CircleRequest[] => {
       const person = people.get(other);
       return person
@@ -349,12 +366,18 @@ export class CircleService {
     return circle;
   }
 
-  async #people(userIds: readonly string[]): Promise<Map<string, CirclePerson>> {
+  /** Public profiles as `viewerId` sees them; `inCircle`: whether they are in its circle. */
+  async #people(
+    viewerId: string,
+    userIds: readonly string[],
+    inCircle: boolean,
+    blocked: ReadonlySet<string>,
+  ): Promise<Map<string, CirclePerson>> {
     if (userIds.length === 0) return new Map();
     const docs = await this.d.users
       .find(
         { _id: { $in: [...new Set(userIds)] }, status: 'active' },
-        { projection: { username: 1, displayName: 1, avatarUrl: 1 } },
+        { projection: { username: 1, displayName: 1, ...AVATAR_FIELDS } },
       )
       .toArray();
     return new Map(
@@ -364,7 +387,10 @@ export class CircleService {
           userId: doc._id,
           username: doc.username,
           displayName: doc.displayName,
-          avatarUrl: doc.avatarUrl,
+          avatarUrl: avatarUrlFor(this.d.avatars, doc, viewerId, {
+            inCircle,
+            blocked: blocked.has(doc._id),
+          }),
         },
       ]),
     );

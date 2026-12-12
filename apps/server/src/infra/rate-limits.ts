@@ -29,7 +29,10 @@ export const DEFAULT_ROUTE_LIMITS = {
   meUpdate: { max: 60, timeWindow: 15 * MINUTE },
   userLookup: { max: 60, timeWindow: 15 * MINUTE },
   userProfile: { max: 300, timeWindow: 15 * MINUTE },
-  avatarSign: { max: 20, timeWindow: 15 * MINUTE },
+  /** Uploading or removing the profile picture (ADR 0057). */
+  avatarChange: { max: 20, timeWindow: 15 * MINUTE },
+  /** Profile pictures; clients cache each one, so a busy chat list costs one fetch per face. */
+  avatarImage: { max: 3_000, timeWindow: 15 * MINUTE },
   /** Deleting the account: the code email and the confirmation (ADR 0036). */
   accountDelete: { max: 10, timeWindow: HOUR },
   deviceChallenge: { max: 30, timeWindow: 15 * MINUTE },

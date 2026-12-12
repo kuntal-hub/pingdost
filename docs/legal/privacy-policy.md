@@ -20,7 +20,8 @@
 
 | Data | Why | How long |
 |---|---|---|
-| Account: username, email address, password hash (if you use a password), Google account ID (if you sign in with Google), display name (and a lower-case copy of its words for people search), privacy settings, profile picture link | To run your account; people search | Until you delete your account |
+| Account: username, email address, password hash (if you use a password), Google account ID (if you sign in with Google), display name (and a lower-case copy of its words for people search), privacy settings | To run your account; people search | Until you delete your account |
+| Profile picture (if you add one): a 500×500 copy and a 100×100 copy made on your device (photo location and other EXIF data removed), and who may see it (everyone, your circle, your circle except people you pick, only people you pick, or only you) | Showing your picture to the people you chose; everyone else sees your initials | Until you change or remove it, or delete your account |
 | Devices: device ID, type (Android/web), name, public keys, linked/revoked state | So others can encrypt to your devices, and you can manage them | While your account exists; a removed device is kept as "revoked" (so it cannot come back) and its one-time keys are deleted |
 | Sessions (sign-in tokens, stored hashed) | Keeping you signed in | 30 days after last use |
 | Encrypted messages waiting for an offline device | Delivery | Until the device confirms delivery; at most **14 days** from sending |
@@ -46,6 +47,7 @@
 ## 4. Copies outside the database, and backups
 - We back up the account database nightly and keep each backup for 7 days. Backups **exclude** waiting messages, attachment records and email codes. Security events and abuse reports can stay in a backup for up to 7 days after their 90-day limit.
 - Waiting encrypted messages and attachments live on our server's disk. After deletion, encrypted remnants can stay for a limited time in the database's append-only log and in our hosting provider's server snapshots (kept for **[Hostinger backup retention]**). They remain end-to-end encrypted and unreadable to us.
+- Profile pictures also live on our server's disk (not end-to-end encrypted, since others must see them). A replaced or removed picture, or one of a deleted account, is deleted at once, but our hosting provider's server snapshots can keep it for **[Hostinger backup retention]**.
 
 ## 5. Nearby messaging and relaying (optional, off by default)
 If you turn on **Nearby messaging**, other PingDost phones in Bluetooth range can see that a PingDost phone is near and, once connected, your device's public key, which does not change. They cannot see your name, number, account or messages.
@@ -64,14 +66,13 @@ Calls are end-to-end encrypted (WebRTC). When a direct connection is not possibl
 | Apple Push Notification service | Your iPhone's push tokens; a fixed "New message" or "Incoming call" notice and its timing, with no sender or content | Wakes your iPhone and rings incoming calls |
 | Your browser's push service | Your push subscription; a content-free signal | Wakes the web app |
 | Google Sign-In (optional) | Your sign-in with Google | If you choose it |
-| Cloudinary | Your profile picture (public) | Hosts profile pictures |
 | **[Email provider: ZeptoMail / Brevo]** | Your email address and the code we send | Email verification |
 | Google Play (Android vitals) | Crash and performance data, **only** if you allowed your phone to share usage and diagnostics with Google | App stability; PingDost itself includes no crash-reporting or analytics SDK |
 
 We do not sell data, show ads, or use analytics.
 
 ## 8. Your choices and rights
-You can: see and revoke linked devices; turn off read receipts, last seen and typing indicators; turn Nearby and relaying on or off; accept, decline or withdraw circle requests and remove people from your circle; turn off being found by name or by email (Settings → Privacy; your exact username always works, and your email is never shown to anyone); block people; export a backup; ask for your account data or its deletion at **[email]**. **[Add the rights that apply in your jurisdiction (e.g. India's DPDP Act 2023, the EU GDPR) and how to complain to the regulator.]**
+You can: see and revoke linked devices; turn off read receipts, last seen and typing indicators; turn Nearby and relaying on or off; accept, decline or withdraw circle requests and remove people from your circle; turn off being found by name or by email (Settings → Privacy; your exact username always works, and your email is never shown to anyone); choose who sees your profile picture, or remove it; block people; export a backup; ask for your account data or its deletion at **[email]**. **[Add the rights that apply in your jurisdiction (e.g. India's DPDP Act 2023, the EU GDPR) and how to complain to the regulator.]**
 
 ## 9. Children
 PingDost is not meant for children under **[13/16/18, per the law where you offer it]**.

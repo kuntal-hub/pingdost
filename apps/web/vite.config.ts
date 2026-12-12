@@ -40,12 +40,13 @@ export function contentSecurityPolicy(options: {
     // Vite's hot-reload socket.
     ...(options.dev ? ['ws://localhost:5173', 'ws://127.0.0.1:5173'] : []),
   ].filter(Boolean);
+  const images = ["'self'", 'data:', 'blob:', originOf(options.apiUrl)].filter(Boolean);
   return [
     "default-src 'self'",
     `script-src 'self' 'wasm-unsafe-eval'${nonce}`,
     `style-src 'self'${nonce}`,
-    // Profile pictures are public Cloudinary URLs (ADR 0008); group pictures are `data:`.
-    "img-src 'self' data: blob: https://res.cloudinary.com",
+    // Profile pictures come from the API itself (ADR 0057); group pictures are `data:`.
+    `img-src ${images.join(' ')}`,
     "media-src 'self' blob:",
     "font-src 'self'",
     `connect-src ${connect.join(' ')}`,
@@ -76,8 +77,8 @@ function csp(env: Record<string, string>, dev: boolean): Plugin {
 /**
  * Cloudflare Pages' `_headers` (Phase 20): the page's policy as a header too, with what a
  * `<meta>` cannot carry (`frame-ancestors`), plus HSTS, no referrer, isolation and feature
- * limits. No COEP: the crypto WASM needs no shared memory, and COEP would block Cloudinary
- * avatars. Camera and microphone stay available to this origin for calls (Phase 25).
+ * limits. No COEP: the crypto WASM needs no shared memory, and COEP would block the API's
+ * profile pictures (another origin, without CORP). Camera and microphone stay available to this origin for calls (Phase 25).
  */
 export function pagesHeaders(env: Record<string, string>): string {
   const policy = contentSecurityPolicy({

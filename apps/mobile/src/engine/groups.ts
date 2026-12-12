@@ -1,6 +1,6 @@
 // Group chats in the app (ADR 0016): the group record as React state, contact names for
 // notices and sender labels, and group pictures. A group picture is chat content: it travels
-// E2EE inside the group's controls (at most 32 KiB), never through Cloudinary or the server.
+// E2EE inside the group's controls (at most 32 KiB), never through the server's picture store.
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useState } from 'react';

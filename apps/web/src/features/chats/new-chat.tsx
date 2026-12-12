@@ -37,7 +37,7 @@ function personName(person: Pick<Contact, 'displayName' | 'username'>): string {
 }
 
 /** Circle members as contacts. */
-function useCircleMembers(): Contact[] {
+export function useCircleMembers(): Contact[] {
   const circle = useChat((state) => state.circle);
   return useMemo(
     () =>
@@ -230,10 +230,13 @@ export function MemberPicker({
   members: picked,
   onChange,
   exclude = [],
+  emptyText = 'Only people in your circle can be added. Add people from New chat first.',
 }: {
   members: Contact[];
   onChange: (members: Contact[]) => void;
   exclude?: string[];
+  /** Shown while the circle is empty. */
+  emptyText?: string;
 }) {
   const circle = useCircleMembers();
   const [query, setQuery] = useState('');
@@ -278,9 +281,7 @@ export function MemberPicker({
         aria-label="Search your circle"
       />
       {circle.length === 0 ? (
-        <p className="text-sm text-muted">
-          Only people in your circle can be added. Add people from New chat first.
-        </p>
+        <p className="text-sm text-muted">{emptyText}</p>
       ) : shown.length === 0 ? (
         <p className="text-sm text-muted">No one in your circle matches “{query}”.</p>
       ) : (

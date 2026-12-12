@@ -26,6 +26,7 @@ import { DIRECT_FILES_SCHEMA } from './migrations/012-direct-files';
 import { NEARBY_OFFERS_SCHEMA } from './migrations/013-nearby-offers';
 import { SAVED_FILES_SCHEMA } from './migrations/014-saved-files';
 import { STARRED_SCHEMA } from './migrations/015-starred';
+import { AVATARS_ON_SERVER_SCHEMA } from './migrations/016-avatars-on-server';
 
 export interface Migration {
   version: number;
@@ -64,6 +65,7 @@ export const migrations: readonly Migration[] = [
   { version: 13, name: '013_nearby_offers', sql: NEARBY_OFFERS_SCHEMA },
   { version: 14, name: '014_saved_files', sql: SAVED_FILES_SCHEMA },
   { version: 15, name: '015_starred', sql: STARRED_SCHEMA },
+  { version: 16, name: '016_avatars_on_server', sql: AVATARS_ON_SERVER_SCHEMA },
 ];
 
 /** The subset of `SQLiteDatabase` the runner needs (keeps it testable without native code). */

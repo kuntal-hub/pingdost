@@ -4,9 +4,10 @@
  */
 import type { Collection, Db } from 'mongodb';
 
-import type { AuthProvider, PrivacyPrefs, UserStatus } from '@pingdost/shared-types';
+import type { AuthProvider, AvatarPrivacy, PrivacyPrefs, UserStatus } from '@pingdost/shared-types';
 
 import type { IndexSetup } from '../../infra/mongo';
+import type { AvatarDoc } from '../avatars/visibility';
 import type { OtpPurpose } from '../email';
 
 export interface UserDoc {
@@ -23,7 +24,10 @@ export interface UserDoc {
   displayName: string | null;
   /** The display name's words, case- and accent-folded, for people search (Phase 38). */
   searchWords?: string[];
-  avatarUrl: string | null;
+  /** The profile picture on the avatar store (ADR 0057); absent on accounts made before it. */
+  avatar?: AvatarDoc | null;
+  /** Who sees it; absent means `DEFAULT_AVATAR_PRIVACY` (everyone). */
+  avatarPrivacy?: AvatarPrivacy;
   privacy: PrivacyPrefs;
   /** Public Ed25519 account identity key (ADR 0003), set by the first primary device. */
   accountIdentityKey: string | null;
@@ -108,6 +112,8 @@ export const authIndexes: IndexSetup = async (db) => {
     { unique: true, partialFilterExpression: { googleSub: { $type: 'string' } } },
   );
   await users.createIndex({ pendingExpiresAt: 1 }, { expireAfterSeconds: 0 });
+  // Cloudinary URLs from before ADR 0057: those pictures are not carried over.
+  await users.updateMany({ avatarUrl: { $exists: true } }, { $unset: { avatarUrl: '' } });
 
   await sessions.createIndex({ refreshHash: 1 }, { unique: true });
   await sessions.createIndex({ usedRefreshHashes: 1 });

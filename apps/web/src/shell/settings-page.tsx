@@ -1,4 +1,5 @@
-// Settings for the linked browser: privacy (the account's settings, the same as on the phone),
+// Settings for the linked browser: the profile picture and who sees it (ADR 0057), privacy (the
+// account's settings, the same as on the phone),
 // notifications, history from the phone, storage (the attachment cache), what this browser is,
 // how its storage compares to the phone's, keyboard shortcuts, and "Unlink this browser",
 // which revokes it and deletes its PingDost data.
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Alert, Card, CardTitle } from '@/components/ui/card';
 import { Toggle } from '@/components/ui/input';
 import { CallsCard } from '@/features/calls/calls-card';
+import { ProfileCard } from '@/features/profile/profile-card';
 import { disablePush, enablePush, pushState, type PushState } from '@/push/push';
 import { api, unlink, useSession } from '@/session/session';
 import { HistorySyncCard } from '@/sync/sync-status';
@@ -115,6 +117,7 @@ export function SettingsPage() {
         </span>
         <ChevronRight aria-hidden size={22} />
       </Link>
+      <ProfileCard />
       <Card className="flex flex-col">
         <CardTitle className="mb-2">Privacy</CardTitle>
         <p className="mb-2 text-sm text-muted">

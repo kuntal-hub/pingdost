@@ -1,15 +1,21 @@
 import { Image } from 'expo-image';
+import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { publicConfig } from '@/config';
 import { CSS_EASE_OUT, useMotion } from '@/theme/motion';
 import { usePalette, useTheme } from '@/theme/theme-root';
+import { avatarImageUrl } from '@pingdost/shared-types';
 import { avatarColors, avatarRadius } from '@pingdost/ui-tokens';
 
 import { Text } from './text';
 
 interface AvatarProps {
-  /** A Cloudinary `secure_url`, or null for initials. */
+  /**
+   * A profile picture's signed path from the API (ADR 0057) or a group picture's `data:` URI;
+   * null for initials (no picture, or one this user may not see).
+   */
   url: string | null | undefined;
   name: string;
   size?: number;
@@ -71,8 +77,10 @@ function OnlineDot({ size, radius }: { size: number; radius: number }) {
 }
 
 /**
- * A profile picture, cached in memory and on disk by expo-image; colorful initials without one.
- * A person keeps their color across schemes; the shape follows the user's setting.
+ * A profile picture, cached in memory and on disk by expo-image (each version has its own
+ * path, so a cached copy is never stale); colorful initials without one, or when the server
+ * refuses it. Small sizes load the 100×100 thumbnail. A person keeps their color across schemes;
+ * the shape follows the user's setting.
  */
 export function Avatar({ url, name, size = 44, online = false, ring = false }: AvatarProps) {
   const { prefs } = useTheme();
@@ -80,34 +88,42 @@ export function Avatar({ url, name, size = 44, online = false, ring = false }: A
   const radius = avatarRadius(prefs.avatar, size);
   const style = { width: size, height: size, borderRadius: radius };
   const colors = avatarColors(name);
-  const face = url ? (
-    <Image
-      source={{ uri: url }}
-      style={style}
-      cachePolicy="memory-disk"
-      contentFit="cover"
-      transition={150}
-      accessibilityIgnoresInvertColors
-      accessible={false}
-    />
-  ) : (
-    <View
-      style={[style, { backgroundImage: `linear-gradient(135deg, ${colors.from}, ${colors.to})` }]}
-      className="items-center justify-center"
-      importantForAccessibility="no"
-    >
-      <Text
-        className="font-display"
-        style={{
-          color: colors.on,
-          fontSize: Math.round(size * 0.38),
-          lineHeight: Math.round(size * 0.46),
-        }}
+  const source = url && publicConfig ? avatarImageUrl(url, publicConfig.apiUrl, size) : null;
+  // A picture the owner stopped showing (or replaced) answers 404 until the profile refreshes.
+  const [failed, setFailed] = useState<string | null>(null);
+  const face =
+    source && source !== failed ? (
+      <Image
+        source={{ uri: source }}
+        style={style}
+        cachePolicy="memory-disk"
+        contentFit="cover"
+        transition={150}
+        onError={() => setFailed(source)}
+        accessibilityIgnoresInvertColors
+        accessible={false}
+      />
+    ) : (
+      <View
+        style={[
+          style,
+          { backgroundImage: `linear-gradient(135deg, ${colors.from}, ${colors.to})` },
+        ]}
+        className="items-center justify-center"
+        importantForAccessibility="no"
       >
-        {initials(name)}
-      </Text>
-    </View>
-  );
+        <Text
+          className="font-display"
+          style={{
+            color: colors.on,
+            fontSize: Math.round(size * 0.38),
+            lineHeight: Math.round(size * 0.46),
+          }}
+        >
+          {initials(name)}
+        </Text>
+      </View>
+    );
   const body = ring ? (
     <View
       className="items-center justify-center"

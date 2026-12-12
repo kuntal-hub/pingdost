@@ -71,7 +71,7 @@ describe('defaults (development)', () => {
       EMAIL_PROVIDER: 'smtp',
       smtp: { host: 'localhost', port: 1025, secure: false, auth: undefined },
     });
-    for (const name of ['objectStore', 'google', 'cloudinary', 'fcm', 'webPush', 'turn'] as const) {
+    for (const name of ['objectStore', 'google', 'facebook', 'fcm', 'webPush', 'turn'] as const) {
       expect(config[name]).toBeUndefined();
     }
   });
@@ -184,19 +184,22 @@ describe('cross-field rules', () => {
 
 describe('optional feature groups', () => {
   it('rejects a partially configured group and names the missing variables', () => {
-    const issues = issuesOf({ CLOUDINARY_CLOUD_NAME: 'demo', CLOUDINARY_API_KEY: 'key' });
+    const issues = issuesOf({
+      WEB_PUSH_VAPID_PUBLIC_KEY: 'public',
+      WEB_PUSH_VAPID_PRIVATE_KEY: 'private',
+    });
     expect(issues).toEqual([
-      'CLOUDINARY_API_SECRET: must be set together with CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET (or none)',
+      'WEB_PUSH_SUBJECT: must be set together with WEB_PUSH_VAPID_PUBLIC_KEY, WEB_PUSH_VAPID_PRIVATE_KEY, WEB_PUSH_SUBJECT (or none)',
     ]);
   });
 
   it('builds a typed object for a complete group', () => {
-    const config = loadServerConfig({
-      CLOUDINARY_CLOUD_NAME: 'demo',
-      CLOUDINARY_API_KEY: 'key',
-      CLOUDINARY_API_SECRET: 'secret',
-    });
-    expect(config.cloudinary).toEqual({ cloudName: 'demo', apiKey: 'key', apiSecret: 'secret' });
+    const config = loadServerConfig({ FACEBOOK_APP_ID: 'app', FACEBOOK_APP_SECRET: 'secret' });
+    expect(config.facebook).toEqual({ appId: 'app', appSecret: 'secret' });
+  });
+
+  it('keeps profile pictures on the local disk by default (ADR 0057)', () => {
+    expect(loadServerConfig({}).AVATAR_FS_ROOT).toBe('./.data/avatars');
   });
 
   it('requires the object-store group when ATTACHMENT_STORE=s3', () => {

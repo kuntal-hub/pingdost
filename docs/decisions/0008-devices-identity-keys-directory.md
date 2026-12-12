@@ -52,6 +52,7 @@ REQ §6.2 (one primary phone, linked browsers, independent device identities, pu
      - `POST /v1/me/avatar/sign` signs `public_id=avatars/<userId>`, `overwrite`, `invalidate`, `allowed_formats=jpg,jpeg,png,webp` and `transformation=c_limit,h_512,w_512` with SHA-256.
      - `avatarUrl` must be that asset's `secure_url` in our cloud. The client enforces the 5 MB upload limit.
      - Without Cloudinary configuration this answers 503.
+     - **Superseded by ADR 0057 (2026-12-12):** pictures are made on the device and uploaded to our own server (`PUT`/`DELETE /v1/me/avatar`); Cloudinary and this route are gone.
 8. **Last seen** is stored at UTC-day granularity, with at most one write per device per day.
 
 ## Consequences

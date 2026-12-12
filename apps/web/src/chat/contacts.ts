@@ -1,9 +1,11 @@
-// Contacts' public profiles (username, display name, avatar), fetched once per session and kept
-// in memory; profiles are public directory data, not chat content.
+// Contacts' public profiles (username, display name, picture path), fetched once per session and
+// kept in memory; profiles are public directory data, not chat content. Circle members are
+// refreshed with every circle list, which the server sends again when one of them changes their
+// picture or who sees it (ADR 0057).
 import { create } from 'zustand';
 
 import { api } from '@/session/session';
-import type { UserLookupResponse } from '@pingdost/shared-types';
+import type { CirclePerson, UserLookupResponse } from '@pingdost/shared-types';
 
 export type Contact = UserLookupResponse;
 
@@ -17,6 +19,35 @@ const loading = new Map<string, Promise<Contact | undefined>>();
 
 export function rememberContact(contact: Contact): void {
   useContacts.setState((state) => ({ byId: { ...state.byId, [contact.userId]: contact } }));
+}
+
+/** Takes the profiles in a fresh circle list that differ from the ones in memory. */
+export function syncContacts(people: readonly CirclePerson[]): void {
+  const { byId } = useContacts.getState();
+  const changed: Contact[] = [];
+  for (const person of people) {
+    if (person.username === null) continue;
+    const known = byId[person.userId];
+    if (
+      known?.username === person.username &&
+      known.displayName === person.displayName &&
+      known.avatarUrl === person.avatarUrl
+    ) {
+      continue;
+    }
+    changed.push({
+      userId: person.userId,
+      username: person.username,
+      displayName: person.displayName,
+      avatarUrl: person.avatarUrl,
+    });
+  }
+  if (changed.length === 0) return;
+  useContacts.setState((state) => {
+    const next = { ...state.byId };
+    for (const contact of changed) next[contact.userId] = contact;
+    return { byId: next };
+  });
 }
 
 export function loadContact(userId: string): Promise<Contact | undefined> {

@@ -27,12 +27,11 @@ Each needs `dc up -d` afterwards (it re-reads `.env`).
 - Email token, FCM service account, VAPID keys: replace in `.env`. New VAPID keys also need a web rebuild (`VITE_WEB_PUSH_PUBLIC_KEY`), and browsers turn notifications on again.
 - The GitHub deploy key: make a new pair, put the public half in `authorized_keys`, the private half in the `staging` environment secret, then remove the old line.
 - `TURN_SHARED_SECRET` (server and coturn read the same value): change it in `.env`, then `dc up -d server coturn`. Credentials already handed out stop working at once; calls in progress keep their allocation until it ends, new ones fetch fresh credentials.
-- Cloudinary API secret: Cloudinary console → regenerate → `CLOUDINARY_API_SECRET`. Avatars already uploaded stay.
 - Android upload key (Play App Signing, Phase 27): Play Console → Setup → App signing → request an upload key reset with a new key's certificate; Google's app signing key (what users' phones check) does not change.
 - After a suspected compromise of the VPS itself: rotate **all** of the above, rebuild the VPS (below), and follow [incidents.md](incidents.md) → "Key or secret compromise".
 
 ## Rebuild on a new VPS
-Losing the VPS loses only what is still in transit: envelopes in the Valkey stage (up to 14 h) and staged attachments (ADR 0013). Accounts, devices and keys are in Atlas.
+Losing the VPS loses what is still in transit (envelopes in the Valkey stage, up to 14 h, and staged attachments; ADR 0013) and the profile pictures in the `avatars` volume (ADR 0057; users then see initials until they add their picture again, and Mongo still names the lost versions, which answer 404). Accounts, devices and keys are in Atlas.
 1. A new VPS: `docs/ops/vps-setup.md` parts 1–2 (firewall, `vps-setup.sh`).
 2. Atlas → Network Access: add the new IP, remove the old one.
 3. Copy `.env` from your password manager (or recreate it from `deploy/env.staging.example` with the **same** `SERVER_HMAC_PEPPER` and `ACCESS_TOKEN_SIGNING_KEY`, or users must sign in again).
@@ -44,4 +43,5 @@ Losing the VPS loses only what is still in transit: envelopes in the Valkey stag
 - **Nightly Mongo dump** (`scripts/mongo-backup.sh`, 03:30 UTC, 7 days in `/srv/pingdost/backups`): account metadata and public keys only. It leaves out `pending_envelopes`, `attachments`, `email_otps`, `job_locks`, `primary_transfer_requests`, `pairing_requests` and `device_challenges` (Phase 27), so no undelivered message ciphertext, delivery metadata or OTP hash is kept for 7 days. Security events and abuse reports can outlive their 90-day TTL by up to 7 days in a dump.
 - **Retention audit**: [retention-audit.md](retention-audit.md) checks that nothing temporary outlived its limit.
 - **Hostinger VPS backups** copy the whole disk, so they can hold the Valkey AOF (envelopes still in the hot stage) and staged attachments: **ciphertext only, for as long as Hostinger keeps the backup**. **Atlas snapshots** (if enabled) can hold `pending_envelopes` for up to 4 days. All of it is end-to-end encrypted and expires there, which is why the wording stays "no permanent server-side chat history", never "nothing touches our servers".
+- **Profile pictures** (ADR 0057) live only in the `avatars` volume, so only Hostinger's disk backups or snapshots keep them. They are deleted from the volume when replaced, removed or with the account, but a disk backup keeps them for as long as Hostinger keeps the backup.
 - Take a snapshot in hPanel before risky changes (migrations, OS upgrades).

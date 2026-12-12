@@ -84,7 +84,7 @@ docs/              this file, ROADMAP, PROGRESS, CHANGES, phases/, decisions/, o
   - The `attachment-janitor` job deletes expired, orphaned and leftover objects.
   - Quotas: 1 GiB per user and `ATTACHMENT_TOTAL_QUOTA_BYTES` (30 GiB) overall, sized for KVM 1's 50 GB disk.
   - The server stores no key, name or type.
-- **Avatars:** Cloudinary (free) for **user profile avatars only**, using signed client uploads. ⚠ Group name, avatar and description travel **E2EE inside group control messages**; the server stores none of them.
+- **Avatars** ⚠ (ADR 0057, CHANGES 2026-12-12; was Cloudinary): profile pictures are made on the device (square, full ≤ 500 px and thumbnail ≤ 100 px, WebP 0.85) and stored by the API on the VPS disk (`AVATAR_FS_ROOT`, `AvatarStore` seam for S3 later). Who sees them (`everyone` · `circle` · `circle_except` · `only` · `nobody`) is checked on every load through viewer-signed paths `/v1/avatars/<owner>/<version>[/thumb]?for=&sig=`; cached a year per version (`private, immutable`). Group name, avatar and description travel **E2EE inside group control messages**; the server stores none of them.
 - **User discovery** ⚠ (Phase 38, ADR 0042): `GET /v1/users/search?q=` (signed in): username and display-name word prefixes from 2 characters (case- and accent-folded `searchWords`, indexed), or a whole email address only; at most 10 results with the circle state, never an email; nobody blocked either way; Privacy settings `findByName` / `findByEmail`. The exact username lookup stays and always works. No contact upload, no fuzzy search, no partial email match.
   - (ADR 0039, Phase 34) `GET /v1/usernames/availability?username=` answers, without sign-in, only whether registration would accept a name (`taken`, `reserved`, `invalid`); per-IP limit 120 per 15 min. It reveals nothing the signed-in exact lookup does not.
 - **Groups (ADR 0016):** `groups` keeps members, roles and a `version` as routing metadata (`GROUP_MAX_MEMBERS`). Envelopes that carry `group_id` (Megolm messages, room keys) pass only between current members (`NOT_A_MEMBER`). Every change sends `GroupChanged` to members' sockets.
@@ -292,7 +292,7 @@ docs/              this file, ROADMAP, PROGRESS, CHANGES, phases/, decisions/, o
 | Email | Mailpit (dev); ZeptoMail (10K free) or Brevo SMTP (300/day) | Free to start |
 | Push | FCM, Web Push (VAPID), APNs (ADR 0032; needs the Apple account) | Free |
 | TURN / STUN | Self-hosted coturn | Free (VPS bandwidth) |
-| Avatars | Cloudinary free | Free |
+| Avatars | ⚠ On the VPS disk, served by the API (ADR 0057) | Free (VPS disk and bandwidth) |
 | Monitoring (Phase 20) | healthchecks.io (job heartbeat + the VPS threshold script), UptimeRobot (`/readyz`; free plan is non-commercial) | Free |
 | Store accounts | Google Play $25 one-time (Phase 27); Apple $99/yr (iOS track only) | Paid, unavoidable |
 
@@ -326,13 +326,13 @@ EMAIL_OTP_MAX_ATTEMPTS=5
 EMAIL_CONSOLE_SHOW_CONTENT=false
 SMTP_HOST= SMTP_PORT= SMTP_USER= SMTP_PASS= SMTP_SECURE=
 GOOGLE_CLIENT_IDS=                          # comma-separated audiences (web + android); GOOGLE_CLIENT_SECRET unused
-CLOUDINARY_CLOUD_NAME= CLOUDINARY_API_KEY= CLOUDINARY_API_SECRET=
 FCM_PROJECT_ID= FCM_SERVICE_ACCOUNT_JSON_BASE64=
 WEB_PUSH_VAPID_PUBLIC_KEY= WEB_PUSH_VAPID_PRIVATE_KEY= WEB_PUSH_SUBJECT=
 APNS_KEY_ID= APNS_TEAM_ID= APNS_PRIVATE_KEY_BASE64= APNS_BUNDLE_ID=   # Phase 29 (ADR 0032): all or none; the key is secret
 PUSH_WAKE_THROTTLE_SECONDS=10               # Phase 12: max one wake per device per window
 ATTACHMENT_STORE=fs                          # fs | s3 (ADR 0017: fs in production)
 ATTACHMENT_FS_ROOT=./.data/attachments
+AVATAR_FS_ROOT=./.data/avatars               # profile pictures (ADR 0057)
 ATTACHMENT_USER_QUOTA_BYTES=1073741824
 ATTACHMENT_TOTAL_QUOTA_BYTES=32212254720     # Phase 14: 30 GiB for all users (50 GB VPS disk)
 ATTACHMENT_ORPHAN_SECONDS=21600

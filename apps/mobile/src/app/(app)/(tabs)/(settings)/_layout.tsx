@@ -9,6 +9,7 @@ export default function SettingsStack() {
       <Stack.Screen name="appearance" options={{ title: 'Appearance' }} />
       <Stack.Screen name="profile" options={{ title: 'Profile' }} />
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
+      <Stack.Screen name="avatar-privacy" options={{ title: 'Profile picture' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Stack.Screen name="blocked" options={{ title: 'Blocked contacts' }} />
       <Stack.Screen name="devices" options={{ title: 'Devices' }} />

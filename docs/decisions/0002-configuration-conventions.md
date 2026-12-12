@@ -29,7 +29,7 @@ REQ §17 and ARCHITECTURE A11 list the env variables. REQ §9.1 asks for bounded
    - Strings like `1e3`, `0x10` or `-1` are rejected.
    - Every `_SECONDS/_MS/_BYTES/_KIB/_DAYS/…` variable is bounded, and a test enforces this generically.
 5. **Booleans** accept only `true`, `false`, `1` or `0`. **Lists** are comma-separated and must be non-empty.
-6. **Optional feature groups** are all-or-none: object store, SMTP, SMTP auth, Google, Facebook, Cloudinary, FCM, Web Push and TURN.
+6. **Optional feature groups** are all-or-none: object store, SMTP, SMTP auth, Google, Facebook, Cloudinary (removed by ADR 0057), FCM, Web Push and TURN.
    - Selecting `ATTACHMENT_STORE=s3`, `EMAIL_PROVIDER=smtp` or `EMAIL_PROVIDER=zeptomail` requires the matching group.
 7. **Output shape.**
    - Scalars keep their env names, for example `config.MESSAGE_MAX_RETENTION_SECONDS`.

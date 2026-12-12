@@ -62,11 +62,14 @@ export function MemberPicker({
   selected,
   onChange,
   exclude = [],
+  emptyText = 'Only people in your circle can be added to a group. Add people to your circle from the + on the Chats tab.',
 }: {
   selected: string[];
   onChange: (userIds: string[]) => void;
   /** Current members: shown, not pickable. */
   exclude?: string[];
+  /** Shown while the circle is empty. */
+  emptyText?: string;
 }) {
   const members = useCircle((state) => state.members);
   const [query, setQuery] = useState('');
@@ -147,10 +150,7 @@ export function MemberPicker({
         />
       </View>
       {members.length === 0 ? (
-        <Text className="text-muted">
-          Only people in your circle can be added to a group. Add people to your circle from the +
-          on the Chats tab.
-        </Text>
+        <Text className="text-muted">{emptyText}</Text>
       ) : shown.length === 0 ? (
         <Text className="text-muted">No one in your circle matches “{query}”.</Text>
       ) : (

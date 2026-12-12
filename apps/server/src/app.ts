@@ -3,6 +3,7 @@
  * owns the dependencies (Mongo, Redis, email, logger) and closes them after `app.close()`.
  */
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 
 import cors from '@fastify/cors';
 import rateLimit from '@fastify/rate-limit';
@@ -26,7 +27,6 @@ import { schedulerIndexes } from './infra/scheduler';
 import { Hasher } from './infra/secrets';
 import { DEFAULT_THROTTLES, type ThrottleSettings } from './infra/throttles';
 import { TtlCache } from './infra/ttl-cache';
-import { destroyAvatar } from './modules/account/cloudinary';
 import { AccountDeletion } from './modules/account/deletion';
 import { accountRoutes } from './modules/account/routes';
 import { UserSearch, userSearchIndexes } from './modules/account/search';
@@ -41,6 +41,10 @@ import { authCollections, authIndexes } from './modules/auth/repo';
 import { authRoutes } from './modules/auth/routes';
 import { AuthService } from './modules/auth/service';
 import { AccessTokens } from './modules/auth/tokens';
+import { avatarRoutes } from './modules/avatars/routes';
+import { AvatarService } from './modules/avatars/service';
+import { FsAvatarStore, type AvatarStore } from './modules/avatars/store';
+import { AvatarSigner } from './modules/avatars/visibility';
 import { callRoutes } from './modules/calls/routes';
 import { circleRoutes } from './modules/circles/routes';
 import { circleIndexes, CircleService } from './modules/circles/service';
@@ -115,6 +119,8 @@ export interface AppDeps {
   gateway?: Partial<GatewaySettings>;
   /** Test overrides: another staging store (e.g. a temp directory) and settings. */
   attachments?: { store?: AttachmentStore; settings?: Partial<AttachmentSettings> };
+  /** Test override: another profile-picture store. */
+  avatarStore?: AvatarStore;
 }
 
 /** Every module's indexes. `main.ts` and `worker.ts` create them at startup. */
@@ -284,6 +290,7 @@ export async function buildApp(config: ServerConfig, deps: AppDeps): Promise<Fas
     },
   });
   const blocks = new BlockService(db, clock);
+  const avatarSigner = new AvatarSigner(hasher);
   // A content-free `circle` push to the user's devices that are not connected (Phase 37).
   const pushCircle = (userId: string): void => {
     void devices.devices
@@ -301,6 +308,8 @@ export async function buildApp(config: ServerConfig, deps: AppDeps): Promise<Fas
     users: collections.users,
     clock,
     requestBudget: throttles.circleRequests,
+    avatars: avatarSigner,
+    blockedBetween: (userId, others) => blocks.blockedBetween(userId, others),
     isBlocked: (blocker, userId) => blocks.isBlocked(blocker, userId),
     onChanged: (userId, other) => {
       for (const connection of registry.forUser(userId)) connection.notifyCircleChanged(other);
@@ -368,7 +377,27 @@ export async function buildApp(config: ServerConfig, deps: AppDeps): Promise<Fas
 
   await app.register(healthRoutes, { mongo: deps.mongo, redis: deps.redis });
   await app.register(authRoutes, { service: authService, authenticate, limits });
-  const { cloudinary } = config;
+  // Profile pictures (ADR 0057): on change, the owner's circle and own devices refresh them.
+  const avatars = new AvatarService({
+    users: collections.users,
+    store: deps.avatarStore ?? new FsAvatarStore(resolve(config.AVATAR_FS_ROOT)),
+    signer: avatarSigner,
+    inCircle: (a, b) => circles.inCircle(a, b),
+    eitherBlocked: (a, b) => blocks.eitherBlocked(a, b),
+    clock,
+    onChanged: (userId) => {
+      void circles
+        .memberIds(userId)
+        .then((members) => {
+          for (const viewer of [userId, ...members]) {
+            for (const connection of registry.forUser(viewer)) {
+              connection.notifyCircleChanged(userId);
+            }
+          }
+        })
+        .catch((error: unknown) => deps.logger.warn({ err: error }, 'avatar notice failed'));
+    },
+  });
   const deletion = new AccountDeletion({
     auth: collections,
     authService,
@@ -382,9 +411,7 @@ export async function buildApp(config: ServerConfig, deps: AppDeps): Promise<Fas
     primaryTransfers: primaryTransfers(db),
     events,
     clock,
-    ...(cloudinary
-      ? { deleteAvatar: (userId: string) => destroyAvatar(cloudinary, userId, clock.now()) }
-      : {}),
+    deleteAvatar: (userId) => avatars.deleteAll(userId),
     log: deps.logger,
   });
   await app.register(accountRoutes, {
@@ -393,17 +420,19 @@ export async function buildApp(config: ServerConfig, deps: AppDeps): Promise<Fas
     limits,
     clock,
     lookupBudget: throttles.usernameLookups,
-    cloudinary: config.cloudinary,
+    avatars,
     onPrivacyChanged: (userId) => presence.invalidate(userId),
     deletion,
     search: new UserSearch({
       users: collections.users,
       blocks,
       circles,
+      avatars: avatarSigner,
       clock,
       budget: throttles.peopleSearches,
     }),
   });
+  await app.register(avatarRoutes, { avatars, limits });
   await app.register(deviceRoutes, { service: deviceService, authenticate, limits });
   const pairing = new PairingService({
     requests: pairingRequests(db),

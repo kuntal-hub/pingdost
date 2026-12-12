@@ -91,6 +91,9 @@ const serverEnvSchema = z.object({
   ATTACHMENT_OBJECT_STORE_SECRET_KEY: z.string().optional(),
   // R2 wants "auto"; MinIO and SeaweedFS take any region name.
   ATTACHMENT_OBJECT_STORE_REGION: z.string().min(1).default('auto'),
+
+  // Profile pictures (ADR 0057): on the VPS disk, served by the API (a volume in staging).
+  AVATAR_FS_ROOT: z.string().default('./.data/avatars'),
   // How often the attachment janitor deletes expired, orphaned and leftover staged data.
   ATTACHMENT_JANITOR_INTERVAL_SECONDS: int(10, HOUR).default(300),
 
@@ -128,10 +131,7 @@ const serverEnvSchema = z.object({
   FACEBOOK_APP_ID: z.string().optional(),
   FACEBOOK_APP_SECRET: z.string().optional(),
 
-  // Avatars and push.
-  CLOUDINARY_CLOUD_NAME: z.string().optional(),
-  CLOUDINARY_API_KEY: z.string().optional(),
-  CLOUDINARY_API_SECRET: z.string().optional(),
+  // Push.
   FCM_PROJECT_ID: z.string().optional(),
   FCM_SERVICE_ACCOUNT_JSON_BASE64: z.base64({ error: 'must be base64' }).optional(),
   WEB_PUSH_VAPID_PUBLIC_KEY: z.string().optional(),
@@ -211,7 +211,6 @@ export const SERVER_SECRET_KEYS = [
   'ACCESS_TOKEN_SIGNING_KEY',
   'SERVER_HMAC_PEPPER',
   'FACEBOOK_APP_SECRET',
-  'CLOUDINARY_API_SECRET',
   'FCM_SERVICE_ACCOUNT_JSON_BASE64',
   'WEB_PUSH_VAPID_PRIVATE_KEY',
   'APNS_PRIVATE_KEY_BASE64',
@@ -267,7 +266,6 @@ const OPTIONAL_GROUPS = {
   smtpAuth: ['SMTP_USER', 'SMTP_PASS'],
   google: ['GOOGLE_CLIENT_IDS'],
   facebook: ['FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET'],
-  cloudinary: ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'],
   fcm: ['FCM_PROJECT_ID', 'FCM_SERVICE_ACCOUNT_JSON_BASE64'],
   webPush: ['WEB_PUSH_VAPID_PUBLIC_KEY', 'WEB_PUSH_VAPID_PRIVATE_KEY', 'WEB_PUSH_SUBJECT'],
   apns: ['APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_PRIVATE_KEY_BASE64', 'APNS_BUNDLE_ID'],
@@ -432,9 +430,6 @@ function toServerConfig(env: ServerEnv) {
     GOOGLE_CLIENT_IDS,
     FACEBOOK_APP_ID,
     FACEBOOK_APP_SECRET,
-    CLOUDINARY_CLOUD_NAME,
-    CLOUDINARY_API_KEY,
-    CLOUDINARY_API_SECRET,
     FCM_PROJECT_ID,
     FCM_SERVICE_ACCOUNT_JSON_BASE64,
     WEB_PUSH_VAPID_PUBLIC_KEY,
@@ -468,11 +463,6 @@ function toServerConfig(env: ServerEnv) {
       EMAIL_API_KEY === undefined ? undefined : { apiKey: EMAIL_API_KEY, url: ZEPTOMAIL_API_URL },
     google: group({ clientIds: GOOGLE_CLIENT_IDS }),
     facebook: group({ appId: FACEBOOK_APP_ID, appSecret: FACEBOOK_APP_SECRET }),
-    cloudinary: group({
-      cloudName: CLOUDINARY_CLOUD_NAME,
-      apiKey: CLOUDINARY_API_KEY,
-      apiSecret: CLOUDINARY_API_SECRET,
-    }),
     fcm: group({
       projectId: FCM_PROJECT_ID,
       serviceAccountJsonBase64: FCM_SERVICE_ACCOUNT_JSON_BASE64,

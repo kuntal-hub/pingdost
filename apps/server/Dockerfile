@@ -20,9 +20,9 @@ RUN pnpm --filter @pingdost/server build \
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
-# Root-owned and read-only for the app user; only the attachment volume is writable.
+# Root-owned and read-only for the app user; only the attachment and avatar volumes are writable.
 COPY --from=build /out /app
-RUN mkdir -p /data/attachments && chown node:node /data/attachments
+RUN mkdir -p /data/attachments /data/avatars && chown node:node /data/attachments /data/avatars
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

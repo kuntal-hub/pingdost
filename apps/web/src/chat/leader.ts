@@ -31,7 +31,8 @@ import { database, DexieEngineStore, SealedRecords, vaultKey } from '@pingdost/w
 
 import type { BusMessage } from './bus';
 import { ENGINE_METHODS, toWireError, type ChatClient } from './client';
-import { useChat, type CircleLists } from './store';
+import { syncContacts } from './contacts';
+import { circlePeople, useChat, type CircleLists } from './store';
 
 export interface LeaderRuntime {
   client: ChatClient;
@@ -43,7 +44,7 @@ export interface LeaderRuntime {
 /** Privacy settings and blocks, fetched now and whenever a tab changes them. */
 async function loadPrefs(): Promise<void> {
   const [me, blocked] = await Promise.all([api.account.me(), api.security.listBlocks()]);
-  useChat.setState({ privacy: me.privacy, blocked });
+  useChat.setState({ me, privacy: me.privacy, blocked });
 }
 
 /** The engine setting that keeps the circle for offline starts (Phase 37). */
@@ -55,6 +56,7 @@ async function loadCircle(store: DexieEngineStore): Promise<void> {
     const [members, requests] = await Promise.all([api.circles.list(), api.circles.requests()]);
     const circle = { members, incoming: requests.incoming, outgoing: requests.outgoing };
     useChat.setState({ circle });
+    syncContacts(circlePeople(circle));
     await store.apply({ settings: { [CIRCLE_SETTING]: JSON.stringify(circle) } });
   } catch {
     if (useChat.getState().circle) return;
@@ -159,8 +161,8 @@ export async function startLeader(
 
   const cleanup: (() => void)[] = [];
   const sharePrefs = () => {
-    const { privacy, blocked, circle } = useChat.getState();
-    post({ type: 'prefs', privacy, blocked, circle });
+    const { me, privacy, blocked, circle } = useChat.getState();
+    post({ type: 'prefs', me, privacy, blocked, circle });
   };
   cleanup.push(
     engine.subscribeAll((conversationId: string, event: ConversationEvent) =>
@@ -203,7 +205,12 @@ export async function startLeader(
           void engine.syncGroup(event.groupId).catch(() => undefined);
           break;
         case 'circle_changed':
-          void loadCircle(store).then(sharePrefs, () => undefined);
+          // A request, an accept, a removal, or someone's new picture or setting (ADR 0057);
+          // this account's own picture changed elsewhere when it names this user.
+          void Promise.all([
+            loadCircle(store),
+            event.userId === device.userId ? loadPrefs() : undefined,
+          ]).then(sharePrefs, () => undefined);
           break;
         case 'revoked':
           onRevoked();

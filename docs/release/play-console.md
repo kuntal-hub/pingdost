@@ -52,7 +52,7 @@
 | Email address | Yes | No | Account management, security (verification codes) | Required | Sent to the email provider only to deliver codes (service provider, not "sharing") |
 | User IDs (username, account ID) | Yes | No | Account management, app functionality | Required | |
 | Name (display name) | Yes | No | App functionality | Optional | |
-| Photos (profile picture) | Yes | No | App functionality | Optional | Public profile picture on Cloudinary |
+| Photos (profile picture) | Yes | No | App functionality | Optional | Profile picture on our server, shown to the people the user chooses (ADR 0057) |
 | Messages (emails/SMS/other in-app messages) | **No** | No | — | — | End-to-end encrypted; servers hold ciphertext only, temporarily |
 | Photos and videos, files, audio (attachments) | **No** | No | — | — | End-to-end encrypted |
 | Contacts | No | — | — | — | The app does not read the phone's address book |

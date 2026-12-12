@@ -26,6 +26,7 @@ import { AppError } from '../../infra/errors';
 import type { IndexSetup } from '../../infra/mongo';
 import type { Budget } from '../../infra/throttles';
 import type { AuthCollections, UserDoc } from '../auth/repo';
+import { AVATAR_FIELDS, avatarUrlFor, type AvatarSigner } from '../avatars/visibility';
 import type { CircleService } from '../circles/service';
 import type { BlockService } from '../security/blocks';
 
@@ -70,6 +71,8 @@ export interface UserSearchDeps {
   users: AuthCollections['users'];
   blocks: Pick<BlockService, 'blockedBetween'>;
   circles: Pick<CircleService, 'statesFor'>;
+  /** Signs each result's picture for the searcher (ADR 0057). */
+  avatars: AvatarSigner;
   clock: Clock;
   budget: Budget;
 }
@@ -94,7 +97,10 @@ export class UserSearch {
         {
           $and: [filter, { _id: { $ne: userId }, status: 'active', username: { $type: 'string' } }],
         },
-        { projection: { username: 1, displayName: 1, avatarUrl: 1 }, limit: USER_SEARCH_LIMIT * 2 },
+        {
+          projection: { username: 1, displayName: 1, ...AVATAR_FIELDS },
+          limit: USER_SEARCH_LIMIT * 2,
+        },
       )
       .toArray();
     const exact = UsernameSchema.safeParse(query.replace(/^@/, ''));
@@ -111,13 +117,20 @@ export class UserSearch {
       userId,
       shown.map((doc) => doc._id),
     );
-    return shown.map((doc) => ({
-      userId: doc._id,
-      username: doc.username!,
-      displayName: doc.displayName,
-      avatarUrl: doc.avatarUrl,
-      circle: states.get(doc._id) ?? 'none',
-    }));
+    return shown.map((doc) => {
+      const circle = states.get(doc._id) ?? 'none';
+      return {
+        userId: doc._id,
+        username: doc.username!,
+        displayName: doc.displayName,
+        // Blocked people are already left out.
+        avatarUrl: avatarUrlFor(this.d.avatars, doc, userId, {
+          inCircle: circle === 'member',
+          blocked: false,
+        }),
+        circle,
+      };
+    });
   }
 
   /** The Mongo filter for a query; undefined when it can match no one. */

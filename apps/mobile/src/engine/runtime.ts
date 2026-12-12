@@ -262,11 +262,19 @@ async function boot(): Promise<ChatRuntime> {
           void engine.syncGroup(event.groupId).catch(() => undefined);
           break;
         case 'circle_changed':
-          // A request, an accept, a removal (Phase 37): refetch the lists.
+          // A request, an accept, a removal (Phase 37), or someone's new picture or setting
+          // (ADR 0057): refetch the lists, which refresh the cached profiles.
           void useCircle
             .getState()
             .load()
             .catch(() => undefined);
+          // This account's own picture changed on another device.
+          if (event.userId === userId) {
+            void useAccount
+              .getState()
+              .load()
+              .catch(() => undefined);
+          }
           break;
         case 'primary_transfer':
           // A new phone wants this account (ADR 0022): ask the user here.

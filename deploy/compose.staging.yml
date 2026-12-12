@@ -24,8 +24,11 @@ services:
       RUN_WORKER_IN_PROCESS: 'true'
       ATTACHMENT_STORE: fs
       ATTACHMENT_FS_ROOT: /data/attachments
+      # Profile pictures (ADR 0057): kept until replaced, removed or the account is deleted.
+      AVATAR_FS_ROOT: /data/avatars
     volumes:
       - attachments:/data/attachments
+      - avatars:/data/avatars
     depends_on:
       valkey:
         condition: service_healthy
@@ -121,6 +124,7 @@ networks:
 
 volumes:
   attachments:
+  avatars:
   valkey-data:
   caddy-data:
   caddy-config:
