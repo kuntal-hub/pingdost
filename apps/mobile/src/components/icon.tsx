@@ -1,5 +1,6 @@
 // The icon set: Lucide, the same glyphs as the web app. Each icon is imported on its own so only
 // the ones listed here end up in the bundle. Add new ones to this list.
+import { Image } from 'expo-image';
 import type { LucideIcon } from 'lucide-react-native';
 import ApertureIcon from 'lucide-react-native/icons/aperture';
 import AppWindowIcon from 'lucide-react-native/icons/app-window';
@@ -173,6 +174,8 @@ import { usePalette } from '@/theme/theme-root';
 import type { EffectIcon } from '@pingdost/call-engine';
 import type { CatalogEntry } from '@pingdost/games';
 import type { ColorName } from '@pingdost/ui-tokens';
+
+import { iconSource } from './icon-svg';
 
 /** The icon of each game in the catalog (`@pingdost/games` names an icon key). */
 export const GAME_ICONS: Record<CatalogEntry['icon'], LucideIcon> = {
@@ -377,7 +380,11 @@ interface IconProps {
   strokeWidth?: number;
 }
 
-/** A decorative icon: the control around it carries the accessibility label. */
+/**
+ * A decorative icon: the control around it carries the accessibility label. It shows as a small
+ * SVG picture through expo-image (decoded off the main thread, kept in memory, tinted to its
+ * colour) rather than as react-native-svg views (`icon-svg.ts`, CHANGES 2026-12-13).
+ */
 export function Icon({
   icon: Glyph,
   size = 22,
@@ -387,6 +394,22 @@ export function Icon({
 }: IconProps) {
   const palette = usePalette();
   const stroke = palette[color as ColorName] ?? color;
+  const source = iconSource(Glyph, strokeWidth, filled);
+  if (source) {
+    return (
+      <Image
+        source={source}
+        style={{ width: size, height: size }}
+        tintColor={stroke}
+        contentFit="contain"
+        cachePolicy="memory"
+        transition={null}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+      />
+    );
+  }
   return (
     <Glyph
       size={size}

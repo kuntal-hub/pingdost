@@ -4,6 +4,15 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-13 — Phone speed: icons as pictures; what the dev build adds
+Continues the speed pass below. No REQ deviation; nothing looks different.
+1. **Icons:** the phone's `Icon` draws each Lucide icon as a small SVG picture through expo-image (`components/icon-svg.ts`: the icon's own shapes with Lucide's attributes, in black, tinted to the colour; one picture per icon, stroke width and fill), instead of react-native-svg's view per shape painted into a bitmap on the main thread. An icon that isn't a Lucide component still draws the old way. Opening a chat (precompiled code on the user's phone): its first draw 85–97 ms → 44–51 ms, the whole opening about 20–25% shorter; building its views (~150 ms) is unchanged.
+2. **Measured, not changed:**
+   - The dev build gets 13.8 MB of plain JavaScript and compiles it on the phone: about 230 MB of its ~700 MB. The same code precompiled to Hermes bytecode (what a release build ships) levelled off at 175 MB.
+   - The dev client's floating "Tools" button and its gesture detector take a large share of the main thread (redraws, about half of each touch's 25 ms). Release builds have neither.
+   - The user's phone (vivo, App clone profile) kills the clone copy of PingDost every 150 s, whatever its memory (67–730 MB); the main-profile copy never did. That was the "app keeps closing".
+- *Affects:* every phone screen with icons. Phone: JS only, no new build needed.
+
 ### 2026-12-12 — Phone speed: lighter tab switches and game logos
 The user's request: the app should feel as smooth as WhatsApp, measured on their phone (vivo, Android 16, 120 Hz). Done as a follow-up to Phases 35 and 43, not a new phase. No REQ deviation; nothing looks different.
 1. **Tabs:** the Chats, Calls and Games tabs each held a native stack with a single screen. Every time a tab came back into view, Android rebuilt that stack's screen and app bar, which cost one long frame on each tab switch and on Back from a chat. These tabs now render their screen directly (`Slot` in their `_layout.tsx`); Settings keeps its stack (it has many screens). The screens use nothing stack-specific.

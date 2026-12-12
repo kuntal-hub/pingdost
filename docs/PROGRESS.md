@@ -17,20 +17,20 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
-## 2026-12-13 — Phone checks and speed pass (vivo V2437, Android 16, 120 Hz) — 🔄 partial
-**Done:** (CHANGES 2026-12-12, "Phone speed"; branch `pass-and-play`)
-- On the phone: pass and play (Ludo with 4 players, Chess resign, Tic-Tac-Toe offline), the offline banners, a call refused offline.
-- Tabs: Chats, Calls and Games render their screen directly (`Slot`), no single-screen native stack. Game logos: expo-image from `gameLogoSvg` (ui-tokens, 5 tests) instead of react-native-svg.
-**Remaining:**
-- [ ] Opening a chat: one frame of ~130–250 ms (view creation ~80 ms, first draw ~135 ms, about 80% of it react-native-svg icons and the full-screen wallpaper; `backgroundImage` gradients are parsed on the UI thread).
-- [ ] The first touch costs 20–30 ms on the UI thread (not looked at yet).
-- [ ] Memory: the dev build reaches ~700 MB on this phone (native heap ~300 MB, JS heap ~21 MB), and vivo's memory guard kills it every 2½ min (`dumpsys activity exit-info`: SIGNALED 9, importance 100). The served bundle is 13.8 MB of JS compiled on the phone; check a release-style build (Hermes bytecode) before blaming the app. A try with a bytecode file through a manifest proxy did not load it.
-- [ ] Still unchecked on the phone: "Can't reach PingDost" with the server stopped, Call again after an unanswered call.
+## 2026-12-13 — Phone checks and speed pass (vivo V2437, Android 16, 120 Hz) — ✅ done
+**Done:** (CHANGES 2026-12-12 and 2026-12-13, "Phone speed"; branch `pass-and-play`)
+- On the phone: pass and play (Ludo with 4 players, Chess resign, Tic-Tac-Toe offline), the offline banners, a call refused offline, "Can't reach PingDost" (shown ~6 s after the server stopped, gone ~17 s after its restart), Call again + Close after a failed call ("Couldn't reach this contact").
+- Tabs: Chats, Calls and Games render their screen directly (`Slot`). Game logos: expo-image from `gameLogoSvg`. Icons: expo-image from `icon-svg.ts` (7 tests), tinted.
 **Verification results:**
-- `pnpm turbo run typecheck lint test` for mobile, ui-tokens and web: 9/9 tasks, 1,061 tests.
-- Slowest frame per tab switch (gfxinfo framestats, production JS on the dev build): Games 200–290 → 124–136 ms, Calls ~100 → 66–77, Chats ~89 → 52–56, Settings 83–109 (unchanged).
-**Known issues:** react-native-svg on Android paints each `SvgView` into a new bitmap on the UI thread, again after every detach or prop change; fixing that in the library needs a native build (ask the user first). The dev build is debuggable, so its Java/Kotlin runs slower than release.
-**Next:** the remaining items above, then merge `pass-and-play` to main when the user agrees.
+- `pnpm turbo run typecheck lint test` for mobile (241 tests), ui-tokens and web; Prettier.
+- Precompiled code on the phone: opening a chat's first draw 85–97 → 44–51 ms; tab switches' slowest frame Calls 54–71, Games 104–145, Settings 71–85, Chats 45–54 ms. Icons checked by screenshot (chat, chat list, tab bar, Settings).
+- How to measure like a release build: fetch the launch bundle from Metro, `hermesc -emit-binary -O`, serve it through a proxy that rewrites the manifest's `launchAsset.url` (it can be relative) and passes everything else to Metro; open the dev client with that proxy's URL.
+**Known issues:**
+- Opening a chat still builds ~170 views in one ~150 ms main-thread frame on the debuggable dev build (text views, the inverted list's per-row flip, outlines). Release builds run this code faster; measure there before more work.
+- The user's phone kills PingDost's App clone copy (profile 999) every 150 s (`dumpsys activity exit-info`: SIGNALED 9). Launches from adb open the clone; work in the windows between kills, or use the main-profile copy.
+- The dev client's "Tools" button and gesture detector cost main-thread time on every frame and touch (dev only).
+- Not checked on the phone: a call that rings out unanswered (only a failed one).
+**Next:** merge `pass-and-play` to main when the user agrees; a release build to confirm the speed numbers.
 
 ## 2026-12-12 — Change: pass and play (several people on one device) — 🔄 code done; phone check pending
 **Done:** (CHANGES 2026-12-12, the top entry; ADR 0049 amendment 2026-12-12; branch `pass-and-play`)
