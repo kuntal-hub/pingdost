@@ -51,7 +51,9 @@ describe('what the apps say', () => {
     expect(gamesOfflineNotice('online')).toBeNull();
     // A moment of "connecting" is not worth a notice on the Games screen.
     expect(gamesOfflineNotice('connecting')).toBeNull();
-    expect(gamesOfflineNotice('offline')?.detail).toContain('against the computer work');
+    expect(gamesOfflineNotice('offline')?.detail).toBe(
+      'Games against the computer and pass and play work as usual. Games with friends need an internet connection.',
+    );
     expect(friendInviteOfflinePrompt('phone').detail).toContain('waits on this phone');
   });
 

@@ -91,6 +91,32 @@ export function turnSoloStatus(
   }
 }
 
+/**
+ * One line under the board in pass and play: whose turn it is by name ("Asha's turn"), and at the
+ * end who won ("Ravi won", "It's a draw"). Nobody is "You": the device passes between people.
+ */
+export function turnPassStatus(
+  rules: AnyTurnRules,
+  view: TurnView<TurnCore, unknown>,
+  names: (seat: number) => string,
+): string {
+  const { state, waiting } = view;
+  if (waiting === 'over') return turnResultLine(state, -1, names, rules);
+  const note = rules.note?.(state, -1, names);
+  if (note) return note;
+  const name = names(state.current);
+  switch (waiting) {
+    case 'you':
+      return rules.dice ? `${name}'s turn: roll the die` : `${name}'s turn`;
+    case 'rolling':
+      return `${name} is rolling…`;
+    case 'moving':
+      return `${names(view.last?.seat ?? state.current)} played`;
+    case 'them':
+      return `${name}'s turn`;
+  }
+}
+
 function netName(
   rules: AnyTurnRules,
   game: TurnNetGame<TurnCore, unknown, unknown>,

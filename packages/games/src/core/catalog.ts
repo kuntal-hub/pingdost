@@ -21,6 +21,11 @@ export interface CatalogEntry {
     | 'spade'
     | 'chips'
     | 'diamond';
+  /**
+   * Several people can share one device (pass and play): only games where nothing is hidden from
+   * the other players, so never the card games.
+   */
+  passAndPlay: boolean;
   available: boolean;
 }
 
@@ -32,6 +37,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 4,
     icon: 'dice',
+    passAndPlay: true,
     available: true,
   },
   {
@@ -41,6 +47,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 2,
     icon: 'grid',
+    passAndPlay: true,
     available: true,
   },
   {
@@ -50,6 +57,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 2,
     icon: 'circles',
+    passAndPlay: true,
     available: true,
   },
   {
@@ -59,6 +67,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 4,
     icon: 'dots',
+    passAndPlay: true,
     available: true,
   },
   {
@@ -68,6 +77,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 4,
     icon: 'ladder',
+    passAndPlay: true,
     available: true,
   },
   {
@@ -77,6 +87,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 2,
     icon: 'chess',
+    passAndPlay: true,
     available: true,
   },
   {
@@ -86,6 +97,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 4,
     icon: 'cards',
+    passAndPlay: false,
     available: true,
   },
   {
@@ -95,6 +107,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 4,
     icon: 'spade',
+    passAndPlay: false,
     available: true,
   },
   {
@@ -104,6 +117,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 2,
     maxPlayers: 6,
     icon: 'chips',
+    passAndPlay: false,
     available: true,
   },
   {
@@ -113,6 +127,7 @@ export const GAME_CATALOG: readonly CatalogEntry[] = [
     minPlayers: 4,
     maxPlayers: 4,
     icon: 'diamond',
+    passAndPlay: false,
     available: true,
   },
 ];

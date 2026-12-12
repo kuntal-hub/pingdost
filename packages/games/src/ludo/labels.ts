@@ -3,7 +3,7 @@ import { HOME, YARD, type LudoColor } from './board';
 import type { LudoView } from './controller';
 import { ludoSeatOf, type LudoNetGame } from './network';
 import type { LudoNetView } from './network-controller';
-import { LUDO_TOKENS, type LudoSettings } from './rules';
+import { LUDO_TOKENS, standings, type LudoSettings } from './rules';
 import type { GamePlayerRef } from '../core/net';
 import type { BotLevel, SeatKind } from '../core/types';
 
@@ -95,12 +95,40 @@ export function ludoStatus(view: LudoView): string {
   }
 }
 
-/** A note about the last roll when it did nothing, else null. */
-export function ludoRollNote(view: LudoView): string | null {
+/**
+ * One line under the board in pass and play: whose turn it is by name, and who won. Nobody is
+ * "You": the device passes between people.
+ */
+export function ludoPassStatus(view: LudoView, names: (seat: number) => string): string {
+  const { state, waiting } = view;
+  const name = names(state.current);
+  switch (waiting) {
+    case 'over': {
+      const winner = standings(state).find((entry) => entry.rank === 1);
+      return winner ? `${names(winner.seat)} won` : 'Game over';
+    }
+    case 'you-roll':
+      return `${name}'s turn: roll the dice`;
+    case 'you-move':
+      return `${name}: pick a piece to move`;
+    case 'rolling':
+      return `${name} is rolling…`;
+    case 'moving':
+      return `${name} is moving…`;
+    case 'computer':
+      return `${name}'s turn`;
+  }
+}
+
+/** A note about the last roll when it did nothing, else null (`names`: pass and play). */
+export function ludoRollNote(view: LudoView, names?: (seat: number) => string): string | null {
   const roll = view.lastRoll;
   if (!roll || (view.lastMove && view.lastMove.id > roll.id)) return null;
-  const who =
-    roll.seat === view.you ? 'You' : LUDO_COLOR_NAMES[view.state.players[roll.seat]!.color];
+  const who = names
+    ? names(roll.seat)
+    : roll.seat === view.you
+      ? 'You'
+      : LUDO_COLOR_NAMES[view.state.players[roll.seat]!.color];
   if (roll.outcome === 'pass') return `${who} rolled ${roll.die}: no piece can move`;
   if (roll.outcome === 'third-six') return `${who} rolled a third 6: turn over`;
   return null;

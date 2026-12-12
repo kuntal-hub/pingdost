@@ -68,14 +68,27 @@ export function normalizeLudoSoloOptions(raw: unknown): LudoSoloOptions {
 export function restoreLudoSolo(raw: unknown): LudoSoloGame | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const game = raw as Partial<LudoSoloGame>;
-  if (game.version !== 1 || game.game !== 'ludo' || !game.state || !Array.isArray(game.seats)) {
-    return null;
-  }
-  const state = game.state;
+  if (game.version !== 1 || game.game !== 'ludo' || !Array.isArray(game.seats)) return null;
+  const state = restoreLudoState(game.state);
+  if (!state || game.seats.length !== state.players.length) return null;
+  if (game.seats.filter((seat) => seat === 'you').length !== 1) return null;
+  return {
+    version: 1,
+    game: 'ludo',
+    options: normalizeLudoSoloOptions(game.options),
+    seats: game.seats.map((seat) => (seat === 'you' ? 'you' : 'computer')),
+    state,
+    startedAt: typeof game.startedAt === 'number' ? game.startedAt : 0,
+  };
+}
+
+/** A saved Ludo state read back (solo or pass and play), or null if it can't be played. */
+export function restoreLudoState(raw: unknown): LudoState | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const state = raw as LudoState;
   const settings = normalizeLudoSettings(state.settings);
   const players = Array.isArray(state.players) ? state.players : [];
-  if (players.length < 2 || players.length > 4 || game.seats.length !== players.length) return null;
-  if (game.seats.filter((seat) => seat === 'you').length !== 1) return null;
+  if (players.length < 2 || players.length > 4) return null;
   for (const player of players) {
     if (!LUDO_COLORS.includes(player.color)) return null;
     // Always four pieces (ADR 0050): a saved two-piece game from before is dropped.
@@ -90,12 +103,5 @@ export function restoreLudoSolo(raw: unknown): LudoSoloGame | null {
   ) {
     return null;
   }
-  return {
-    version: 1,
-    game: 'ludo',
-    options: normalizeLudoSoloOptions(game.options),
-    seats: game.seats.map((seat) => (seat === 'you' ? 'you' : 'computer')),
-    state: { ...state, settings },
-    startedAt: typeof game.startedAt === 'number' ? game.startedAt : 0,
-  };
+  return { ...state, settings };
 }

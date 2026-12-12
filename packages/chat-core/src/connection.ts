@@ -85,7 +85,7 @@ export function gamesOfflineNotice(reach: Reach): Notice | null {
   return {
     title: 'You’re offline',
     detail:
-      'Games against the computer work as usual. Games with friends need an internet connection.',
+      'Games against the computer and pass and play work as usual. Games with friends need an internet connection.',
   };
 }
 
