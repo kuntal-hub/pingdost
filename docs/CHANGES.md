@@ -4,6 +4,15 @@ This log records every change to, or deviation from, `privacy_first_messaging_ap
 
 ---
 
+### 2026-12-12 — Pass and play: several people take turns on one device
+The user's request: "multiple people can play in one device", for every game where it works (up to each game's player limit, Ludo four), but not the card games, since every player's cards must stay hidden. Done as a follow-up to Phases 41–44, not a new phase. No REQ deviation. Design: `docs/superpowers/specs/2026-12-12-pass-and-play-design.md`; ADR 0049 amendment 2026-12-12.
+1. **Games:** Ludo, Snakes and Ladders, Dots and Boxes (2–4 players), Tic-Tac-Toe, Connect Four and Chess (2). Last Card, Call Bridge, Poker and 29 have no pass and play.
+2. **Where:** each of those games' cards on the Games tab gets a **Pass and play** button under Computer and Friends. Setup: the number of players, optional names ("Player 1", "Player 2"… when blank, at most 20 characters; the last names are remembered), the game's own rules. Ludo: Player 1 picks a colour and the others take the next corners. Chess: Player 1 plays White.
+3. **Play:** the board takes taps (and the web's keys) only for whoever's turn it is; the status line names them ("Ravi's turn: roll the dice"). The board never turns: Player 1 stays at the bottom. Sounds and the win fanfare play for everyone. No computer players.
+4. **Saving:** an unfinished pass-and-play game is saved after every step, apart from games against the computer (phone setting `game_pass`, web localStorage `pingdost.game-pass`), and gets a Continue card naming the players and whose turn it is. Starting a new one over it asks first ("Your unfinished game will be replaced."). Leaving only pauses. Nobody gets a loss and nothing goes into "Your record". Chess has **Resign for <name>** (the other player wins). **Play again** keeps the players and lets the next one start.
+5. Works fully offline. Replaces the offline audit's note (item 4 below) that no game had a local mode for several people.
+- *Affects:* 41–44 (games package, both apps). Phone: JS only, no new build needed.
+
 ### 2026-12-12 — Offline audit: what works offline, calls blocked offline, plain wording, double-tap guard
 The user's request: an audit of offline behaviour, simpler words, edge cases and polish, on both apps, without changing the design. Done as a follow-up to Phases 10, 17–20, 25–26, 41–48 and 27, not a new phase. No REQ deviation.
 1. **One rule for "offline"** (`@pingdost/chat-core` `connection.ts`, `reachOf`): the device's own network (expo-network; `navigator.onLine`) plus the engine's link to PingDost give `online`, `connecting` (a network, but PingDost not reached) or `offline`. A working link wins over a device check that says "no internet"; no network at all is always offline. "Connecting" shows only after 6 s (`CONNECTING_GRACE_MS`), so start-up and network changes don't flash a banner. Phone `src/engine/reach.ts`, web `src/chat/reach.ts` (`useReach`, `useSettledReach`, `currentReach`).

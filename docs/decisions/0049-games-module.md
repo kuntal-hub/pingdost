@@ -98,6 +98,13 @@ Replaces "3 skipped turns in a row" (first amendment, 3) and "three proxy moves 
 5. **Shown** on the status line of both apps (`awayNote`): at once for a player whose last turn was played for them ("Bob is away: out in 12:40"), otherwise in the last 5 minutes ("Bob is out in 4:12 unless they play").
 6. **Accepted limits:** clocks between devices can differ; at this scale (minutes) that only moves the moment slightly. A modified app could claim a later `sentAt` and remove someone early; accepted among friends, as for early skips. Devices on an older build still apply the old three-strikes rule and fold games with an absent player differently (no release yet, so no compatibility layer).
 
+## Amendment 2026-12-12 (the user's request): pass and play
+- Several people share one device and take turns (CHANGES 2026-12-12). A new seat kind `'player'`: a person playing on this device who is not "you". `playsHere(kind)` is true for `'you'` and `'player'`; `TurnController` and `LudoController` act for whoever's turn it is when that seat plays here, so the "you" waiting states mean "someone at this device acts". A game must have at least one seat played here.
+- A pass-and-play game has no `'you'` (`view.you` is −1): no result is recorded (`onOver` only fires with a "you"), result lines name the winner, `resign()` resigns for the player whose turn it is, and Chess keeps White at the bottom.
+- Only games without hidden information: `CatalogEntry.passAndPlay` (Ludo, Tic-Tac-Toe, Connect Four, Dots and Boxes, Snakes and Ladders, Chess). Card games are excluded because every hand would be visible on the shared screen.
+- Saves (`core/turn-pass.ts`, `ludo/pass.ts`): version 1, mode `'pass'`, the options (players, names, settings; Ludo also Player 1's colour), the seat that started, the state. A save whose seat count or colours don't match its options is dropped.
+- Computer players still exist only in solo games: pass and play never mixes them in.
+
 ## Consequences
 - New package `packages/games`; new tab Games on both apps (order Chats, Calls, Games, Settings); `gameColors` in ui-tokens with contrast tests.
 - Phase 42 adds the wire body, the engine API (`sendGameEvent`, `listGames`, `getGame`, `listGameEvents`, `onGameEvent`), a store migration on both apps, the web bus methods, a presence-watch registry (the open chat and the Games tab share the 32-user limit), "your turn" local notifications, and a sim-client player for device checks.
