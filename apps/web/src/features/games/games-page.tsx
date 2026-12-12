@@ -150,7 +150,7 @@ function GameCard({ entry }: { entry: CatalogEntry }) {
         </Button>
         {isPassGame(entry.id) && (
           <Button asChild variant="secondary" className="col-span-2">
-            <Link to={passSetupPath(entry.id)} title="Several people take turns on this computer">
+            <Link to={passSetupPath(entry.id)}>
               <ArrowLeftRight aria-hidden size={18} />
               Pass and play
             </Link>

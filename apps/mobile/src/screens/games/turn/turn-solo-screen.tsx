@@ -393,7 +393,9 @@ export function ResultPanel({
 }) {
   const { card } = useTheme();
   const { height } = useWindowDimensions();
-  const won = you >= 0 && state.ranks?.[you] === 1 && !isDraw(state) && !state.left[you];
+  // Nobody here is `you` (pass and play, watching): someone won unless it was a draw.
+  const won =
+    you < 0 ? !isDraw(state) : state.ranks?.[you] === 1 && !isDraw(state) && !state.left[you];
   const detail = rules.resultDetail?.(state) ?? null;
   return (
     // Above the board's pieces (Fabric flattens wrappers; see the Ludo screens).

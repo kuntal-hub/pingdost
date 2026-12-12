@@ -368,7 +368,9 @@ export function ResultDialog({
   names: (seat: number) => string;
   children: ReactNode;
 }) {
-  const won = you >= 0 && state.ranks?.[you] === 1 && !isDraw(state) && !state.left[you];
+  // Nobody here is `you` (pass and play, watching): someone won unless it was a draw.
+  const won =
+    you < 0 ? !isDraw(state) : state.ranks?.[you] === 1 && !isDraw(state) && !state.left[you];
   const detail = rules.resultDetail?.(state) ?? null;
   return (
     <Dialog
