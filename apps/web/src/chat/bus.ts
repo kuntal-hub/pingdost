@@ -3,6 +3,7 @@
 // structured-cloned, so only plain data crosses (errors as `WireError`).
 import type { TransferStatus } from '@/attachments/transfers';
 import type { DirectSnapshot } from '@/direct/runtime';
+import type { CircleActivityEntry } from '@pingdost/chat-core';
 import type {
   ConversationEvent,
   EngineEvent,
@@ -49,6 +50,8 @@ export type BusMessage =
       privacy: PrivacyPrefs | null;
       blocked: string[];
       circle: CircleLists | null;
+      /** The Circle page's Activity (CHANGES 2026-12-13). */
+      activity: CircleActivityEntry[];
     }
   /** The history sync from the phone (ADR 0021). */
   | { type: 'sync'; status: HistorySyncStatus }

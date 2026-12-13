@@ -59,6 +59,7 @@ export function startChat(): () => void {
           privacy: message.privacy,
           blocked: message.blocked,
           circle: message.circle,
+          circleActivity: message.activity,
         });
         if (message.circle) syncContacts(circlePeople(message.circle));
         break;

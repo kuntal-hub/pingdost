@@ -3,6 +3,7 @@
 // settings and blocks.
 import { create } from 'zustand';
 
+import type { CircleActivityEntry } from '@pingdost/chat-core';
 import type {
   CircleMember,
   CirclePerson,
@@ -50,6 +51,8 @@ interface ChatState {
   blocked: string[];
   /** The circle and its requests (Phase 37); null until loaded. */
   circle: CircleLists | null;
+  /** The Circle page's Activity, newest first; kept only in this browser (CHANGES 2026-12-13). */
+  circleActivity: CircleActivityEntry[];
   /** Why the engine could not start in this tab. */
   error: string | undefined;
 }
@@ -63,6 +66,7 @@ export const useChat = create<ChatState>()(() => ({
   privacy: null,
   blocked: [],
   circle: null,
+  circleActivity: [],
   error: undefined,
 }));
 

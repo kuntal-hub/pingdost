@@ -20,6 +20,7 @@ import {
   useSession,
 } from '@/session/session';
 import { syncWindow } from '@/sync/prefs';
+import { circleActivity, mergeCircleActivity, type CircleActivityEntry } from '@pingdost/chat-core';
 import {
   MessageEngine,
   type ConversationEvent,
@@ -50,18 +51,48 @@ async function loadPrefs(): Promise<void> {
 /** The engine setting that keeps the circle for offline starts (Phase 37). */
 const CIRCLE_SETTING = 'app.circle';
 
-/** The circle and requests from the server, cached in the sealed store; offline, the cache. */
+/** The Circle page's Activity (CHANGES 2026-12-13), sealed like the circle; this browser only. */
+const ACTIVITY_SETTING = 'app.circle_activity';
+
+async function cachedCircle(store: DexieEngineStore): Promise<CircleLists | null> {
+  const cached = await store.getSetting(CIRCLE_SETTING).catch(() => undefined);
+  return typeof cached === 'string' ? (JSON.parse(cached) as CircleLists) : null;
+}
+
+/** The Activity kept from earlier visits, read once as the leader starts. */
+async function loadActivity(store: DexieEngineStore): Promise<void> {
+  const cached = await store.getSetting(ACTIVITY_SETTING).catch(() => undefined);
+  if (typeof cached !== 'string') return;
+  const entries = JSON.parse(cached) as CircleActivityEntry[];
+  useChat.setState({ circleActivity: mergeCircleActivity(entries, [], Date.now()) });
+}
+
+/**
+ * The circle and requests from the server, cached in the sealed store; offline, the cache.
+ * What changed since the lists this browser had goes into Activity (nothing on a first load).
+ */
 async function loadCircle(store: DexieEngineStore): Promise<void> {
+  const before = useChat.getState().circle ?? (await cachedCircle(store));
   try {
     const [members, requests] = await Promise.all([api.circles.list(), api.circles.requests()]);
     const circle = { members, incoming: requests.incoming, outgoing: requests.outgoing };
-    useChat.setState({ circle });
+    const now = Date.now();
+    const added = circleActivity(before, circle, now);
+    const activity =
+      added.length > 0
+        ? mergeCircleActivity(useChat.getState().circleActivity, added, now)
+        : useChat.getState().circleActivity;
+    useChat.setState({ circle, circleActivity: activity });
     syncContacts(circlePeople(circle));
-    await store.apply({ settings: { [CIRCLE_SETTING]: JSON.stringify(circle) } });
+    await store.apply({
+      settings: {
+        [CIRCLE_SETTING]: JSON.stringify(circle),
+        ...(added.length > 0 ? { [ACTIVITY_SETTING]: JSON.stringify(activity) } : {}),
+      },
+    });
   } catch {
     if (useChat.getState().circle) return;
-    const cached = await store.getSetting(CIRCLE_SETTING).catch(() => undefined);
-    if (typeof cached === 'string') useChat.setState({ circle: JSON.parse(cached) as CircleLists });
+    if (before) useChat.setState({ circle: before });
   }
 }
 
@@ -79,6 +110,7 @@ export async function startLeader(
   const store = new DexieEngineStore(db, await vaultKey(db));
 
   await loadPrefs().catch(() => undefined);
+  await loadActivity(store).catch(() => undefined);
   await loadCircle(store);
   const transport = new WsTransport({
     url: publicConfig.wsUrl,
@@ -161,8 +193,8 @@ export async function startLeader(
 
   const cleanup: (() => void)[] = [];
   const sharePrefs = () => {
-    const { me, privacy, blocked, circle } = useChat.getState();
-    post({ type: 'prefs', me, privacy, blocked, circle });
+    const { me, privacy, blocked, circle, circleActivity: activity } = useChat.getState();
+    post({ type: 'prefs', me, privacy, blocked, circle, activity });
   };
   cleanup.push(
     engine.subscribeAll((conversationId: string, event: ConversationEvent) =>

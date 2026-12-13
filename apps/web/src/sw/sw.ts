@@ -17,6 +17,8 @@ import {
 } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 
+import { readCircleNotify } from './circle-pref';
+
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: (string | { url: string; revision: string | null })[];
 };
@@ -65,7 +67,9 @@ self.addEventListener('push', (event) => {
         return;
       }
       if (kind === 'circle') {
-        // A circle request or accept (Phase 37); the lists load once PingDost is open.
+        // A circle request or accept (Phase 37); the lists load once PingDost is open. The user
+        // can turn these off in Circle settings (CHANGES 2026-12-13).
+        if (!(await readCircleNotify())) return;
         await self.registration.showNotification('PingDost', {
           body: 'Circle update',
           tag: 'pingdost-circle',
