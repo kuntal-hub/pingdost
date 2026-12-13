@@ -4,6 +4,7 @@
 // Call wording lives here too, so both apps say the same thing.
 export * from './avatar-privacy';
 export * from './calls';
+export * from './circle';
 export * from './connection';
 export * from './direct-files';
 export * from './labels';
