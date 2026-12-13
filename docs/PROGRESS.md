@@ -27,7 +27,8 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 - How to measure like a release build: fetch the launch bundle from Metro, `hermesc -emit-binary -O`, serve it through a proxy that rewrites the manifest's `launchAsset.url` (it can be relative) and passes everything else to Metro; open the dev client with that proxy's URL.
 **Known issues:**
 - Opening a chat still builds ~170 views in one ~150 ms main-thread frame on the debuggable dev build (text views, the inverted list's per-row flip, outlines). Release builds run this code faster; measure there before more work.
-- The user's phone kills PingDost's App clone copy (profile 999) every 150 s (`dumpsys activity exit-info`: SIGNALED 9). Launches from adb open the clone; work in the windows between kills, or use the main-profile copy.
+- On the night of Dec 12–13 the phone killed PingDost every 150 s (`dumpsys activity exit-info`: SIGNALED 9) at any memory size; on Dec 13 morning neither the main-profile copy (u0, another account) nor the App clone (u999) was killed over five marks. Cause unknown, not memory. If it comes back, check `exit-info` and the time pattern first.
+- Memory (precompiled code, dev client): 255–460 MB total, settling ~255–340 MB, no growth over 7 minutes; native 30–78 MB, Java 17–27, graphics 32–45. On-phone compiling (plain `--no-dev` Metro) adds ~230 MB.
 - The dev client's "Tools" button and gesture detector cost main-thread time on every frame and touch (dev only).
 - Not checked on the phone: a call that rings out unanswered (only a failed one).
 **Next:** merge `pass-and-play` to main when the user agrees; a release build to confirm the speed numbers.

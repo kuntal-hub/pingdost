@@ -10,7 +10,8 @@ Continues the speed pass below. No REQ deviation; nothing looks different.
 2. **Measured, not changed:**
    - The dev build gets 13.8 MB of plain JavaScript and compiles it on the phone: about 230 MB of its ~700 MB. The same code precompiled to Hermes bytecode (what a release build ships) levelled off at 175 MB.
    - The dev client's floating "Tools" button and its gesture detector take a large share of the main thread (redraws, about half of each touch's 25 ms). Release builds have neither.
-   - The user's phone (vivo, App clone profile) kills the clone copy of PingDost every 150 s, whatever its memory (67–730 MB); the main-profile copy never did. That was the "app keeps closing".
+   - The "app keeps closing": on the night of Dec 12–13 the user's phone (vivo) killed PingDost every 150 s (SIGNALED 9), whatever its memory (67–730 MB). The next morning it did not happen in either copy (main profile and App clone) over five 150 s marks, with the same code, 217–463 MB and the Nearby service running. So it was not the app's memory; the phone's own cause is unknown.
+   - Memory on precompiled code (release-like) with the dev client: 255–460 MB in total, settling near 255–340 MB (native 30–78 MB, Java 17–27 MB, graphics 32–45 MB), not growing over 7 minutes of tab switching. The dev client alone, before PingDost loads, was ~300 MB.
 - *Affects:* every phone screen with icons. Phone: JS only, no new build needed.
 
 ### 2026-12-12 — Phone speed: lighter tab switches and game logos
