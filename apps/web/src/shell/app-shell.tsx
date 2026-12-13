@@ -1,7 +1,14 @@
 // The linked browser's app frame (ADR 0020, 0035): a floating dock with chats, calls, games
 // (ADR 0049) and settings, the connection state, and chat itself, started here for this tab (the engine in one
 // tab per browser). Shortcuts: Ctrl+K searches, Alt+N starts a new chat.
-import { Gamepad2, MessageCircle, Phone, Settings, type LucideIcon } from 'lucide-react';
+import {
+  Gamepad2,
+  MessageCircle,
+  Phone,
+  Settings,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router';
 
@@ -10,6 +17,7 @@ import { useChat } from '@/chat/store';
 import { Avatar } from '@/components/avatar';
 import { CallOverlay } from '@/features/calls/call-overlay';
 import { startCalls } from '@/features/calls/runtime';
+import { useUnseenActivity } from '@/features/circle/activity-seen';
 import { cn } from '@/lib/cn';
 import { useSession } from '@/session/session';
 import type { TransportStatus } from '@pingdost/transport';
@@ -33,6 +41,12 @@ const TABS: { to: string; label: string; icon: LucideIcon; match: (path: string)
     icon: MessageCircle,
     match: (path) => path === '/' || path.startsWith('/chat'),
   },
+  {
+    to: '/circle',
+    label: 'Circle',
+    icon: UsersRound,
+    match: (path) => path.startsWith('/circle'),
+  },
   { to: '/calls', label: 'Calls', icon: Phone, match: (path) => path.startsWith('/calls') },
   { to: '/games', label: 'Games', icon: Gamepad2, match: (path) => path.startsWith('/games') },
   {
@@ -49,6 +63,8 @@ function Dock() {
   const device = useSession((state) => state.device);
   const status = useChat((state) => state.status);
   const active = TABS.findIndex((tab) => tab.match(pathname));
+  const requests = useChat((state) => state.circle?.incoming.length ?? 0);
+  const unseen = useUnseenActivity();
   return (
     <nav
       aria-label="Main"
@@ -62,22 +78,47 @@ function Dock() {
         <img src="/favicon.svg" alt="" width={44} height={44} />
       </Link>
       <div className="relative flex flex-1 md:w-full md:flex-none md:flex-col md:gap-1">
-        {TABS.map((tab, index) => (
-          <Link
-            key={tab.to}
-            to={tab.to}
-            aria-label={tab.label}
-            aria-current={index === active ? 'page' : undefined}
-            title={tab.label}
-            className={cn(
-              'pd-press flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-xs font-bold md:mx-auto md:size-14 md:flex-none md:rounded-xl',
-              index === active ? 'bg-brand text-on-primary' : 'text-muted hover:bg-raised',
-            )}
-          >
-            <tab.icon aria-hidden size={22} />
-            <span>{tab.label}</span>
-          </Link>
-        ))}
+        {TABS.map((tab, index) => {
+          const badge =
+            tab.to === '/circle' ? (requests > 0 ? requests : unseen > 0 ? 'dot' : null) : null;
+          const label =
+            typeof badge === 'number'
+              ? `${tab.label}, ${badge} request${badge === 1 ? '' : 's'}`
+              : badge === 'dot'
+                ? `${tab.label}, new activity`
+                : tab.label;
+          return (
+            <Link
+              key={tab.to}
+              to={tab.to}
+              aria-label={label}
+              aria-current={index === active ? 'page' : undefined}
+              title={label}
+              className={cn(
+                'pd-press flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-xs font-bold md:mx-auto md:size-14 md:flex-none md:rounded-xl',
+                index === active ? 'bg-brand text-on-primary' : 'text-muted hover:bg-raised',
+              )}
+            >
+              <span className="relative">
+                <tab.icon aria-hidden size={22} />
+                {typeof badge === 'number' ? (
+                  <span
+                    aria-hidden
+                    className="absolute -top-2 -right-3 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-danger px-1 text-[10px] leading-none text-on-danger ring-2 ring-surface"
+                  >
+                    {badge > 99 ? '99+' : badge}
+                  </span>
+                ) : badge === 'dot' ? (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1 -right-1 size-2.5 rounded-full bg-danger ring-2 ring-surface"
+                  />
+                ) : null}
+              </span>
+              <span>{tab.label}</span>
+            </Link>
+          );
+        })}
       </div>
       <div className="mt-auto hidden flex-col items-center gap-3 md:flex" aria-live="polite">
         <span title={STATUS_TEXT[status]} className="flex items-center">

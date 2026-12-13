@@ -131,6 +131,12 @@ const router = createBrowserRouter([
         ...page(() => import('@/features/circle/circle-page').then((m) => m.CirclePage)),
       },
       {
+        path: 'circle/settings',
+        ...page(() =>
+          import('@/features/circle/circle-settings-page').then((m) => m.CircleSettingsPage),
+        ),
+      },
+      {
         path: 'transfers',
         ...page(() => import('@/features/attachments/transfers-page').then((m) => m.TransfersPage)),
       },

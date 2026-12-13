@@ -1,20 +1,19 @@
 // New chat and new group (Phase 38, ADR 0042). One field finds people by the start of their
 // username or name, or by a whole email address: circle members match in this browser at once,
-// the server's search adds everyone else. Group members come only from the circle, several at
-// once.
-import { Check, Search, UserPlus, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+// the server's search adds everyone else (shared with the Circle page, `people-search.tsx`).
+// Group members come only from the circle, several at once.
+import { Search, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 
-import { contactName, rememberContact, type Contact } from '@/chat/contacts';
-import { prefsChanged } from '@/chat/start';
-import { circleStateOf, useChat, useChatClient, type CircleState } from '@/chat/store';
+import { contactName, type Contact } from '@/chat/contacts';
+import { useChatClient } from '@/chat/store';
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/ui/button';
 import { Alert, Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/cn';
-import { api, useSession } from '@/session/session';
+import { useSession } from '@/session/session';
 import {
   isWholeEmail,
   matchesPerson,
@@ -24,161 +23,20 @@ import {
 } from '@pingdost/chat-core';
 import { GROUP_DESCRIPTION_MAX, GROUP_NAME_MAX } from '@pingdost/message-engine';
 
-import { circleError } from '../circle/circle-action';
+import {
+  PersonResultRow,
+  useCircleMembers,
+  usePeopleSearch,
+  useServerSearch,
+} from '../circle/people-search';
 
-const DEBOUNCE_MS = 300;
-
-interface Found extends Contact {
-  circle: CircleState;
-}
-
-function personName(person: Pick<Contact, 'displayName' | 'username'>): string {
-  return person.displayName ?? (person.username ? `@${person.username}` : 'Someone');
-}
-
-/** Circle members as contacts. */
-export function useCircleMembers(): Contact[] {
-  const circle = useChat((state) => state.circle);
-  return useMemo(
-    () =>
-      (circle?.members ?? []).map((m) => ({
-        userId: m.userId,
-        username: m.username ?? '',
-        displayName: m.displayName,
-        avatarUrl: m.avatarUrl,
-      })),
-    [circle],
-  );
-}
-
-/** The server's search after a pause in typing; an older answer never replaces a newer one. */
-function useServerSearch(query: string, enabled: (q: string) => boolean) {
-  const [results, setResults] = useState<Found[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [error, setError] = useState<string>();
-  const latest = useRef(0);
-  useEffect(() => {
-    setError(undefined);
-    if (!enabled(query)) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
-    const ticket = ++latest.current;
-    const controller = new AbortController();
-    setSearching(true);
-    const timer = setTimeout(() => {
-      api.account
-        .searchUsers(query.trim(), controller.signal)
-        .then((found) => {
-          if (ticket === latest.current) setResults(found);
-        })
-        .catch((caught: unknown) => {
-          if (ticket !== latest.current || controller.signal.aborted) return;
-          setError(
-            (caught as { code?: string }).code === 'RATE_LIMITED'
-              ? 'Too many searches for now. Wait a moment.'
-              : 'The search did not work. Check your internet connection.',
-          );
-        })
-        .finally(() => {
-          if (ticket === latest.current) setSearching(false);
-        });
-    }, DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, enabled]);
-  return { results, searching, error };
-}
-
-function ResultRow({ person }: { person: Found }) {
-  const navigate = useNavigate();
-  const client = useChatClient();
-  const local = useChat((state) => circleStateOf(state.circle, person.userId));
-  const state = local ?? person.circle;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const name = personName(person);
-
-  function run(change: () => Promise<unknown>) {
-    setBusy(true);
-    setError(undefined);
-    change()
-      .then(() => prefsChanged())
-      .catch((caught: unknown) => setError(circleError(caught)))
-      .finally(() => setBusy(false));
-  }
-
-  async function message() {
-    if (!client) return;
-    rememberContact(person);
-    const conversation = await client.openDirectConversation(person.userId);
-    void navigate(`/chat/${conversation.conversationId}`);
-  }
-
-  return (
-    <li className="flex flex-col gap-1 py-2">
-      <div className="flex items-center gap-3">
-        <Avatar url={person.avatarUrl} name={name} size={40} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{name}</span>
-          {person.displayName && person.username && (
-            <span className="block truncate text-sm text-muted">@{person.username}</span>
-          )}
-        </span>
-        {state === 'member' ? (
-          <Button disabled={!client} onClick={() => void message()}>
-            Message
-          </Button>
-        ) : state === 'incoming' ? (
-          <Button disabled={busy} onClick={() => run(() => api.circles.accept(person.userId))}>
-            <Check aria-hidden size={18} />
-            Accept
-          </Button>
-        ) : state === 'requested' ? (
-          <Button
-            variant="ghost"
-            disabled={busy}
-            title="Withdraw the request"
-            onClick={() => run(() => api.circles.withdraw(person.userId))}
-          >
-            Requested
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            disabled={busy}
-            aria-label={`Add ${name} to your circle`}
-            onClick={() => run(() => api.circles.request(person.userId))}
-          >
-            <UserPlus aria-hidden size={18} />
-            Add
-          </Button>
-        )}
-      </div>
-      {error && <Alert tone="error">{error}</Alert>}
-    </li>
-  );
-}
+export { useCircleMembers } from '../circle/people-search';
 
 export function NewChatPage() {
   const self = useSession((state) => state.device?.userId);
-  const members = useCircleMembers();
   const [query, setQuery] = useState('');
-  const { results, searching, error } = useServerSearch(query, searchable);
-
-  const local = useMemo<Found[]>(
-    () =>
-      query.trim() === ''
-        ? []
-        : members
-            .filter((member) => matchesPerson(member, query))
-            .map((member) => ({ ...member, circle: 'member' as const })),
-    [members, query],
-  );
-  const shown = mergePeople(local, results).filter((person) => person.userId !== self);
+  const { results, searching, error } = usePeopleSearch(query, 'both');
+  const shown = results.filter((person) => person.userId !== self);
 
   return (
     <div className="mx-auto max-w-lg p-6">
@@ -206,7 +64,7 @@ export function NewChatPage() {
         ) : shown.length > 0 ? (
           <ul className="divide-y divide-border">
             {shown.map((person) => (
-              <ResultRow key={person.userId} person={person} />
+              <PersonResultRow key={person.userId} person={person} />
             ))}
           </ul>
         ) : (

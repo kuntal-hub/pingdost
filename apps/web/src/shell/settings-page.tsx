@@ -3,12 +3,11 @@
 // notifications, history from the phone, storage (the attachment cache), what this browser is,
 // how its storage compares to the phone's, keyboard shortcuts, and "Unlink this browser",
 // which revokes it and deletes its PingDost data.
-import { ChevronRight, Palette, Users } from 'lucide-react';
+import { ChevronRight, Palette } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { StorageCard } from '@/attachments/storage-card';
-import { prefsChanged } from '@/chat/start';
 import { useChat } from '@/chat/store';
 import { Button } from '@/components/ui/button';
 import { Alert, Card, CardTitle } from '@/components/ui/card';
@@ -16,40 +15,12 @@ import { Toggle } from '@/components/ui/input';
 import { CallsCard } from '@/features/calls/calls-card';
 import { ProfileCard } from '@/features/profile/profile-card';
 import { disablePush, enablePush, pushState, type PushState } from '@/push/push';
-import { api, unlink, useSession } from '@/session/session';
+import { unlink, useSession } from '@/session/session';
 import { HistorySyncCard } from '@/sync/sync-status';
 import { PRIVACY_EXPLAINER } from '@pingdost/chat-core';
 import type { PrivacyPrefs } from '@pingdost/shared-types';
 
-const PRIVACY: { key: keyof PrivacyPrefs; label: string; description: string }[] = [
-  {
-    key: 'readReceipts',
-    label: 'Read receipts',
-    description: "Off: others don't see when you read, and you don't see theirs.",
-  },
-  {
-    key: 'deliveryReceipts',
-    label: 'Delivery receipts',
-    description: 'Off: your devices do not confirm delivery to senders.',
-  },
-  { key: 'typingIndicators', label: 'Typing indicators', description: 'Show and see typing.' },
-  {
-    key: 'lastSeen',
-    label: 'Online status',
-    description: 'Contacts you chat with see when you are online.',
-  },
-  {
-    key: 'findByName',
-    label: 'Find me by name',
-    description:
-      'People can find you by the start of your name or username. Your exact username always works.',
-  },
-  {
-    key: 'findByEmail',
-    label: 'Find me by email',
-    description: 'People who type your whole email address can find you. It is never shown.',
-  },
-];
+import { PRIVACY, savePrivacy } from './privacy-toggle';
 
 export const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: 'Ctrl+K', action: 'Search messages' },
@@ -63,7 +34,6 @@ export const SHORTCUTS: { keys: string; action: string }[] = [
 export function SettingsPage() {
   const device = useSession((state) => state.device);
   const privacy = useChat((state) => state.privacy);
-  const requests = useChat((state) => state.circle?.incoming.length ?? 0);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -75,13 +45,7 @@ export function SettingsPage() {
 
   async function setPrivacy(key: keyof PrivacyPrefs, value: boolean) {
     setError(undefined);
-    try {
-      const me = await api.account.updateMe({ privacy: { [key]: value } });
-      useChat.setState({ privacy: me.privacy });
-      prefsChanged();
-    } catch {
-      setError('Could not save that. Check your internet connection.');
-    }
+    setError(await savePrivacy(key, value));
   }
 
   return (
@@ -97,23 +61,6 @@ export function SettingsPage() {
         <span className="flex-1">
           <span className="block font-display text-xl font-extrabold">Appearance</span>
           <span className="block text-sm">Colors, wallpaper, bubbles, fonts and more</span>
-        </span>
-        <ChevronRight aria-hidden size={22} />
-      </Link>
-      <Link
-        to="/circle"
-        className="pd-card pd-press flex items-center gap-4 rounded-2xl p-4 hover:bg-raised"
-      >
-        <span className="flex size-12 items-center justify-center rounded-xl bg-accent/15 text-accent">
-          <Users aria-hidden size={24} />
-        </span>
-        <span className="flex-1">
-          <span className="block font-display text-xl font-extrabold">Circle</span>
-          <span className="block text-sm text-muted">
-            {requests > 0
-              ? `${requests} request${requests === 1 ? '' : 's'} waiting`
-              : 'Who can message and call you'}
-          </span>
         </span>
         <ChevronRight aria-hidden size={22} />
       </Link>
