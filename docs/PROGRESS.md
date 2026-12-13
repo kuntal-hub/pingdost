@@ -31,7 +31,7 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 - Web: with Circle notifications off and no tab visible, Chrome may show its own background notice for a circle push (needs a server-side preference; not built).
 - Tapping a circle notification on the phone opens the app without going to the tab (as before).
 - Left from the final review (small): removing someone yourself records "left" on the web but not on the phone; Members re-sorts on every chat-list change (noticeable only near 1,000 members); circle actions offline rely on the request failing, not `reachOf`; Members briefly shows "Your circle is empty" on a new device before the first load; three promise chains without a catch; the web re-reads groups over the bus instead of using the list's `group`; "Added recently" / "Expires in N days" use the time the section opened.
-**Next:** the phone check above, then merge `pass-and-play` to main when the user agrees.
+**Next:** the phone check above. `pass-and-play` (pass and play, the speed pass and the Circle tab) was merged into `main` on 2026-12-13 (fast-forward, not pushed: the user pushes).
 
 ## 2026-12-13 — Phone checks and speed pass (vivo V2437, Android 16, 120 Hz) — ✅ done
 **Done:** (CHANGES 2026-12-12 and 2026-12-13, "Phone speed"; branch `pass-and-play`)
