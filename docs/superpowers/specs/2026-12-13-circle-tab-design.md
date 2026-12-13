@@ -44,8 +44,8 @@ set circle preferences. On the phone and the web.
 
 ## Anti-goals (a failure even if it works)
 
-- Telling someone their request was **declined**: declines stay silent (ADR 0041). The decliner's
-  own activity may show "You declined …" only if this device did it; the sender never learns.
+- Telling someone their request was **declined**: declines stay silent (ADR 0041); a vanished
+  request makes no Activity entry on either side.
 - A **push or pop-up** for a removal: removals appear only in the in-app Activity list (the other
   side's list already updates, so this reveals nothing new).
 - Anything leaving the device for the *My circle* search, filters or sorting.
@@ -77,11 +77,12 @@ set circle preferences. On the phone and the web.
 ## Decided details
 
 - **Activity** = the difference between the cached lists and fresh ones, computed by a pure
-  function (extends today's `circleChanges`): `request` (new incoming), `accepted` (someone I
-  asked is now a member), `joined` (a member who was neither asked nor asking: e.g. accepted
-  on another device), `left` (a member no longer there), `you_removed` / `you_declined` /
-  `you_withdrew` / `you_accepted` (recorded by this device's own actions), plus derived
-  `expiring` (incoming or outgoing request expiring within 3 days; not stored). Stored per
+  function (replaces today's `circleChanges`): `request` (new incoming), `accepted` (someone I
+  asked is now a member), `joined` (any other new member, e.g. a request I accepted on any
+  device), `left` (a member no longer there, whoever removed whom: "X is no longer in your
+  circle"), plus derived `expiring` (incoming or outgoing request expiring within 3 days; not
+  stored). Requests that vanish (declined, withdrawn, expired) make no entry. The first load
+  with no cached lists makes no entries. Stored per
   account, newest first, entries older than 30 days dropped, at most 200. Phone: the encrypted
   settings DB. Web: the sealed Dexie engine store in the leader tab, shared over the bus.
 - **Notifications:** phone switches **New requests** and **Accepted requests** (both on by
