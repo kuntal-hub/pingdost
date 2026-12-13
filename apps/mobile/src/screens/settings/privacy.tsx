@@ -1,7 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
 
-import { describeError } from '@/api/errors';
 import { Toggle } from '@/components/controls';
 import { ListRow, ListSection } from '@/components/list-row';
 import { Notice } from '@/components/notice';
@@ -9,10 +7,12 @@ import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { useBlocks } from '@/engine/blocks';
 import { useAccount } from '@/settings/account';
+import { usePrivacyToggle } from '@/settings/privacy-toggle';
 import { avatarVisibilitySummary } from '@pingdost/chat-core';
 import type { PrivacyPrefs } from '@pingdost/shared-types';
 
-const options: { key: keyof PrivacyPrefs; title: string; subtitle: string }[] = [
+/** Also shown in Circle settings (the two "Find me" switches). */
+export const PRIVACY_OPTIONS: { key: keyof PrivacyPrefs; title: string; subtitle: string }[] = [
   {
     key: 'readReceipts',
     title: 'Read receipts',
@@ -47,35 +47,13 @@ const options: { key: keyof PrivacyPrefs; title: string; subtitle: string }[] = 
 export function PrivacyScreen() {
   const router = useRouter();
   const blockedCount = useBlocks((state) => state.ids.length);
-  const privacy = useAccount((state) => state.privacy);
   const avatarPrivacy = useAccount((state) => state.me?.avatarPrivacy);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    void useAccount
-      .getState()
-      .load()
-      .catch((caught: unknown) => setError(describeError(caught).message));
-  }, []);
-
-  async function toggle(key: keyof PrivacyPrefs, value: boolean): Promise<void> {
-    const previous = useAccount.getState().privacy;
-    if (!previous) return;
-    setError(null);
-    // Shown at once; put back if the server does not take it.
-    useAccount.setState({ privacy: { ...previous, [key]: value } });
-    try {
-      await useAccount.getState().update({ privacy: { [key]: value } });
-    } catch (caught) {
-      useAccount.setState({ privacy: previous });
-      setError(describeError(caught).message);
-    }
-  }
+  const { privacy, error, toggle } = usePrivacyToggle();
 
   return (
     <Screen offlineBanner>
       <ListSection>
-        {options.map((option) => (
+        {PRIVACY_OPTIONS.map((option) => (
           <ListRow
             key={option.key}
             title={option.title}
