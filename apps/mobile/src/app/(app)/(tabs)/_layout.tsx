@@ -9,6 +9,7 @@ export default function AppTabs() {
       screenOptions={{ headerShown: false, animation: 'none' }}
     >
       <Tabs.Screen name="(chats)" options={{ title: 'Chats' }} />
+      <Tabs.Screen name="(circle)" options={{ title: 'Circle' }} />
       <Tabs.Screen name="(calls)" options={{ title: 'Calls' }} />
       <Tabs.Screen name="(games)" options={{ title: 'Games' }} />
       <Tabs.Screen name="(settings)" options={{ title: 'Settings' }} />

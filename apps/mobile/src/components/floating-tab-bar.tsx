@@ -5,6 +5,8 @@ import { Modal, Pressable, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useIncomingCount } from '@/engine/circle';
+import { useUnseenActivity } from '@/engine/circle-activity';
 import { CSS_EASE_IN_OUT, CSS_EASE_OUT, CSS_POP, haptic, useMotion } from '@/theme/motion';
 import { useTheme } from '@/theme/theme-root';
 import { brandGradient } from '@pingdost/ui-tokens';
@@ -28,11 +30,12 @@ const BAR_HEIGHT = 64;
 const NEW_BUTTON = 56;
 const GAP = 12;
 /** The first screen of each tab; deeper screens get the whole height. */
-const ROOT_SCREENS: readonly string[] = ['chats', 'calls', 'games', 'settings'];
+const ROOT_SCREENS: readonly string[] = ['chats', 'circle', 'calls', 'games', 'settings'];
 const PAD = 5;
 
 const TABS: Record<string, { label: string; icon: LucideIcon }> = {
   '(chats)': { label: 'Chats', icon: MessageCircleIcon },
+  '(circle)': { label: 'Circle', icon: UsersRoundIcon },
   '(calls)': { label: 'Calls', icon: PhoneIcon },
   '(games)': { label: 'Games', icon: Gamepad2Icon },
   '(settings)': { label: 'Settings', icon: SettingsIcon },
@@ -195,6 +198,8 @@ export function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarPr
   const focused = state.routes[state.index];
   const hidden = !ROOT_SCREENS.includes(useSegments().at(-1) ?? '');
   const onChats = focused?.name === '(chats)';
+  const requests = useIncomingCount();
+  const unseen = useUnseenActivity();
 
   return (
     <Animated.View
@@ -252,11 +257,25 @@ export function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarPr
           const tab = TABS[route.name];
           if (!tab) return null;
           const active = index === state.index;
+          const badge =
+            route.name === '(circle)'
+              ? requests > 0
+                ? requests
+                : unseen > 0
+                  ? 'dot'
+                  : null
+              : null;
+          const label =
+            typeof badge === 'number'
+              ? `${tab.label}, ${badge} request${badge === 1 ? '' : 's'}`
+              : badge === 'dot'
+                ? `${tab.label}, new activity`
+                : tab.label;
           return (
             <Pressable
               key={route.key}
               accessibilityRole="tab"
-              accessibilityLabel={tab.label}
+              accessibilityLabel={label}
               accessibilityState={{ selected: active }}
               onPress={() => {
                 const event = emitter.emit({
@@ -270,12 +289,29 @@ export function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarPr
               }}
               className="flex-1 items-center justify-center gap-1"
             >
-              <Icon
-                icon={tab.icon}
-                size={22}
-                color={active ? 'on-primary' : 'muted'}
-                strokeWidth={active ? 2.6 : 2.2}
-              />
+              <View>
+                <Icon
+                  icon={tab.icon}
+                  size={22}
+                  color={active ? 'on-primary' : 'muted'}
+                  strokeWidth={active ? 2.6 : 2.2}
+                />
+                {typeof badge === 'number' ? (
+                  <View
+                    className="absolute -right-3 -top-2 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1"
+                    style={{ borderWidth: 2, borderColor: palette.surface }}
+                  >
+                    <Text className="text-xs font-bold text-on-danger" style={{ lineHeight: 12 }}>
+                      {badge > 99 ? '99+' : String(badge)}
+                    </Text>
+                  </View>
+                ) : badge === 'dot' ? (
+                  <View
+                    className="absolute -right-1 -top-1 h-[10px] w-[10px] rounded-full bg-danger"
+                    style={{ borderWidth: 2, borderColor: palette.surface }}
+                  />
+                ) : null}
+              </View>
               <Text
                 numberOfLines={1}
                 className={`text-xs font-bold ${active ? 'text-on-primary' : 'text-muted'}`}
