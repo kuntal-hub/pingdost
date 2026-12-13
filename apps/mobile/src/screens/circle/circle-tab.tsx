@@ -4,7 +4,7 @@
 // Activity. The gear opens Circle settings.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import type { TextInput as NativeTextInput} from 'react-native';
+import type { TextInput as NativeTextInput } from 'react-native';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 
 import { Button } from '@/components/button';

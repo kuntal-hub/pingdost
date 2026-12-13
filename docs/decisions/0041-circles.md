@@ -40,6 +40,11 @@ Constraints: Atlas M0 allows 100 operations per second (ADR 0030), so no Mongo r
 - Group co-members outside each other's circle can still send one-to-one ciphertext to each other through the server (dropped by honest apps). Tightening that needs group receipts and repairs to carry `group_id`: a later protocol change, not needed for the threat model of strangers.
 - No new native dependency.
 
+## Amendment 2026-12-13 — Circle tab (CHANGES 2026-12-13)
+- **UI.** The circle moves out of Settings into a tab of its own on both apps (search with scopes, Members with filters and sorts, Requests, Activity, Circle settings). The server, the wire and the limits are unchanged.
+- **Activity is device-only.** Each app diffs its circle list before and after every refresh (`circleActivity` in `@pingdost/chat-core` `circle.ts`): `request`, `accepted` (a request of ours became a link), `joined` (any other new link), `left` (a link gone, whoever removed it). A request that vanishes without a link (declined, withdrawn, expired) records nothing, so declines stay silent. Nothing new is stored on the server; the server-held list stays the only source.
+- **Notifications.** The phone keeps showing its own notification after a circle push, now per kind behind `circleRequests` / `circleAccepted` and only for `request` and `accepted` entries (never `left`). The web's service worker checks one switch (`circleNotify` in IndexedDB `pingdost-sw`) before showing "Circle update". Because a Web Push must show a notification, Chrome may show its generic background notice when that switch is off and no tab is visible; a server-side preference would fix this and is not built.
+
 ## Evidence
 - `apps/server/test/circles.int.test.ts` (13 tests): requests, accept, decline, withdraw, remove, expiry, pending and daily limits; a stranger's message, key claim, ring, typing, presence and group add refused; co-member group traffic, receipts and keys allowed but no ring; mixed claims; blocks; account deletion. All 27 integration suites pass (`pnpm --filter @pingdost/server test:int`), including `redis-budget.int.test.ts`.
 - `packages/message-engine/src/routing/circles.test.ts`: nearby text from outside the circle dropped with no receipt while the circle's arrives; a mesh-relayed text dropped at the recipient; nothing dropped before the list loads.

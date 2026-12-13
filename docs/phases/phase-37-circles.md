@@ -37,3 +37,4 @@
 ## Handoff notes
 -
 - 2026-11-11: built (ADR 0041). Every check under Done when passes except the two-phone row (the emulator and Chrome rows passed with the sim peer). See PROGRESS.
+- 2026-12-13: the Circle screen became a tab of its own on both apps (search scopes, filters, Activity, Circle settings, per-kind notification switches): CHANGES 2026-12-13 "Circle tab", ADR 0041 amendment.

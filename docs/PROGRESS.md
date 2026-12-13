@@ -17,6 +17,21 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 **Next:** phase NN, plus anything the next session must know first
 -->
 
+## 2026-12-13 — Change: Circle tab (phone and web) — 🔄 code done; phone check pending
+**Done:** (CHANGES 2026-12-13 "Circle tab"; ADR 0041 amendment; design `docs/superpowers/specs/2026-12-13-circle-tab-design.md`, plan `docs/superpowers/plans/2026-12-13-circle-tab.md`; branch `pass-and-play`)
+- chat-core `circle.ts` (+ 29 tests): activity diff and merge, unseen count, expiring requests, member facts, filters, sorts, search scopes, share text.
+- Phone: Circle tab with badge, search scopes, Members / Requests / Activity, Circle settings (per-kind notification switches, Find me, photo), activity store (`circle_activity`), notices only for requests and accepts; Settings' Circle row removed.
+- Web: Circle in the dock with badge, the same page and `/circle/settings` (one Circle notifications switch read by the service worker), activity in the leader (`app.circle_activity`); Settings' Circle card removed; New chat shares the search.
+**Remaining:**
+- [ ] On the phone (Metro `--clear`, no new build): the tab bar fits five labels; the badge shows a request from `sim-client peer --dial-user <your user ID>` and clears after Accept; Activity lists it; with **New requests** off and the app in the background, no notification; Share my username opens the share menu; Message, Voice call, Remove and Block from the ⋯ menu; Search My circle / Others / Both, and offline.
+- [ ] Web in a production build (`build` + `preview`): Circle notifications off silences the "Circle update" notice.
+**Verification results:**
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (see the commit "circle tab: records"). Web in Chrome on the dev server: members with filters, the ⋯ menu, search Both / Others, Requests, Activity, Circle settings; no console errors. Phone: routes bundle through Metro (200, no transform errors).
+**Known issues:**
+- Web: with Circle notifications off and no tab visible, Chrome may show its own background notice for a circle push (needs a server-side preference; not built).
+- Tapping a circle notification on the phone opens the app without going to the tab (as before).
+**Next:** the phone check above, then merge `pass-and-play` to main when the user agrees.
+
 ## 2026-12-13 — Phone checks and speed pass (vivo V2437, Android 16, 120 Hz) — ✅ done
 **Done:** (CHANGES 2026-12-12 and 2026-12-13, "Phone speed"; branch `pass-and-play`)
 - On the phone: pass and play (Ludo with 4 players, Chess resign, Tic-Tac-Toe offline), the offline banners, a call refused offline, "Can't reach PingDost" (shown ~6 s after the server stopped, gone ~17 s after its restart), Call again + Close after a failed call ("Couldn't reach this contact").
