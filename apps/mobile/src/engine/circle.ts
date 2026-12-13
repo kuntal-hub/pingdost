@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { api, authStore } from '@/api';
 import { getCryptoContext } from '@/crypto/bootstrap';
 import { readSetting, SETTING_KEYS, writeSetting } from '@/db/settings';
+import { circleActivity, type CircleActivityEntry } from '@pingdost/chat-core';
 import {
   CircleMemberSchema,
   CircleRequestSchema,
@@ -14,6 +15,7 @@ import {
   type CircleRequest,
 } from '@pingdost/shared-types';
 
+import { useCircleActivity } from './circle-activity';
 import { circleStateOf, type CircleState } from './circle-logic';
 import { syncProfiles } from './contacts';
 
@@ -33,8 +35,11 @@ interface CircleStoreState {
   /** The server's lists arrived (or the cache, offline). */
   loaded: boolean;
   loadCached(): Promise<void>;
-  /** The cached lists, then the server's. */
-  load(): Promise<void>;
+  /**
+   * The cached lists, then the server's. Resolves to what changed since the lists this phone
+   * had (also recorded in the Circle tab's Activity); nothing on a first load.
+   */
+  load(): Promise<CircleActivityEntry[]>;
   request(userId: string): Promise<'requested' | 'linked'>;
   accept(userId: string): Promise<void>;
   decline(userId: string): Promise<void>;
@@ -54,7 +59,7 @@ async function cache(state: Pick<CircleStoreState, 'members' | 'incoming' | 'out
   });
 }
 
-let loading: Promise<void> | undefined;
+let loading: Promise<CircleActivityEntry[]> | undefined;
 
 export const useCircle = create<CircleStoreState>()((set, get) => ({
   members: [],
@@ -80,14 +85,26 @@ export const useCircle = create<CircleStoreState>()((set, get) => ({
     loading ??= (async () => {
       try {
         await get().loadCached();
+        const current = get();
+        const before = current.loaded
+          ? { members: current.members, incoming: current.incoming, outgoing: current.outgoing }
+          : null;
         const [members, requests] = await Promise.all([api.circles.list(), api.circles.requests()]);
         const next = { members, incoming: requests.incoming, outgoing: requests.outgoing };
         set({ ...next, loaded: true });
         await cache(next).catch(() => undefined);
+        const added = circleActivity(before, next, Date.now());
+        if (added.length > 0) {
+          await useCircleActivity
+            .getState()
+            .record(added)
+            .catch(() => undefined);
+        }
         // Pictures and names in chats come from the contacts cache (ADR 0057).
         await syncProfiles([...members, ...requests.incoming, ...requests.outgoing]).catch(
           () => undefined,
         );
+        return added;
       } finally {
         loading = undefined;
       }

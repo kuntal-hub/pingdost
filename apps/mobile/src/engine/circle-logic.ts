@@ -1,5 +1,8 @@
-// Pure helpers for the circle (Phase 37): where someone stands, what a refresh brought, names.
-import type { CircleMember, CirclePerson, CircleRequest } from '@pingdost/shared-types';
+// Pure helpers for the circle (Phase 37): where someone stands, and names. What changed between
+// two loads is `circleActivity` in @pingdost/chat-core (the Circle tab's Activity).
+import type { CircleMember, CircleRequest } from '@pingdost/shared-types';
+
+export { personName } from '@pingdost/chat-core';
 
 /** How a person relates to this user's circle. */
 export type CircleState = 'member' | 'requested' | 'incoming' | 'none';
@@ -20,23 +23,4 @@ export function circleStateOf(
   if (state.incoming.some((r) => r.userId === userId)) return 'incoming';
   if (state.outgoing.some((r) => r.userId === userId)) return 'requested';
   return 'none';
-}
-
-/** What is new between two snapshots: requests that arrived, and people who accepted. */
-export function circleChanges(
-  before: CircleLists,
-  after: CircleLists,
-): { requests: CircleRequest[]; accepted: CircleMember[] } {
-  const known = new Set(before.incoming.map((r) => r.userId));
-  const asked = new Set(before.outgoing.map((r) => r.userId));
-  const members = new Set(before.members.map((m) => m.userId));
-  return {
-    requests: after.incoming.filter((r) => !known.has(r.userId)),
-    accepted: after.members.filter((m) => !members.has(m.userId) && asked.has(m.userId)),
-  };
-}
-
-/** The display name, else the @username. */
-export function personName(person: Pick<CirclePerson, 'displayName' | 'username'>): string {
-  return person.displayName ?? (person.username ? `@${person.username}` : 'Someone');
 }

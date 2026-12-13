@@ -12,6 +12,8 @@ export const SETTING_KEYS = {
   blocks: 'blocks',
   /** The circle and its requests (`{ userId, members, incoming, outgoing }`), for offline use. */
   circle: 'circle',
+  /** The Circle tab's Activity (`{ userId, entries, seenAt }`); only on this phone, 30 days. */
+  circleActivity: 'circle_activity',
   /** `NotificationPrefs` (Settings → Notifications); local to this phone. */
   notifications: 'notifications',
   /** `AttachmentPrefs` (Settings → Storage): automatic downloads; local to this phone. */

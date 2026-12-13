@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { circleChanges, circleStateOf, personName } from './circle-logic';
+import { circleStateOf, personName } from './circle-logic';
 
 const person = (userId: string, extra: object = {}) => ({
   userId,
@@ -29,30 +29,6 @@ describe('circleStateOf', () => {
 
   it('knows nothing before the first load', () => {
     expect(circleStateOf({ ...lists, loaded: false }, 'a')).toBeUndefined();
-  });
-});
-
-describe('circleChanges', () => {
-  it('finds new requests and accepted ones, not removals or declines', () => {
-    const before = {
-      members: [member('m')],
-      incoming: [request('old')],
-      outgoing: [request('asked'), request('pending')],
-    };
-    const after = {
-      members: [member('asked')],
-      incoming: [request('old'), request('new')],
-      outgoing: [request('pending')],
-    };
-    const changes = circleChanges(before, after);
-    expect(changes.requests.map((r) => r.userId)).toEqual(['new']);
-    expect(changes.accepted.map((m) => m.userId)).toEqual(['asked']);
-  });
-
-  it('does not call someone who asked first an accept', () => {
-    const before = { members: [], incoming: [request('x')], outgoing: [] };
-    const after = { members: [member('x')], incoming: [], outgoing: [] };
-    expect(circleChanges(before, after)).toEqual({ requests: [], accepted: [] });
   });
 });
 

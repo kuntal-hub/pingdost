@@ -15,6 +15,10 @@ export const NotificationPrefsSchema = z.object({
   hideSender: z.boolean(),
   /** The user dismissed the "turn on notifications" card. */
   promptDismissed: z.boolean(),
+  /** Circle settings: notify a new circle request (on unless turned off; older saves lack it). */
+  circleRequests: z.boolean().default(true),
+  /** Circle settings: notify that someone accepted this user's request. */
+  circleAccepted: z.boolean().default(true),
 });
 export type NotificationPrefs = z.infer<typeof NotificationPrefsSchema>;
 
@@ -22,6 +26,8 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
   showPreviews: true,
   hideSender: false,
   promptDismissed: false,
+  circleRequests: true,
+  circleAccepted: true,
 };
 
 const PREVIEW_MAX = 200;
