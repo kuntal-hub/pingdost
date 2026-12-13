@@ -43,6 +43,7 @@ import { TransportRouter, WsTransport, type TransportStatus } from '@pingdost/tr
 
 import { isBlocked, useBlocks } from './blocks';
 import { inCircle, useCircle } from './circle';
+import { useCircleActivity } from './circle-activity';
 import { SqliteEngineStore } from './sqlite-store';
 import { StarRepo, startStars } from './starred';
 
@@ -328,6 +329,11 @@ async function boot(): Promise<ChatRuntime> {
   await useCircle
     .getState()
     .loadCached()
+    .catch(() => undefined);
+  // The Circle tab's dot for entries recorded before the app last closed (CHANGES 2026-12-13).
+  void useCircleActivity
+    .getState()
+    .load()
     .catch(() => undefined);
   void useAccount
     .getState()

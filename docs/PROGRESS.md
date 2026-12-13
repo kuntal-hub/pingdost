@@ -23,13 +23,14 @@ Newest entry first. Each session prepends one entry. Keep it short: the next ses
 - Phone: Circle tab with badge, search scopes, Members / Requests / Activity, Circle settings (per-kind notification switches, Find me, photo), activity store (`circle_activity`), notices only for requests and accepts; Settings' Circle row removed.
 - Web: Circle in the dock with badge, the same page and `/circle/settings` (one Circle notifications switch read by the service worker), activity in the leader (`app.circle_activity`); Settings' Circle card removed; New chat shares the search.
 **Remaining:**
-- [ ] On the phone (Metro `--clear`, no new build): the tab bar fits five labels; the badge shows a request from `sim-client peer --dial-user <your user ID>` and clears after Accept; Activity lists it; with **New requests** off and the app in the background, no notification; Share my username opens the share menu; Message, Voice call, Remove and Block from the ⋯ menu; Search My circle / Others / Both, and offline.
+- [ ] On the phone (Metro `--clear`, no new build): the tab bar fits five labels; the badge shows a request from `sim-client peer --dial-user <your user ID>` and clears after Accept; Activity lists it; with **New requests** off and the app in the background, no notification; Share my username opens the share menu; Message, Voice call, Remove and Block from the ⋯ menu; Search My circle / Others / Both, and offline. After the review fixes: leave Circle on Activity, switch to Chats, have the peer accept → the Circle dot appears; kill and reopen the app → the dot is still there; tap the chat list's requests row, switch to Members, go back and tap it again → Requests opens.
 - [ ] Web in a production build (`build` + `preview`): Circle notifications off silences the "Circle update" notice.
 **Verification results:**
 - `pnpm lint`, `pnpm typecheck`, `pnpm test` (see the commit "circle tab: records"). Web in Chrome on the dev server: members with filters, the ⋯ menu, search Both / Others, Requests, Activity, Circle settings; no console errors. Phone: routes bundle through Metro (200, no transform errors).
 **Known issues:**
 - Web: with Circle notifications off and no tab visible, Chrome may show its own background notice for a circle push (needs a server-side preference; not built).
 - Tapping a circle notification on the phone opens the app without going to the tab (as before).
+- Left from the final review (small): removing someone yourself records "left" on the web but not on the phone; Members re-sorts on every chat-list change (noticeable only near 1,000 members); circle actions offline rely on the request failing, not `reachOf`; Members briefly shows "Your circle is empty" on a new device before the first load; three promise chains without a catch; the web re-reads groups over the bus instead of using the list's `group`; "Added recently" / "Expires in N days" use the time the section opened.
 **Next:** the phone check above, then merge `pass-and-play` to main when the user agrees.
 
 ## 2026-12-13 — Phone checks and speed pass (vivo V2437, Android 16, 120 Hz) — ✅ done

@@ -76,7 +76,7 @@ describe('circleActivity', () => {
     const after = { ...EMPTY, incoming: [request('r', 'Ravi')] };
     expect(circleActivity(EMPTY, after, NOW)).toEqual([
       {
-        id: `request:r:${NOW}`,
+        id: `request:r:${NOW - 10 * DAY}`,
         kind: 'request',
         userId: 'r',
         name: 'Ravi',
@@ -107,6 +107,37 @@ describe('circleActivity', () => {
   it('records nothing for a request that vanished (declined, withdrawn or expired)', () => {
     const before = { ...EMPTY, incoming: [request('d', 'Dee')], outgoing: [request('w', 'Wu')] };
     expect(circleActivity(before, EMPTY, NOW)).toEqual([]);
+  });
+
+  it('gives a change the same id whenever it is seen, so two loads record it once', () => {
+    // Two overlapping refreshes (a CircleChanged frame and the action's own reply) both start
+    // from the lists before the change.
+    const before = {
+      members: [member('l', 'Lee')],
+      incoming: [request('j', 'Jo')],
+      outgoing: [request('m', 'Mia')],
+    };
+    const after = {
+      members: [member('j', 'Jo', NOW - 3), member('m', 'Mia', NOW - 2)],
+      incoming: [request('r', 'Ravi')],
+      outgoing: [],
+    };
+    const first = circleActivity(before, after, NOW);
+    const merged = mergeCircleActivity(first, circleActivity(before, after, NOW + 5), NOW + 10);
+    expect(first.map((e) => e.kind).sort()).toEqual(['accepted', 'joined', 'left', 'request']);
+    expect(merged).toHaveLength(4);
+    // The first sighting stays, so an entry already seen doesn't come back as new.
+    expect(merged.every((e) => e.at === NOW)).toBe(true);
+  });
+
+  it('records someone who leaves and joins again as new entries', () => {
+    const once = circleActivity(EMPTY, { ...EMPTY, members: [member('a', 'Asha', NOW - 9)] }, NOW);
+    const again = circleActivity(
+      EMPTY,
+      { ...EMPTY, members: [member('a', 'Asha', NOW + 50)] },
+      NOW + 60,
+    );
+    expect(mergeCircleActivity(once, again, NOW + 70)).toHaveLength(2);
   });
 });
 

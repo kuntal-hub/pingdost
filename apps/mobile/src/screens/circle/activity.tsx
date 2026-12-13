@@ -1,9 +1,9 @@
 // The Circle tab's Activity (CHANGES 2026-12-13): requests about to expire, then what changed in
 // the circle, newest first. Worked out and kept only on this phone, for 30 days. Opening it
 // clears the tab's dot.
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { AppState, FlatList, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { EmptyState } from '@/components/feedback';
@@ -52,17 +52,38 @@ function Row({
   );
 }
 
+/**
+ * Activity counts as seen only while it's on screen: the Circle tab focused with the app in
+ * front. The tab stays mounted under other tabs and in the background, so mounting isn't enough.
+ * A child of its own so focus changes don't redraw the list.
+ */
+function WatchActivity() {
+  useFocusEffect(
+    useCallback(() => {
+      const watch = (on: boolean) =>
+        void useCircleActivity
+          .getState()
+          .watch(on)
+          .catch(() => {});
+      watch(AppState.currentState === 'active');
+      const subscription = AppState.addEventListener('change', (state) =>
+        watch(state === 'active'),
+      );
+      return () => {
+        subscription.remove();
+        watch(false);
+      };
+    }, []),
+  );
+  return null;
+}
+
 export function ActivitySection({ onShowRequests }: { onShowRequests: () => void }) {
   const entries = useCircleActivity((state) => state.entries);
   const incoming = useCircle((state) => state.incoming);
   const outgoing = useCircle((state) => state.outgoing);
   const tabInset = useTabBarInset();
   const [now] = useState(Date.now);
-
-  // Seen while open, including entries that arrive meanwhile.
-  useEffect(() => {
-    void useCircleActivity.getState().markSeen();
-  }, [entries]);
 
   const items = useMemo<Item[]>(
     () => [
@@ -77,53 +98,56 @@ export function ActivitySection({ onShowRequests }: { onShowRequests: () => void
   );
 
   return (
-    <FlatList
-      className="flex-1"
-      data={items}
-      keyExtractor={(item) => item.key}
-      contentContainerStyle={{ paddingBottom: tabInset }}
-      renderItem={({ item }) =>
-        item.type === 'expiring' ? (
-          <Row
-            icon={
-              <View className="h-[44px] w-[44px] items-center justify-center rounded-full bg-warning/15">
-                <Icon icon={HourglassIcon} size={22} color="warning" />
-              </View>
-            }
-            title={expiringText(item.item)}
-            detail={item.item.direction === 'incoming' ? 'Waiting for you' : 'Sent by you'}
-            onPress={onShowRequests}
+    <>
+      <WatchActivity />
+      <FlatList
+        className="flex-1"
+        data={items}
+        keyExtractor={(item) => item.key}
+        contentContainerStyle={{ paddingBottom: tabInset }}
+        renderItem={({ item }) =>
+          item.type === 'expiring' ? (
+            <Row
+              icon={
+                <View className="h-[44px] w-[44px] items-center justify-center rounded-full bg-warning/15">
+                  <Icon icon={HourglassIcon} size={22} color="warning" />
+                </View>
+              }
+              title={expiringText(item.item)}
+              detail={item.item.direction === 'incoming' ? 'Waiting for you' : 'Sent by you'}
+              onPress={onShowRequests}
+            />
+          ) : (
+            <Row
+              icon={<Avatar url={item.entry.avatarUrl} name={item.entry.name} size={44} />}
+              title={circleActivityText(item.entry)}
+              detail={new Date(item.entry.at).toLocaleString()}
+              onPress={() =>
+                item.entry.kind === 'request'
+                  ? onShowRequests()
+                  : router.push({
+                      pathname: '/contact/[userId]',
+                      params: { userId: item.entry.userId },
+                    })
+              }
+            />
+          )
+        }
+        ListEmptyComponent={
+          <EmptyState
+            icon={BellIcon}
+            title="No changes yet"
+            message="When someone asks to join your circle, accepts your request or leaves it, it shows here."
           />
-        ) : (
-          <Row
-            icon={<Avatar url={item.entry.avatarUrl} name={item.entry.name} size={44} />}
-            title={circleActivityText(item.entry)}
-            detail={new Date(item.entry.at).toLocaleString()}
-            onPress={() =>
-              item.entry.kind === 'request'
-                ? onShowRequests()
-                : router.push({
-                    pathname: '/contact/[userId]',
-                    params: { userId: item.entry.userId },
-                  })
-            }
-          />
-        )
-      }
-      ListEmptyComponent={
-        <EmptyState
-          icon={BellIcon}
-          title="No changes yet"
-          message="When someone asks to join your circle, accepts your request or leaves it, it shows here."
-        />
-      }
-      ListFooterComponent={
-        items.length > 0 ? (
-          <Text className="px-5 pt-4 text-sm text-muted">
-            Activity is kept only on this phone, for 30 days.
-          </Text>
-        ) : undefined
-      }
-    />
+        }
+        ListFooterComponent={
+          items.length > 0 ? (
+            <Text className="px-5 pt-4 text-sm text-muted">
+              Activity is kept only on this phone, for 30 days.
+            </Text>
+          ) : undefined
+        }
+      />
+    </>
   );
 }

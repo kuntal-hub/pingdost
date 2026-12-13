@@ -98,10 +98,13 @@ export function CircleTabScreen() {
   const [scope, setScope] = useState<SearchScope>('both');
   const input = useRef<ComponentRef<typeof NativeTextInput>>(null);
 
-  // A link to /circle?tab=requests (or ?section=…) while the tab is already open.
+  // A link to /circle?tab=requests (or ?section=…) while the tab is already open. The param is
+  // cleared once applied, so the same link opens that section again after the user moved on.
   const linked = sectionOf(params);
   useEffect(() => {
-    if (linked) setSection(linked);
+    if (!linked) return;
+    setSection(linked);
+    router.setParams({ section: undefined, tab: undefined });
   }, [linked]);
 
   useEffect(() => {

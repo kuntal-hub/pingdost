@@ -46,13 +46,19 @@ export interface CircleActivityEntry {
   at: number;
 }
 
+/**
+ * `id` names the change itself, not the load that saw it (the request's `createdAt`, the link's
+ * `since`), so overlapping refreshes and other tabs record each change once.
+ */
 function activityEntry(
   kind: CircleActivityKind,
   person: CirclePerson,
+  stamp: number,
   at: number,
 ): CircleActivityEntry {
+  const change = kind === 'accepted' || kind === 'joined' ? 'member' : kind;
   return {
-    id: `${kind}:${person.userId}:${at}`,
+    id: `${change}:${person.userId}:${stamp}`,
     kind,
     userId: person.userId,
     name: personName(person),
@@ -80,17 +86,20 @@ export function circleActivity(
   return [
     ...after.incoming
       .filter((r) => !incoming.has(r.userId))
-      .map((r) => activityEntry('request', r, at)),
+      .map((r) => activityEntry('request', r, r.createdAt, at)),
     ...after.members
       .filter((m) => !members.has(m.userId))
-      .map((m) => activityEntry(asked.has(m.userId) ? 'accepted' : 'joined', m, at)),
+      .map((m) => activityEntry(asked.has(m.userId) ? 'accepted' : 'joined', m, m.since, at)),
     ...before.members
       .filter((m) => !stillMembers.has(m.userId))
-      .map((m) => activityEntry('left', m, at)),
+      .map((m) => activityEntry('left', m, m.since, at)),
   ];
 }
 
-/** New entries first, each id once, nothing older than 30 days, at most 200. */
+/**
+ * Newest first, each id once (its first sighting, so a seen entry never comes back as new),
+ * nothing older than 30 days, at most 200.
+ */
 export function mergeCircleActivity(
   existing: readonly CircleActivityEntry[],
   added: readonly CircleActivityEntry[],
@@ -99,7 +108,7 @@ export function mergeCircleActivity(
   const oldest = now - CIRCLE_ACTIVITY_DAYS * DAY;
   const seen = new Set<string>();
   const merged: CircleActivityEntry[] = [];
-  for (const entry of [...added, ...existing]) {
+  for (const entry of [...existing, ...added]) {
     if (seen.has(entry.id) || entry.at < oldest) continue;
     seen.add(entry.id);
     merged.push(entry);

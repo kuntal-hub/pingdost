@@ -33,9 +33,13 @@ interface ActivityState {
   /** When Activity was last opened on this phone. */
   seenAt: number;
   loaded: boolean;
+  /** Activity is on screen: the Circle tab focused on it with the app in front. */
+  watching: boolean;
   load(): Promise<void>;
   record(added: readonly CircleActivityEntry[]): Promise<void>;
   markSeen(): Promise<void>;
+  /** Activity came on screen (everything so far is seen) or left it. */
+  watch(on: boolean): Promise<void>;
 }
 
 async function save(entries: readonly CircleActivityEntry[], seenAt: number): Promise<void> {
@@ -49,6 +53,7 @@ export const useCircleActivity = create<ActivityState>()((set, get) => ({
   entries: [],
   seenAt: 0,
   loaded: false,
+  watching: false,
   async load() {
     const userId = authStore.getState().session?.user.userId;
     if (get().loaded || !userId) return;
@@ -65,15 +70,22 @@ export const useCircleActivity = create<ActivityState>()((set, get) => ({
   },
   async record(added) {
     await get().load();
-    const entries = mergeCircleActivity(get().entries, added, Date.now());
-    set({ entries });
-    await save(entries, get().seenAt);
+    const now = Date.now();
+    const entries = mergeCircleActivity(get().entries, added, now);
+    // Seen at once only if Activity is on screen; otherwise the tab shows its dot.
+    const seenAt = get().watching ? Math.max(now, ...entries.map((e) => e.at)) : get().seenAt;
+    set({ entries, seenAt });
+    await save(entries, seenAt);
   },
   async markSeen() {
     await get().load();
-    const seenAt = Date.now();
+    const seenAt = Math.max(Date.now(), ...get().entries.map((e) => e.at));
     set({ seenAt });
     await save(get().entries, seenAt);
+  },
+  async watch(on) {
+    set({ watching: on });
+    if (on) await get().markSeen();
   },
 }));
 
@@ -85,6 +97,6 @@ export function useUnseenActivity(): number {
 // A different account must never inherit the previous one's activity.
 authStore.subscribe((state, previous) => {
   if (state.session?.user.userId !== previous.session?.user.userId) {
-    useCircleActivity.setState({ entries: [], seenAt: 0, loaded: false });
+    useCircleActivity.setState({ entries: [], seenAt: 0, loaded: false, watching: false });
   }
 });
