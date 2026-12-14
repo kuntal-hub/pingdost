@@ -8,6 +8,12 @@ services:
     image: mongo:8.0.34
     # Single-node replica set: needed for majority writes and transactions.
     command: ['--replSet', 'rs0', '--bind_ip_all']
+    # The image turns glibc's rseq off (rseq=0) so TCMalloc can use per-CPU caches; that TCMalloc
+    # crashes on Linux 6.19 to 7.0.13, so mongod 8.0 refuses to start there (SERVER-121912), as on
+    # GitHub's runners since 2026-10. rseq=1 puts TCMalloc on per-thread caches, which run on any
+    # kernel (a little slower; it logs a warning about it). Drop this once kernels are ≥ 7.0.14.
+    environment:
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
     ports:
       - '27017:27017'
     volumes:

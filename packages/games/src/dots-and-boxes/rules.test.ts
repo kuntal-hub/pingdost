@@ -152,7 +152,9 @@ describe('Dots and Boxes', () => {
       slowest = Math.max(slowest, Date.now() - at);
     }
     expect(state.scores[0]! + state.scores[1]!).toBe(625);
-    expect(slowest).toBeLessThan(1500);
+    // About 1 s for the slowest move on the dev PC; shared CI runners running every package's
+    // tests at once took 1.7 s, so the bound only catches a move that takes seconds.
+    expect(slowest).toBeLessThan(3000);
     expect(Date.now() - started).toBeLessThan(45_000);
   }, 60_000);
 

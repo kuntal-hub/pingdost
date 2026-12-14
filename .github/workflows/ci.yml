@@ -139,9 +139,7 @@ jobs:
 
   integration:
     name: Integration tests
-    # Not ubuntu-latest: Ubuntu 26.04's kernel (6.19+) makes mongod 8.0 refuse to start
-    # (tcmalloc rseq, SERVER-121912). Move on once a MongoDB release starts there.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
