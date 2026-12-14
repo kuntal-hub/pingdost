@@ -29,11 +29,16 @@ Run on 2026-11-02. CI repeats the automatable ones on every push (`.github/workf
 | GHSA-w5hq-g745-h8pq | uuid 7 | `xcode` (`@expo/config-plugins`) | only with a caller-supplied buffer; prebuild only |
 | GHSA-gcqx-w48m-w2h4 | deepmerge 4.3.1 | `@expo/config` | no fixed version; config merging at build time |
 | GHSA-g7r4-m6w7-qqqr | esbuild 0.27 | `tsup` | affects esbuild's dev server, which we never run |
+| GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c | glob 11/13 | `@expo/cli` | fixed only in glob 14; build-time globbing of our own files |
+| GHSA-c859-jr93-m5j4 | minimatch 10 | eslint | fixed only in minimatch 11; lint only |
+| GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff, GHSA-4x64-245j-54h4 | css-what 6 | `react-native-svg` (css-select) | fixed only in css-what 8; ships in the app, but only `SvgCss` runs that parser and the app never uses it |
 
 - After: `pnpm audit` exits 0. Review this table whenever Expo, tsup or workbox are upgraded.
+- 2026-12-14 (CI had failed on these since new advisories appeared): `mongodb` 7.7.0 → 7.10.0 (server; 1 critical, 1 high, 1 moderate) and `react-router` 8.5.0 → 8.5.4 (web; 2 high). New overrides: `ws` 7.5.15 / 8.23.2 (pong-flood DoS; 8.x is the server's WS gateway via `@fastify/websocket`), `cross-spawn` 7.1.2, `node-forge` 1.4.4, `terser` 5.51.4. `@fastify/websocket` 11.3.4 → 11.3.8: its `injectWS` test helper sent `Sec-WebSocket-Version` as a number, which ws ≥ 8.23.1 refuses (400).
 
 ### Rust (`cargo deny check`, deny.toml)
 - RUSTSEC-2026-0385: `ctutils` 0.4.3 (non-constant-time mask generation; under vodozemac, argon2, chacha20poly1305). Fixed: `cargo update -p ctutils` → 0.4.7; WASM and Android libraries rebuilt.
+- 2026-12-14: `vodozemac` 0.11.1 → 0.11.2 (RUSTSEC-2026-0445, -0451: incomplete zeroization of secrets and of the Olm root ratchet; RUSTSEC-2026-0510: panic on a malformed base64 Ed25519 key, which a peer could send). 0.12 needs Rust 1.96 and changes `TryFrom<&str>` to `FromStr`; not taken. `serde_json` 1.0.157 (RUSTSEC-2026-0649, -0650, -0659), `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620, AVX-512 backend only), `serde` 1.0.230 (1.0.229 yanked). WASM rebuilt; the crypto vectors still pass. The Android library must be rebuilt (`build:android`) before the next Android build.
 - After: advisories, bans, licenses, sources ok, for every shipped target (wasm32, Android arm64/x86_64, iOS targets for Phase 28).
 
 ### Licenses

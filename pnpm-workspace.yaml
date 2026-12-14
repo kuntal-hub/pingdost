@@ -24,8 +24,15 @@ overrides:
   # fastify's ajv-compiler (server runtime): URI parsing advisories.
   'fast-uri@>=3.0.0 <3.1.9': 3.1.9
   'fast-uri@>=4.0.0 <4.2.3': 4.2.3
+  # @fastify/websocket (server runtime: the WS gateway) and @expo/cli: pong flood DoS.
+  'ws@>=7.0.0 <7.5.14': 7.5.15
+  'ws@>=8.0.0 <8.23.0': 8.23.2
+  # eslint (dev only): command injection on Windows.
+  'cross-spawn@>=7.0.0 <7.1.1': 7.1.2
   # @expo/cli (dev and build tool only).
-  'node-forge@<1.4.1': 1.4.1
+  'node-forge@<1.4.4': 1.4.4
+  # vite's minifier (web build time only): source map contents leak.
+  'terser@>=5.0.0 <5.51.3': 5.51.4
   # nativewind's tailwindcss (build time only).
   'postcss-selector-parser@>=6.0.0 <6.1.5': 6.1.5
   # workbox-build's terser plugin (web build time only).
@@ -42,6 +49,14 @@ auditConfig:
     - GHSA-w5hq-g745-h8pq # uuid 7 inside xcode (@expo/config-plugins)
     - GHSA-gcqx-w48m-w2h4 # deepmerge inside @expo/config (no fixed version)
     - GHSA-g7r4-m6w7-qqqr # esbuild dev server inside tsup (we never run its server)
+    - GHSA-c6wh-w8c3-cv3g # glob 11/13 inside @expo/cli (fixed only in glob 14)
+    - GHSA-qxr8-q827-836c # glob 13 inside @expo/cli (fixed only in glob 14)
+    - GHSA-c859-jr93-m5j4 # minimatch 10 inside eslint (fixed only in minimatch 11)
+    # css-what 6 inside react-native-svg's css-select (fixed only in css-what 8). It ships in the
+    # app, but only SvgCss runs that parser and the app never uses it.
+    - GHSA-2xp8-p559-r942
+    - GHSA-9j36-46c5-8qff
+    - GHSA-4x64-245j-54h4
 
 # Local fixes to dependencies (`pnpm patch <pkg>@<version>`, then `pnpm patch-commit`; restore
 # this file's comments afterwards).

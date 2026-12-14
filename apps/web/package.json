@@ -40,7 +40,7 @@
     "radix-ui": "1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-router": "8.5.0",
+    "react-router": "8.5.4",
     "react-virtuoso": "4.18.19",
     "tailwind-merge": "3.7.0",
     "workbox-core": "7.4.1",
